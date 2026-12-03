@@ -22,6 +22,7 @@ from .program_manager import ProgramManager
 from .info_provider import InfoProvider
 from .card_send import CardSender
 from .search_handler import SearchHandler
+from .review_data_handlers import DecksHandler, ReviewedCardsHandler
 from .srs_import import (
     SrsCheckHandler,
     SrsImportInfoHandler,
@@ -141,6 +142,8 @@ class MigakuConnection(QObject):
         ("/srs-import-info", SrsImportInfoHandler),
         ("/srs-sample-card", SrsSampleCardHandler),
         ("/srs-import", SrsImportHandler),
+        ("/anki-decks", DecksHandler),
+        ("/anki-reviewed-cards", ReviewedCardsHandler),
     ]
 
     PROTOCOL_VERSION = 2

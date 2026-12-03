@@ -9,6 +9,7 @@ import aqt
 
 from .migaku_http_handler import MigakuHTTPHandler
 from .. import util
+from ..version import VERSION_STRING
 
 from . import srs_util
 from .srs_util import handle_card, nt_migaku_lang
@@ -20,6 +21,7 @@ class SrsCheckHandler(MigakuHTTPHandler):
             {
                 "ok": aqt.mw.col is not None and self.connection.is_connected(),
                 "version": "4",
+                "addonVersion": VERSION_STRING,
             }
         )
 
