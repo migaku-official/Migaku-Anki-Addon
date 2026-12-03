@@ -11,6 +11,7 @@ from ..util import DEFAULT_PORT
 
 from .hello import MigakuHello
 from .migaku_connector import MigakuConnector
+from .request_guard import LISTEN_ADDRESS
 from .card_creator import CardCreator
 from .card_receiver import CardReceiver
 from .audio_condenser import AudioCondenser
@@ -55,7 +56,7 @@ class MigakuServerThread(QThread):
             return
 
         try:
-            self.server.listen(actual_port)
+            self.server.listen(actual_port, address=LISTEN_ADDRESS)
             self.actual_port = actual_port
             logger.info(f"Migaku server started successfully on port {actual_port}")
         except OSError as e:
