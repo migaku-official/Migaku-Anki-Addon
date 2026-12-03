@@ -1,13 +1,12 @@
 import tornado.web
 
-from .. import config
-from .request_guard import is_allowed_request
+from .request_guard import refusal
 
 
 class MigakuHTTPHandler(tornado.web.RequestHandler):
     def set_default_headers(self):
         origin = self.request.headers.get("Origin")
-        if origin is not None and is_allowed(self.request):
+        if origin is not None and refusal_for(self) is None:
             self.set_header("Access-Control-Allow-Origin", origin)
         self.set_header("Vary", "Origin")
         self.set_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
@@ -34,16 +33,19 @@ class MigakuHTTPHandler(tornado.web.RequestHandler):
 
 def refuse_unless_allowed(handler: tornado.web.RequestHandler):
     """
-    Finishes the request with 403 when it does not come from this computer or a Migaku client.
+    Finishes the request with 403 and the reason when it does not come from this computer or a Migaku client.
     Call it from prepare(), so the handler method never runs for a refused request.
     """
-    if not is_allowed(handler.request):
-        handler.clear()
+    reason = refusal_for(handler)
+    if reason is not None:
         handler.set_status(403)
-        handler.finish("Forbidden")
+        handler.finish(reason)
 
 
-def is_allowed(request):
-    return is_allowed_request(
-        request.host, request.headers.get("Origin"), config.get("extra_browser_extension_ids", [])
+def refusal_for(handler: tornado.web.RequestHandler):
+    request = handler.request
+    return refusal(
+        request.host,
+        request.headers.get("Origin"),
+        handler.application.settings.get("extra_browser_extension_ids", frozenset()),
     )

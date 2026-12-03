@@ -12,15 +12,10 @@ import tornado.httpclient
 import tornado.web
 import tornado.websocket
 
-# Load the connection modules without the package __init__ files and the config module, which need Anki.
-addon = types.ModuleType("addon")
-addon.__path__ = [str(root / "src")]
+# Load the connection modules without the package __init__, which needs Anki.
 connection = types.ModuleType("addon.migaku_connection")
 connection.__path__ = [str(root / "src" / "migaku_connection")]
-config = types.ModuleType("addon.config")
-config_values = {}
-config.get = lambda key, default=None: config_values.get(key, default)
-sys.modules.update({"addon": addon, "addon.migaku_connection": connection, "addon.config": config})
+sys.modules["addon.migaku_connection"] = connection
 request_guard = importlib.import_module("addon.migaku_connection.request_guard")
 migaku_http_handler = importlib.import_module("addon.migaku_connection.migaku_http_handler")
 migaku_connector = importlib.import_module("addon.migaku_connection.migaku_connector")
@@ -62,13 +57,34 @@ assert not request_guard.is_allowed_origin("https://localhost")
 assert not request_guard.is_allowed_origin("null")
 
 
-# Both together
+# Why a request is refused
 
-assert request_guard.is_allowed_request("127.0.0.1:44432", None)
-assert request_guard.is_allowed_request("127.0.0.1:44432", EXTENSION)
-assert not request_guard.is_allowed_request("127.0.0.1:44432", "https://attacker.example")
-assert not request_guard.is_allowed_request("attacker.example:44432", EXTENSION)
-assert not request_guard.is_allowed_request("attacker.example:44432", None)
+assert request_guard.refusal("127.0.0.1:44432", None) is None
+assert request_guard.refusal("127.0.0.1:44432", EXTENSION) is None
+assert request_guard.refusal("127.0.0.1:44432", f"chrome-extension://{UNPACKED}", {UNPACKED}) is None
+assert request_guard.refusal("attacker.example:44432", EXTENSION) == "Refused: the Host header does not name this computer."
+assert request_guard.refusal("attacker.example:44432", None) == "Refused: the Host header does not name this computer."
+assert request_guard.refusal("127.0.0.1:44432", "https://attacker.example") == "Refused: https://attacker.example is not a Migaku app."
+unknown_extension = request_guard.refusal("127.0.0.1:44432", f"chrome-extension://{UNPACKED}")
+assert unknown_extension.startswith(f"Refused: chrome-extension://{UNPACKED} is not a Migaku extension."), unknown_extension
+assert "extra_browser_extension_ids" in unknown_extension
+
+
+# Extension ids from the add-on config
+
+from_config = request_guard.extension_ids_from_config
+assert from_config(None) == frozenset()
+assert from_config(3) == frozenset()
+assert from_config([]) == frozenset()
+assert from_config([UNPACKED]) == {UNPACKED}
+assert from_config([UNPACKED.upper()]) == {UNPACKED}
+assert from_config([f" chrome-extension://{UNPACKED}/ "]) == {UNPACKED}
+assert from_config([f"CHROME-EXTENSION://{UNPACKED.upper()}"]) == {UNPACKED}
+assert from_config(UNPACKED) == frozenset()
+assert from_config({"id": UNPACKED}) == frozenset()
+assert from_config([None, 3, "abc", "https://study.migaku.com", UNPACKED]) == {UNPACKED}
+# A plain string must not match an origin by substring.
+assert not request_guard.is_allowed_origin(f"chrome-extension://{UNPACKED[:10]}", from_config(UNPACKED))
 
 
 # The handlers on a running server
@@ -134,6 +150,7 @@ async def check_server():
 
     response = await fetch("POST", {"Origin": "https://attacker.example"}, body="x=1")
     assert response.code == 403, response.code
+    assert response.body == b"Refused: https://attacker.example is not a Migaku app.", response.body
     assert "Access-Control-Allow-Origin" not in response.headers
 
     response = await fetch("OPTIONS", {"Origin": "https://attacker.example"})
@@ -155,11 +172,11 @@ async def check_server():
 
     response = await fetch("GET", {"Origin": f"chrome-extension://{UNPACKED}"})
     assert response.code == 403, response.code
-    config_values["extra_browser_extension_ids"] = [UNPACKED]
+    application.settings["extra_browser_extension_ids"] = frozenset({UNPACKED})
     response = await fetch("GET", {"Origin": f"chrome-extension://{UNPACKED}"})
     assert response.code == 200, response.code
     assert await open_socket({"Origin": f"chrome-extension://{UNPACKED}"}) == 101
-    config_values.clear()
+    application.settings["extra_browser_extension_ids"] = frozenset()
     handled.clear()
 
     assert await open_socket({"Origin": "https://attacker.example"}) == 403
@@ -168,13 +185,12 @@ async def check_server():
 
 
 async def main():
-    global port
+    global port, application
     application = tornado.web.Application(
         [("/route", RecordingHandler), ("/socket", RecordingConnector)], connection=None
     )
-    server = application.listen(0, address=request_guard.LISTEN_ADDRESS)
+    server = application.listen(0, address="127.0.0.1")
     (socket,) = server._sockets.values()
-    assert socket.getsockname()[0] == "127.0.0.1", socket.getsockname()
     port = socket.getsockname()[1]
     try:
         await check_server()
