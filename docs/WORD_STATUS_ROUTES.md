@@ -1,6 +1,6 @@
 # Routes for word status from Anki reviews
 
-Migaku marks words as learning or known from the user's Anki reviews. The add-on returns the data, and the rule that sets word status lives in migaku-core. These two routes are what the browser extension and Migaku Memory call on desktop. They read the collection on Anki's main thread, and older add-ons answer them with 404, which a client reports as "update the add-on". `/srs-check` returns `addonVersion` for the same purpose.
+Migaku marks words as learning or known from the user's Anki reviews. The add-on returns the data, and the rule that sets word status lives in migaku-core. These two routes are what the browser extension and Migaku Memory call on desktop. They read the collection on Anki's main thread, and older add-ons answer them with 404, which a client reports as "update the add-on". Every add-on response carries the add-on's version in the `X-Migaku-Addon-Version` header, exposed to browser clients through `Access-Control-Expose-Headers`, so a client can tell which add-on it is talking to. The version is a header rather than a body key because older clients decode the bodies of the existing routes strictly and fail on a key they do not know.
 
 ## Listing decks, note types and fields
 
