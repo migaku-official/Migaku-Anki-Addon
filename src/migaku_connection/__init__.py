@@ -5,6 +5,7 @@ import tornado
 from pathlib import Path
 
 import aqt
+import anki.buildinfo
 from aqt.qt import *
 
 from ..util import DEFAULT_PORT
@@ -164,6 +165,7 @@ class MigakuConnection(QObject):
             self.server = tornado.web.Application(
                 self.handlers,
                 connection=self,
+                anki_version=anki.buildinfo.version,
                 extra_browser_extension_ids=request_guard.extension_ids_from_config(
                     config.get(request_guard.CONFIG_KEY)
                 ),

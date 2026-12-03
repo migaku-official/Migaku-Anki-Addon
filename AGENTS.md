@@ -13,10 +13,11 @@
 
 ## Supported Anki version
 
-- The latest supported Anki version is currently `26.08.1`.
-- The runtime compatibility value is maintained separately in `src/anki_version.py`; AnkiWeb compatibility settings do not update it automatically.
-- Before add-on update or versioning work, ask the developer running the session whether the supported Anki version should also change. If they have not supplied the value, explicitly confirm it against AnkiWeb before editing version-related files.
-- Keep the AnkiWeb compatibility setting and `src/anki_version.py` aligned, and state the confirmed value in the implementation handoff.
+- The add-on is tested with the Anki range in `src/supported_versions.py`, `TESTED_FROM` to `TESTED_UNTIL`, currently 23.12.1 to 26.09.5. Outside it the add-on still runs and tells the user which versions are tested.
+- CI loads the add-on in the first and last release of each Python version Anki bundles within the range (`.github/workflows/test.yml`), and a weekly run tries the newest release and beta (`.github/workflows/anki-weekly.yml`) and opens an issue when it fails.
+- Supporting a newer Anki is a green weekly run on it, a change to `TESTED_UNTIL`, and the same version as the newest entry of the CI matrix in `.github/workflows/test.yml`. Raising `TESTED_FROM` changes the matrix's oldest entry the same way. `tests/ci_matrix_test.py` fails when the matrix and the range disagree.
+- Before add-on update or versioning work, ask the developer running the session whether the tested range should change.
+- AnkiWeb's compatibility setting for the add-on has the range's first version as its minimum and no maximum, so users on an older Anki keep the last add-on release that was tested there, and users on a newer Anki get the add-on and its message. AnkiWeb does not read the code; whoever uploads a release sets it by hand.
 
 ## Agent-aware release changesets
 

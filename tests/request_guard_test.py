@@ -143,7 +143,11 @@ async def check_server():
     assert response.headers["Access-Control-Allow-Origin"] == EXTENSION
     assert response.headers["Vary"] == "Origin"
     assert response.headers["X-Migaku-Addon-Version"] == "git"
-    assert response.headers["Access-Control-Expose-Headers"] == "X-Migaku-Addon-Version"
+    assert response.headers["X-Migaku-Anki-Version"] == "26.09.5"
+    assert response.headers["X-Migaku-Anki-Tested"] == "true"
+    assert response.headers["Access-Control-Expose-Headers"] == (
+        "X-Migaku-Addon-Version, X-Migaku-Anki-Version, X-Migaku-Anki-Tested"
+    )
 
     response = await fetch("OPTIONS", {"Origin": WEB_APP})
     assert response.code == 204, response.code
@@ -191,7 +195,7 @@ async def check_server():
 async def main():
     global port, application
     application = tornado.web.Application(
-        [("/route", RecordingHandler), ("/socket", RecordingConnector)], connection=None
+        [("/route", RecordingHandler), ("/socket", RecordingConnector)], connection=None, anki_version="26.09.5"
     )
     server = application.listen(0, address="127.0.0.1")
     (socket,) = server._sockets.values()

@@ -1,11 +1,14 @@
 import tornado.web
 
+from ..supported_versions import is_tested, parse
 from ..version import VERSION_STRING
 from .request_guard import refusal
 
-# Clients read the add-on's version from this header. Response bodies keep the keys older clients expect,
+# Clients read these versions from headers. Response bodies keep the keys older clients expect,
 # because those clients decode them strictly and fail on a key they do not know.
 ADDON_VERSION_HEADER = "X-Migaku-Addon-Version"
+ANKI_VERSION_HEADER = "X-Migaku-Anki-Version"
+ANKI_TESTED_HEADER = "X-Migaku-Anki-Tested"
 
 
 class MigakuHTTPHandler(tornado.web.RequestHandler):
@@ -18,8 +21,14 @@ class MigakuHTTPHandler(tornado.web.RequestHandler):
         self.set_header(
             "Access-Control-Allow-Headers", "access-control-allow-origin,content-type"
         )
+        anki_version = self.application.settings.get("anki_version", "")
         self.set_header(ADDON_VERSION_HEADER, VERSION_STRING)
-        self.set_header("Access-Control-Expose-Headers", ADDON_VERSION_HEADER)
+        self.set_header(ANKI_VERSION_HEADER, anki_version)
+        self.set_header(ANKI_TESTED_HEADER, "true" if is_tested(parse(anki_version)) else "false")
+        self.set_header(
+            "Access-Control-Expose-Headers",
+            ", ".join([ADDON_VERSION_HEADER, ANKI_VERSION_HEADER, ANKI_TESTED_HEADER]),
+        )
 
     def initialize(self):
         self.connection = self.application.settings["connection"]
