@@ -29,6 +29,7 @@ connection = types.ModuleType("addon.migaku_connection")
 connection.__path__ = [str(root / "src" / "migaku_connection")]
 sys.modules.update({"addon": addon, "addon.migaku_connection": connection})
 handlers = importlib.import_module("addon.migaku_connection.review_data_handlers")
+sync_status = importlib.import_module("addon.migaku_connection.sync_status")
 
 main_thread_calls = []
 
@@ -36,11 +37,16 @@ main_thread_calls = []
 class MainThread:
     """
     Runs each task on one thread of its own, the way Anki runs run_on_main tasks on the Qt main thread.
+    A test can make a sync start just before the task runs.
     """
+
+    sync_starts_first = False
 
     def run_on_main(self, task):
         def run():
             main_thread_calls.append(threading.current_thread().name)
+            if self.sync_starts_first:
+                aqt.gui_hooks.sync_will_start()
             task()
 
         threading.Thread(target=run, name="main").start()
@@ -55,19 +61,22 @@ note["Front"] = "学ぶ"
 col.add_note(note, col.decks.id("Words"))
 
 
-async def fetch(path, method="GET", body=None):
+async def fetch(path, method="GET", body=None, headers=False):
     client = tornado.httpclient.AsyncHTTPClient()
     request = tornado.httpclient.HTTPRequest(
         f"http://127.0.0.1:{port}{path}", method=method, body=body
     )
     response = await client.fetch(request, raise_error=False)
+    if headers:
+        return response.code, json.loads(response.body), response.headers
     return response.code, json.loads(response.body)
 
 
 async def check():
-    code, body = await fetch("/anki-decks")
+    code, body, headers = await fetch("/anki-decks", headers=True)
     assert code == 503, (code, body)
     assert body == {"error": "The Anki collection is not open."}, body
+    assert headers["Retry-After"] == "10", headers
 
     aqt.mw.col = col
     main_thread_calls.clear()
@@ -89,6 +98,35 @@ async def check():
     code, body = await fetch("/anki-reviewed-cards", "POST", json.dumps({**request, "since": "0"}))
     assert code == 400, (code, body)
     assert body == {"error": "since must be a whole number."}, body
+
+    # While Anki syncs, a read is refused at once and never queued on the main thread.
+    sync_status.register_hooks()
+    aqt.gui_hooks.sync_will_start()
+    main_thread_calls.clear()
+    for path, method, payload in (("/anki-decks", "GET", None), ("/anki-reviewed-cards", "POST", json.dumps(request))):
+        code, body, headers = await fetch(path, method, payload, headers=True)
+        assert code == 503 and body == {"error": "Anki is syncing."}, (code, body)
+        assert headers["Retry-After"] == "10", headers
+    assert main_thread_calls == [], main_thread_calls
+    aqt.gui_hooks.sync_did_finish()
+
+    # A sync that starts after the read was queued is still seen before the collection is touched.
+    aqt.mw.taskman.sync_starts_first = True
+    code, body = await fetch("/anki-decks")
+    assert code == 503 and body == {"error": "Anki is syncing."}, (code, body)
+    aqt.mw.taskman.sync_starts_first = False
+    aqt.gui_hooks.sync_did_finish()
+
+    code, body = await fetch("/anki-decks")
+    assert code == 200, (code, body)
+
+    # A full sync leaves the collection in place with its database closed.
+    database = col.db
+    col.db = None
+    code, body, headers = await fetch("/anki-decks", headers=True)
+    assert code == 503 and body == {"error": "The Anki collection is not open."}, (code, body)
+    assert headers["Retry-After"] == "10", headers
+    col.db = database
 
 
 async def main():

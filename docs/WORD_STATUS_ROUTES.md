@@ -61,7 +61,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
       "fields": { "Target Word": "<b>食べる</b>" }
     }
   ],
-  "nextAfterCardId": 1700000005000,
+  "nextAfterCardId": null,
   "untilUsn": 412,
   "schemaModified": 1760000000000,
   "missingPicks": [],
@@ -76,7 +76,8 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 - `fields` holds the raw field HTML for the picked field names; Migaku does the parsing.
 - A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks`. A picked field the note type no longer has is listed in `missingFields`. Each is listed once.
 - Pages are ordered by card id. `nextAfterCardId` is the last card id when the page is full, otherwise null; send it as `afterCardId` for the next page.
-- Bad input gets a 400 with a one-line `error`. No open collection gets a 503.
+- Bad input gets a 400 with a one-line `error`.
+- Neither route waits on Anki. While Anki syncs with AnkiWeb, both answer at once with 503, `{"error": "Anki is syncing."}` and `Retry-After: 10`, because a read during a sync would freeze Anki until the sync ends. With no collection open, or its database closed during a full sync, they answer 503 with `{"error": "The Anki collection is not open."}` and the same header. Show the `error` to the user if it lasts, and try again after the given seconds.
 
 ## How the window works
 
@@ -90,6 +91,7 @@ A run uses them like this:
 1. First run: `since` 0, `afterUsn` 0, `until` now, no `untilUsn`.
 2. `untilUsn` defaults to the collection's current sync number, and every response returns the value it used. Send it back unchanged on the run's later pages.
 3. When the run finishes, store `until` as the next run's `since` and `untilUsn` as the next run's `afterUsn`.
-4. `schemaModified` is the collection's schema time. A full sync changes it: an upload renumbers unsynced reviews to 0, and a download replaces the collection. When it changes, start again from `since` 0 and `afterUsn` 0. The rule that sets word status lives in migaku-core and only ever raises it, so reading cards a second time does no harm.
+4. A pick the user adds is read once on its own from the beginning, with `since` 0 and `afterUsn` 0, before it joins the stored cursors. Otherwise every review made before it was picked is never read.
+5. `schemaModified` is the collection's schema time. A full sync changes it: an upload renumbers unsynced reviews to 0, and a download replaces the collection. When it changes, start again from `since` 0 and `afterUsn` 0. The rule that sets word status lives in migaku-core and only ever raises it, so reading cards a second time does no harm.
 
 The restart relies on a full upload setting a new schema time, which current Anki does. For Anki 2.1.49 and older this was not confirmed.
