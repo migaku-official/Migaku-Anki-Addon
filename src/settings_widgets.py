@@ -634,46 +634,6 @@ class FieldSettingsWidget(SettingsWidget):
         del self.regex_del_buttons[row]
 
 
-class CondensedAudioWidget(SettingsWidget):
-    TITLE = "Condensed Audio"
-
-    def init_ui(self):
-        self.add_label(
-            "Condensed audio exported from the Browser Extension will be exported to the following folder:"
-        )
-
-        self.dir_label = QLabel(config.get("condensed_audio_dir", "None"))
-        self.lyt.addWidget(self.dir_label)
-
-        btn = QPushButton("Change")
-        btn.clicked.connect(self.change_dir)
-        self.lyt.addWidget(btn)
-
-        self.add_label("<hr>")
-
-        self.add_label(
-            "By enabling the following option you can keep using Anki while condensed audio is being exported. "
-            "Keep in mind that the condensing process will be cancelled when closing Anki."
-        )
-
-        condensed_audio_messages_disabled = QCheckBox(
-            "Disable progress and completion messages."
-        )
-        condensed_audio_messages_disabled.setChecked(
-            config.get("condensed_audio_messages_disabled", False)
-        )
-        condensed_audio_messages_disabled.toggled.connect(
-            lambda checked: config.set("condensed_audio_messages_disabled", checked)
-        )
-        self.lyt.addWidget(condensed_audio_messages_disabled)
-
-    def change_dir(self):
-        new_dir = QFileDialog.getExistingDirectory(self, "Choose Directory")
-        if new_dir:
-            config.set("condensed_audio_dir", new_dir)
-            self.dir_label.setText(new_dir)
-
-
 SETTINGS_WIDGETS = [
     AboutWidget,
     LanguageWidget,
@@ -689,5 +649,4 @@ SETTINGS_WIDGETS = [
     PromotionWidget,
     MediaFileWidget,
     FieldSettingsWidget,
-    CondensedAudioWidget,
 ]

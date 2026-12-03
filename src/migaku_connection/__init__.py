@@ -9,19 +9,12 @@ from aqt.qt import *
 
 from ..util import DEFAULT_PORT
 
-from .hello import MigakuHello
 from .migaku_connector import MigakuConnector
 from . import request_guard
 from .server_thread import MigakuServerThread
 from .card_creator import CardCreator
 from .card_receiver import CardReceiver
-from .audio_condenser import AudioCondenser
-from .learning_status_handler import LearningStatusHandler
-from .profile_data_provider import ProfileDataProvider
 from .program_manager import ProgramManager
-from .info_provider import InfoProvider
-from .card_send import CardSender
-from .search_handler import SearchHandler
 from .review_data_handlers import DecksHandler, ReviewedCardsHandler
 from . import sync_status
 from .srs_import import (
@@ -129,16 +122,9 @@ class MigakuConnection(QObject):
     disconnected = pyqtSignal()
 
     handlers = [
-        ("/anki-hello", MigakuHello),
         ("/anki-connect", MigakuConnector),
-        ("/condense", AudioCondenser),
-        ("/learning-statuses", LearningStatusHandler),
         ("/create", CardCreator),
         ("/receive", CardReceiver),
-        ("/profile-data", ProfileDataProvider),
-        ("/info", InfoProvider),
-        ("/sendcard", CardSender),
-        ("/search", SearchHandler),
         ("/srs-check", SrsCheckHandler),
         ("/srs-import-info", SrsImportInfoHandler),
         ("/srs-sample-card", SrsSampleCardHandler),
@@ -277,10 +263,6 @@ class MigakuConnection(QObject):
                 "id": -1,
             }
         )
-
-    @with_connector_silent
-    def send_cards(self, cards_data) -> None:
-        self.connector.send_data({"msg": "Migaku-Send-Cards", "data": cards_data})
 
     @with_connector_msg_callback
     def request_syntax(self, data, lang_code, alternate_reading=False, msg_id=None):
