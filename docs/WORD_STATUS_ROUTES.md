@@ -1,0 +1,97 @@
+# Routes for word status from Anki reviews
+
+Migaku marks words as learning or known from the user's Anki reviews. The add-on returns the data, and the rule that sets word status lives in migaku-core. These two routes are what the browser extension and Migaku Memory call on desktop. They read the collection on Anki's main thread, and older add-ons answer them with 404, which a client reports as "update the add-on". `/srs-check` returns `addonVersion` for the same purpose.
+
+## Listing decks, note types and fields
+
+`GET /anki-decks` takes no parameters:
+
+```json
+{
+  "decks": [
+    {
+      "id": 1700000000001,
+      "name": "Japanese::Core 2k",
+      "cardCount": 2000,
+      "noteTypeCounts": [{ "id": 1700000000100, "cardCount": 2000 }]
+    }
+  ],
+  "noteTypes": [
+    {
+      "id": 1700000000100,
+      "name": "Migaku Japanese",
+      "fields": [{ "ord": 0, "name": "Sentence" }, { "ord": 1, "name": "Target Word" }]
+    }
+  ]
+}
+```
+
+- Only decks that hold cards are listed, sorted by name.
+- `cardCount` counts cards directly in the deck, not in its subdecks.
+- A card sitting in a filtered deck counts toward its home deck.
+- Each note type appears once at the top level, with its fields in Anki's order. `noteTypeCounts` is largest first.
+
+## Reading reviewed cards
+
+`POST /anki-reviewed-cards`, first page of a first run:
+
+```json
+{
+  "since": 0,
+  "until": 1764720000000,
+  "afterUsn": 0,
+  "picks": [{ "deckId": 1700000000001, "noteTypeId": 1700000000100, "fieldNames": ["Target Word"] }],
+  "limit": 2000
+}
+```
+
+`untilUsn`, `afterCardId` and `limit` are optional. `limit` defaults to 2000 and goes up to 5000; a request takes 1 to 500 picks.
+
+```json
+{
+  "cards": [
+    {
+      "cardId": 1700000005000,
+      "noteId": 1700000004000,
+      "deckId": 1700000000001,
+      "noteTypeId": 1700000000100,
+      "type": "REVIEW",
+      "intervalDays": 21,
+      "stability": 18.4,
+      "fields": { "Target Word": "<b>食べる</b>" }
+    }
+  ],
+  "nextAfterCardId": null,
+  "untilUsn": 412,
+  "schemaModified": 1760000000000,
+  "missingPicks": [],
+  "missingFields": []
+}
+```
+
+- A pick matches cards by deck (or home deck) and note type. Subdecks are not included.
+- `type` is the card's own type: `NEW`, `LEARNING`, `REVIEW` or `RELEARNING`. A card reset to new comes back as `NEW`.
+- `intervalDays` is the interval as Anki stores it: 0 while learning, days in review and relearning.
+- `stability` is FSRS stability in days while FSRS is on in the collection. It is null when FSRS is off, even if the card still holds old FSRS data, and on Anki versions without FSRS.
+- `fields` holds the raw field HTML for the picked field names; Migaku does the parsing.
+- A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks`. A picked field the note type no longer has is listed in `missingFields`. Each is listed once.
+- Pages are ordered by card id. `nextAfterCardId` is the last card id when the page is full, otherwise null; send it as `afterCardId` for the next page.
+- Bad input gets a 400 with a one-line `error`.
+- Neither route waits on Anki. While Anki syncs with AnkiWeb, both answer at once with 503, `{"error": "Anki is syncing."}` and `Retry-After: 10`, because a read during a sync would freeze Anki until the sync ends. With no collection open, or its database closed during a full sync, they answer 503 with `{"error": "The Anki collection is not open."}` and the same header. Show the `error` to the user if it lasts, and try again after the given seconds.
+
+## How the window works
+
+A card is returned when it has a review log entry inside the run's window. Review time alone is not enough: a phone review made at 10:00 that syncs into the desktop at 12:00 would be missed by a run at 11:00 and by every run after it. So the window has two cursors:
+
+- **Reviews made on this computer** are found by review time: `since < review time <= until`, in milliseconds. Until they sync they carry a sync number of -1.
+- **Reviews from other devices** arrive through AnkiWeb with any review time, but keep the sync number (usn) of the sync that uploaded them, which is at or above this computer's at that point. They are found by `afterUsn <= usn < untilUsn`.
+
+A run uses them like this:
+
+1. First run: `since` 0, `afterUsn` 0, `until` now, no `untilUsn`.
+2. `untilUsn` defaults to the collection's current sync number, and every response returns the value it used. Send it back unchanged on the run's later pages.
+3. When the run finishes, store `until` as the next run's `since` and `untilUsn` as the next run's `afterUsn`.
+4. A pick the user adds is read once on its own from the beginning, with `since` 0 and `afterUsn` 0, before it joins the stored cursors. Otherwise every review made before it was picked is never read.
+5. `schemaModified` is the collection's schema time. A full sync changes it: an upload renumbers unsynced reviews to 0, and a download replaces the collection. When it changes, start again from `since` 0 and `afterUsn` 0. The rule that sets word status lives in migaku-core and only ever raises it, so reading cards a second time does no harm.
+
+The restart relies on a full upload setting a new schema time, which current Anki does. For Anki 2.1.49 and older this was not confirmed.

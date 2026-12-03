@@ -22,6 +22,8 @@ from .program_manager import ProgramManager
 from .info_provider import InfoProvider
 from .card_send import CardSender
 from .search_handler import SearchHandler
+from .review_data_handlers import DecksHandler, ReviewedCardsHandler
+from . import sync_status
 from .srs_import import (
     SrsCheckHandler,
     SrsImportInfoHandler,
@@ -141,6 +143,8 @@ class MigakuConnection(QObject):
         ("/srs-import-info", SrsImportInfoHandler),
         ("/srs-sample-card", SrsSampleCardHandler),
         ("/srs-import", SrsImportHandler),
+        ("/anki-decks", DecksHandler),
+        ("/anki-reviewed-cards", ReviewedCardsHandler),
     ]
 
     PROTOCOL_VERSION = 2
@@ -160,6 +164,8 @@ class MigakuConnection(QObject):
             logger.info(f"ffprobe path: {self.ffprobe.program_path}")
         except Exception as e:
             logger.warning(f"Failed to set up ffmpeg/ffprobe: {type(e).__name__}: {e}", exc_info=True)
+
+        sync_status.register_hooks()
 
         self.connector_lock = QMutex()
         self.connector = None

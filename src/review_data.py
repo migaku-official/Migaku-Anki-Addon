@@ -1,0 +1,248 @@
+"""
+Reads what Migaku needs from the collection to set word status from Anki reviews.
+
+Migaku lists the decks, note types and fields so the user can pick where their words are,
+then asks for the cards reviewed in those picks since its last run.
+A card sitting in a filtered deck counts toward its home deck, because that is the deck the user picked.
+"""
+
+import json
+
+from anki.collection import Collection
+from anki.errors import DBError
+
+FIELD_SEPARATOR = "\x1f"
+
+CARD_TYPES = {0: "NEW", 1: "LEARNING", 2: "REVIEW", 3: "RELEARNING"}
+
+HOME_DECK_SQL = "CASE WHEN c.odid != 0 THEN c.odid ELSE c.did END"
+
+MAX_PICKS = 500
+MAX_PAGE_SIZE = 5000
+DEFAULT_PAGE_SIZE = 2000
+MAX_SQLITE_INTEGER = 2**63 - 1
+
+
+def list_decks(col: Collection):
+    """
+    Returns the decks that hold cards, the note types used in each with card counts, and each note type's fields.
+    Card counts cover cards directly in a deck, not in its subdecks.
+    """
+    counts = col.db.all(
+        f"""
+        SELECT {HOME_DECK_SQL} AS home_deck, n.mid, count()
+        FROM cards AS c
+        JOIN notes AS n ON n.id = c.nid
+        GROUP BY home_deck, n.mid
+        """
+    )
+    deck_names = {deck.id: deck.name for deck in col.decks.all_names_and_ids()}
+
+    decks = {}
+    note_types = {}
+    for deck_id, note_type_id, card_count in counts:
+        note_type = col.models.get(note_type_id)
+        if deck_id not in deck_names or note_type is None:
+            continue
+        deck = decks.setdefault(
+            deck_id,
+            {"id": deck_id, "name": deck_names[deck_id], "cardCount": 0, "noteTypeCounts": []},
+        )
+        deck["cardCount"] += card_count
+        deck["noteTypeCounts"].append({"id": note_type_id, "cardCount": card_count})
+        note_types[note_type_id] = {
+            "id": note_type_id,
+            "name": note_type["name"],
+            "fields": [{"ord": field["ord"], "name": field["name"]} for field in note_type["flds"]],
+        }
+
+    for deck in decks.values():
+        deck["noteTypeCounts"].sort(key=lambda entry: -entry["cardCount"])
+    return {
+        "decks": sorted(decks.values(), key=lambda deck: deck["name"].casefold()),
+        "noteTypes": sorted(note_types.values(), key=lambda note_type: note_type["name"].casefold()),
+    }
+
+
+def reviewed_cards(col: Collection, since, until, after_usn, until_usn, picks, after_card_id, limit):
+    """
+    Returns one page of the cards in the given picks that gained a review log row within a run's window.
+
+    since and until bound the review time of rows made on this computer. after_usn and until_usn bound the sync
+    that brought rows from other devices. until_usn defaults to the collection's sync number, and the response returns the
+    value it used, for the next pages of the run and as the next run's after_usn. schemaModified changes on every
+    full sync, and a client that sees it change starts again from since 0 and after_usn 0.
+
+    Pages are ordered by card id: pass the returned nextAfterCardId as after_card_id for the next one.
+    Each pick is a dict with deckId, noteTypeId and fieldNames. A pick whose deck is gone or filtered,
+    or whose note type is gone, is reported in missingPicks, and a picked field the note type no longer has in missingFields.
+    """
+    if until_usn is None:
+        # Collection.usn() answers -1 on every client, so the synced usn is read from the col table.
+        until_usn = col.db.scalar("SELECT usn FROM col")
+
+    missing_picks = []
+    missing_fields = []
+    field_ords = {}
+    for pick in picks:
+        key = (pick["deckId"], pick["noteTypeId"])
+        deck = col.decks.get(key[0], default=False)
+        note_type = col.models.get(key[1])
+        if not deck or deck["dyn"] or note_type is None:
+            missing = {"deckId": key[0], "noteTypeId": key[1]}
+            if missing not in missing_picks:
+                missing_picks.append(missing)
+            continue
+        ords = {field["name"]: field["ord"] for field in note_type["flds"]}
+        field_ords.setdefault(key, {})
+        for name in pick["fieldNames"]:
+            if name in ords:
+                field_ords[key][name] = ords[name]
+            elif {"noteTypeId": key[1], "fieldName": name} not in missing_fields:
+                missing_fields.append({"noteTypeId": key[1], "fieldName": name})
+
+    result = {
+        "cards": [],
+        "nextAfterCardId": None,
+        "untilUsn": until_usn,
+        "schemaModified": col.db.scalar("SELECT scm FROM col"),
+        "missingPicks": missing_picks,
+        "missingFields": missing_fields,
+    }
+    if not field_ords:
+        return result
+
+    # Two cursors, because review time alone misses reviews that sync in late.
+    # A row made here has usn -1 until it syncs, and its id is its review time, so the time window finds it once.
+    # A row pulled from AnkiWeb can carry any review time, but it keeps the usn of the sync that uploaded it,
+    # which is at or above this computer's usn at the time, so the usn window finds it once.
+    # A full sync breaks both: an upload turns -1 rows into 0, and a download replaces the collection.
+    # It also changes scm, which the client watches to start again.
+    pick_values = ", ".join("(?, ?)" for _ in field_ords)
+    rows = col.db.all(
+        f"""
+        WITH picks(deck_id, note_type_id) AS (VALUES {pick_values})
+        SELECT c.id, c.nid, picks.deck_id, n.mid, c.type, c.ivl, {stability_sql(col)}, n.flds
+        FROM cards AS c
+        JOIN notes AS n ON n.id = c.nid
+        JOIN picks ON picks.deck_id = {HOME_DECK_SQL} AND picks.note_type_id = n.mid
+        WHERE c.id > ?
+          AND EXISTS (
+            SELECT 1 FROM revlog AS r
+            WHERE r.cid = c.id
+              AND ((r.usn = -1 AND r.id > ? AND r.id <= ?) OR (r.usn >= ? AND r.usn < ?))
+          )
+        ORDER BY c.id
+        LIMIT ?
+        """,
+        *[value for key in field_ords for value in key],
+        after_card_id or 0,
+        since,
+        until,
+        after_usn,
+        until_usn,
+        limit,
+    )
+
+    for card_id, note_id, deck_id, note_type_id, card_type, interval, stability, fields in rows:
+        values = fields.split(FIELD_SEPARATOR)
+        ords = field_ords[(deck_id, note_type_id)]
+        result["cards"].append(
+            {
+                "cardId": card_id,
+                "noteId": note_id,
+                "deckId": deck_id,
+                "noteTypeId": note_type_id,
+                "type": CARD_TYPES.get(card_type, "NEW"),
+                "intervalDays": interval,
+                "stability": stability,
+                # A note saved before its note type gained fields stores fewer values.
+                "fields": {name: values[ord] for name, ord in ords.items() if ord < len(values)},
+            }
+        )
+
+    if len(rows) == limit:
+        result["nextAfterCardId"] = rows[-1][0]
+    return result
+
+
+def stability_sql(col: Collection):
+    """
+    Returns the SQL that reads a card's FSRS stability in days, or NULL while FSRS is off.
+    A card keeps the memory state FSRS gave it after FSRS is turned off, and that stability no longer describes the card.
+    Anki versions without FSRS have no extract_fsrs_variable function.
+    """
+    if not col.get_config("fsrs", False):
+        return "NULL"
+    try:
+        col.db.scalar("SELECT extract_fsrs_variable('', 's')")
+    except DBError:
+        return "NULL"
+    return "extract_fsrs_variable(c.data, 's')"
+
+
+def parse_reviewed_cards_request(body):
+    """
+    Reads and checks the JSON body of a reviewed-cards request, raising ValueError with a message for the caller.
+    """
+    try:
+        data = json.loads(body)
+    except ValueError:
+        raise ValueError("The body must be JSON.")
+    if not isinstance(data, dict):
+        raise ValueError("The body must be a JSON object.")
+
+    since = whole_number(data.get("since"), "since")
+    until = whole_number(data.get("until"), "until")
+    if since > until:
+        raise ValueError("since must not be after until.")
+
+    after_usn = whole_number(data.get("afterUsn"), "afterUsn")
+    until_usn = optional(data, "untilUsn")
+    if until_usn is not None and after_usn > until_usn:
+        raise ValueError("afterUsn must not be after untilUsn.")
+
+    limit = optional(data, "limit")
+    if limit is None:
+        limit = DEFAULT_PAGE_SIZE
+    if not 1 <= limit <= MAX_PAGE_SIZE:
+        raise ValueError(f"limit must be between 1 and {MAX_PAGE_SIZE}.")
+
+    picks = data.get("picks")
+    if not isinstance(picks, list) or not 1 <= len(picks) <= MAX_PICKS:
+        raise ValueError(f"picks must be a list of 1 to {MAX_PICKS} picks.")
+
+    return {
+        "since": since,
+        "until": until,
+        "after_usn": after_usn,
+        "until_usn": until_usn,
+        "picks": [parse_pick(pick) for pick in picks],
+        "after_card_id": optional(data, "afterCardId"),
+        "limit": limit,
+    }
+
+
+def parse_pick(pick):
+    if not isinstance(pick, dict):
+        raise ValueError("Each pick must be an object.")
+    field_names = pick.get("fieldNames")
+    if not isinstance(field_names, list) or not all(isinstance(name, str) for name in field_names):
+        raise ValueError("fieldNames must be a list of field names.")
+    return {
+        "deckId": whole_number(pick.get("deckId"), "deckId"),
+        "noteTypeId": whole_number(pick.get("noteTypeId"), "noteTypeId"),
+        "fieldNames": field_names,
+    }
+
+
+def optional(data, name):
+    value = data.get(name)
+    return None if value is None else whole_number(value, name)
+
+
+def whole_number(value, name):
+    # bool is a subclass of int, and true is not an id.
+    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= MAX_SQLITE_INTEGER:
+        raise ValueError(f"{name} must be a whole number.")
+    return value

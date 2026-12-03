@@ -17,6 +17,7 @@ from anki.utils import is_mac
 
 from .. import note_type_mgr
 from ..languages import Languages
+from ..review_data import CARD_TYPES
 from ..util import temporary_workspace, tmp_path
 
 # supports both src="" and src=''
@@ -581,8 +582,7 @@ async def handle_card(
         print(f"skipped {card.id}: unsupported queue {card.queue}")
         return None
 
-    anki_type_map = {0: "NEW", 1: "LEARNING", 2: "REVIEW", 3: "RELEARNING"}
-    anki_type_str = anki_type_map.get(card.type, "NEW")
+    anki_type_str = CARD_TYPES.get(card.type, "NEW")
 
     if card.queue in (1, 3):
         if card.type == 3:
