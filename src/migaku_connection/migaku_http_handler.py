@@ -1,6 +1,11 @@
 import tornado.web
 
+from ..version import VERSION_STRING
 from .request_guard import refusal
+
+# Clients read the add-on's version from this header. Response bodies keep the keys older clients expect,
+# because those clients decode them strictly and fail on a key they do not know.
+ADDON_VERSION_HEADER = "X-Migaku-Addon-Version"
 
 
 class MigakuHTTPHandler(tornado.web.RequestHandler):
@@ -13,6 +18,8 @@ class MigakuHTTPHandler(tornado.web.RequestHandler):
         self.set_header(
             "Access-Control-Allow-Headers", "access-control-allow-origin,content-type"
         )
+        self.set_header(ADDON_VERSION_HEADER, VERSION_STRING)
+        self.set_header("Access-Control-Expose-Headers", ADDON_VERSION_HEADER)
 
     def initialize(self):
         self.connection = self.application.settings["connection"]

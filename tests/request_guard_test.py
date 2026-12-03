@@ -12,10 +12,12 @@ import tornado.httpclient
 import tornado.web
 import tornado.websocket
 
-# Load the connection modules without the package __init__, which needs Anki.
+# Load the connection modules without the package __init__ files, which need Anki.
+addon = types.ModuleType("addon")
+addon.__path__ = [str(root / "src")]
 connection = types.ModuleType("addon.migaku_connection")
 connection.__path__ = [str(root / "src" / "migaku_connection")]
-sys.modules["addon.migaku_connection"] = connection
+sys.modules.update({"addon": addon, "addon.migaku_connection": connection})
 request_guard = importlib.import_module("addon.migaku_connection.request_guard")
 migaku_http_handler = importlib.import_module("addon.migaku_connection.migaku_http_handler")
 migaku_connector = importlib.import_module("addon.migaku_connection.migaku_connector")
@@ -140,6 +142,8 @@ async def check_server():
     assert response.code == 200, response.code
     assert response.headers["Access-Control-Allow-Origin"] == EXTENSION
     assert response.headers["Vary"] == "Origin"
+    assert response.headers["X-Migaku-Addon-Version"] == "git"
+    assert response.headers["Access-Control-Expose-Headers"] == "X-Migaku-Addon-Version"
 
     response = await fetch("OPTIONS", {"Origin": WEB_APP})
     assert response.code == 204, response.code
