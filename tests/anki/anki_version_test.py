@@ -29,22 +29,22 @@ assert anki_version.message_for("26.09.5") is None
 assert anki_version.message_for("25.02.7") is None
 
 assert anki_version.message_for("2.1.66") == (
-    "This Migaku add-on is tested with Anki 23.12.1 to 26.09.5. "
-    "You are using Anki 2.1.66, which is older, so some Migaku features may not work. "
+    "You are using Anki 2.1.66. "
+    "This Migaku add-on is tested with Anki 23.12.1 to 26.09.5, so some features may not work. "
     "Update Anki to 23.12.1 or newer.\n\n"
     "Hide this message for Anki 2.1.66?"
 ), anki_version.message_for("2.1.66")
 assert anki_version.message_for("23.10.1") == user_text.ANKI_VERSION_OLDER_TEXT.format(version="23.10.1")
 
 assert anki_version.message_for("26.11b1") == (
-    "This Migaku add-on is tested with Anki 23.12.1 to 26.09.5. "
-    "You are using Anki 26.11b1, which came out after this version of the add-on was tested. "
+    "You are using Anki 26.11b1, "
+    "which is newer than the versions this Migaku add-on is tested with (23.12.1 to 26.09.5). "
     "If something in Migaku does not work, check for an add-on update in Tools > Add-ons.\n\n"
     "Hide this message for Anki 26.11b1?"
 ), anki_version.message_for("26.11b1")
 
 assert anki_version.message_for("dev") == (
-    "The Migaku add-on could not read which Anki version you are using. "
+    "The Migaku add-on could not tell which Anki version you are using. "
     "It is tested with Anki 23.12.1 to 26.09.5.\n\n"
     "Hide this message?"
 )
