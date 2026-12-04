@@ -52,7 +52,11 @@ async def check(port):
     )
     assert json.loads(response.body) == {"ok": True, "version": "4"}, response.body
     assert response.headers["X-Migaku-Addon-Version"] == version.VERSION_STRING, response.headers
-    assert response.headers["Access-Control-Expose-Headers"] == "X-Migaku-Addon-Version", response.headers
+    assert response.headers["X-Migaku-Anki-Version"] == "26.11b1", response.headers
+    assert response.headers["X-Migaku-Anki-Tested"] == "false", response.headers
+    assert response.headers["Access-Control-Expose-Headers"] == (
+        "X-Migaku-Addon-Version, X-Migaku-Anki-Version, X-Migaku-Anki-Tested"
+    ), response.headers
     assert response.headers["Access-Control-Allow-Origin"] == EXTENSION, response.headers
 
 
@@ -60,6 +64,7 @@ async def main():
     application = tornado.web.Application(
         [("/srs-check", srs_import.SrsCheckHandler)],
         connection=types.SimpleNamespace(is_connected=lambda: True),
+        anki_version="26.11b1",
     )
     server = application.listen(0, address="127.0.0.1")
     (sock,) = server._sockets.values()

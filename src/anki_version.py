@@ -1,97 +1,44 @@
+"""
+Tells the user, once per Anki version, when the Anki they run is outside the versions this add-on is tested with.
+"""
+
 from anki.buildinfo import version
-from aqt.qt import *
-from .util import show_msg_box
+from aqt.qt import QMessageBox
+
 from . import config
-from enum import Enum
+from .supported_versions import TESTED_FROM, is_tested, parse
+from .user_text import ANKI_VERSION_NEWER_TEXT, ANKI_VERSION_OLDER_TEXT, ANKI_VERSION_UNREADABLE_TEXT
+from .util import show_msg_box
 
-# This can be used when older versions continue to be supported
-recommended_version_lower_tuple = (2, 1, 49)
-# Current recommended version
-recommended_version_tuple = (2, 1, 65)
-
-recommended_version = ".".join(str(x) for x in recommended_version_tuple)
-recommended_version_lower = ".".join(str(x) for x in recommended_version_lower_tuple)
-
-# Current recommended version using Anki's year.month.patch versioning scheme
-new_recommended_version_tuple = (26, 8, 1)
-new_recommended_version = (
-    f"{new_recommended_version_tuple[0]}.{new_recommended_version_tuple[1]:02d}.{new_recommended_version_tuple[2]}"
-)
+IGNORED_VERSIONS_KEY = "ignore_version_check"
 
 
-class VersionState(Enum):
-    OK = 0
-    LOWER = 1
-    HIGHER = 2
-    UNKNOWN = 3
-
-
-def get_state() -> VersionState:
-    try:
-        version_tuple = tuple(int(x) for x in version.split("."))
-    except ValueError:
-        return VersionState.UNKNOWN
-
-    major, minor, *rest = version_tuple
-
-    if major <= 2:
-        # Old versioning scheme
-        # Major, minor, patch are all breaking
-        if version_tuple < recommended_version_lower_tuple:
-            return VersionState.LOWER
-
-        if version_tuple > recommended_version_tuple:
-            return VersionState.HIGHER
-    else:
-        # New versioning scheme
-        patch = rest[0] if rest else 0
-        new_version_tuple = (major, minor, patch)
-
-        if new_version_tuple < new_recommended_version_tuple:
-            return VersionState.LOWER
-
-        if new_version_tuple > new_recommended_version_tuple:
-            return VersionState.HIGHER
-
-    return VersionState.OK
+def message_for(anki_version: str):
+    """
+    Returns the message for an Anki version outside the tested range, or None inside it.
+    """
+    parsed = parse(anki_version)
+    if parsed is None:
+        return ANKI_VERSION_UNREADABLE_TEXT
+    if is_tested(parsed):
+        return None
+    text = ANKI_VERSION_OLDER_TEXT if parsed < TESTED_FROM else ANKI_VERSION_NEWER_TEXT
+    return text.format(version=anki_version)
 
 
 def check_anki_version_dialog():
-    ignore_version_check = config.get("ignore_version_check", {})
-    if version in ignore_version_check:
+    ignored = config.get(IGNORED_VERSIONS_KEY, {})
+    if version in ignored:
         return
 
-    state = get_state()
-
-    if state == VersionState.OK:
+    text = message_for(version)
+    if text is None:
         return
 
-    result = QMessageBox.StandardButton.No
-
-    if state == VersionState.UNKNOWN:
-        result = show_msg_box(
-            "Could not determine your Anki version. The Migaku addon may not work correctly.\n\n"
-            + f"Version {recommended_version} is recommended.\n\n"
-            + "Do you want to hide this message in the future?",
-            buttons=(QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes),
-        )
-
-    elif state == VersionState.LOWER:
-        result = show_msg_box(
-            f"Your Anki version {version} is older than the currently recommended version for the Migaku addons ({new_recommended_version}).\n\n"
-            + "The Migaku addon may not work correctly.\n\n"
-            + "Do you want to hide this message in the future for this Anki version?",
-            buttons=(QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes),
-        )
-
-    elif state == VersionState.HIGHER:
-        result = show_msg_box(
-            f"Your Anki version {version} is newer than the currently recommended version for the Migaku addons ({new_recommended_version}).\n\n"
-            + "The Migaku addon may not work correctly.\n\n"
-            + "Do you want to hide this message in the future for this Anki version?",
-            buttons=(QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes),
-        )
-
+    result = show_msg_box(
+        text,
+        buttons=(QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes),
+    )
     if result == QMessageBox.StandardButton.Yes:
-        ignore_version_check[version] = True
-        config.set("ignore_version_check", ignore_version_check, True)
+        ignored[version] = True
+        config.set(IGNORED_VERSIONS_KEY, ignored, True)
