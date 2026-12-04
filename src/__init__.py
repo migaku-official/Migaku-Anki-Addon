@@ -113,6 +113,7 @@ try:
         editor,
         inplace_editor,
         migaku_connection,
+        note_fields_dialog,
         note_type_dialogs,
         note_type_mgr,
         reviewer,
@@ -185,6 +186,7 @@ def setup_hooks():
     )
 
     aqt.gui_hooks.profile_did_open.append(note_type_mgr.update_all_installed)
+    note_fields_dialog.register_hooks()
     aqt.gui_hooks.profile_did_open.append(setup_file_logging)
 
     aqt.gui_hooks.collection_did_load.append(toolbar.inject_migaku_toolbar)

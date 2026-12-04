@@ -16,6 +16,7 @@ import aqt
 from anki.utils import is_mac
 
 from .. import note_type_mgr
+from ..note_fields import ADDED_FIELDS
 from ..languages import Languages
 from ..review_data import CARD_TYPES
 from ..util import temporary_workspace, tmp_path
@@ -350,11 +351,13 @@ def nt_migaku_lang(nt):
     lang = note_type_mgr.nt_get_lang(nt)
     if not lang:
         return None
-    nt_flds = nt["flds"]
-    if len(lang.fields) != len(nt_flds):
+    # The fields Migaku adds with the user's consent may sit anywhere: the add-on's own update appends a missing
+    # language field after them, and users can move fields. Everything else is the language's fields, as before.
+    own = [f["name"] for f in nt["flds"] if f["name"] not in ADDED_FIELDS]
+    if len(lang.fields) != len(own):
         return None
     for fld_name in lang.fields:
-        if not any(f["name"] == fld_name for f in nt_flds):
+        if fld_name not in own:
             return None
     return lang
 

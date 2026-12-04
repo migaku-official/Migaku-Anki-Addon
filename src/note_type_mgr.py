@@ -8,10 +8,7 @@ from anki.models import NotetypeDict
 
 from . import util
 from .languages import Languages, Language
-
-
-NOTE_TYPE_PREFIX = "Migaku "
-NOTE_TYPE_MARK_CSS = "/* Managed Migaku Note Type */"
+from .note_fields import NOTE_TYPE_MARK_CSS, NOTE_TYPE_PREFIX, append_missing_fields
 
 FIELD_RE = re.compile(
     r"<div class=\"field\" (.*?)>{{(?!#|/|\^|FrontSide|Tags)(.*?)}}</div>|{{(?!#|/|\^|FrontSide|Tags)(.*?)}}"
@@ -62,6 +59,7 @@ def install(lang: Language) -> None:
     # Create note type
     nt = nt_mgr.new(nt_name)
     nt_update(nt, lang, commit=False)
+    append_missing_fields(aqt.mw.col, nt)
     nt_mgr.add(nt)
     nt_mgr.update_dict(nt)
 

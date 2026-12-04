@@ -12,6 +12,10 @@ syncing = False
 
 
 def register_hooks() -> None:
+    """
+    A module that reads the flag from its own sync hooks calls this before registering them,
+    so the flag is up to date when they run. Registering twice is harmless: both copies set the same flag.
+    """
     aqt.gui_hooks.sync_will_start.append(on_sync_will_start)
     aqt.gui_hooks.sync_did_finish.append(on_sync_did_finish)
 

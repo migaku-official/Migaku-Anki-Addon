@@ -2,6 +2,7 @@ import aqt
 from aqt.qt import *
 from ..editor.current_editor import get_add_cards
 from ..config import set
+from .. import note_fields_dialog
 
 from . import (
     settings_window,
@@ -47,6 +48,7 @@ deckItem.triggered.connect(deckTrigger)
 def setup_menu():
     menu.addAction(settings_window.action)
     menu.addAction(export_logs.action)
+    menu.addAction(note_fields_dialog.action)
 
     menu.addSeparator()
     menu.addAction(ease_reset.action)
