@@ -9,6 +9,8 @@ This document describes the major runtime boundaries in the Migaku Anki add-on a
 | `src/__init__.py` | Add-on initialization and Anki hook registration |
 | `src/migaku_connection/` | HTTP and WebSocket integration with other Migaku clients |
 | `src/note_type_mgr.py` | Creates, updates, and identifies Migaku note types |
+| `src/note_fields.py` | Finds Migaku note types, including users' copies, and adds the fields that need the user's consent |
+| `src/note_fields_dialog.py` | Asks for that consent, once this computer is in step with AnkiWeb |
 | `src/card-styles/` | Shared card CSS and compatibility inputs |
 | `src/languages/` | Language definitions and language-specific card assets |
 | `src/editor/` | Anki editor integration |

@@ -1,0 +1,190 @@
+"""
+Checks that Memory's Anki import still recognises Migaku note types once they have the new fields, and maps their
+cards without the user's help. Runs the add-on's real import code against real collections, with Qt offscreen.
+Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for example
+`pip install "aqt[qt]==26.9.5"`, then `QT_QPA_PLATFORM=offscreen python tests/anki/srs_import_migaku_test.py`.
+"""
+
+import asyncio
+import importlib
+import json
+import os
+import sys
+import tempfile
+import types
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+root = Path(__file__).parents[2]
+sys.path.insert(0, str(root / "src" / "lib" / "shared"))
+
+import aqt
+import tornado.httpclient
+import tornado.web
+from anki.collection import Collection
+from aqt.qt import QApplication, QWidget
+
+app = QApplication([])
+
+# Load the import code without the package __init__ files and the config module, which need Anki's main window.
+addon = types.ModuleType("addon")
+addon.__path__ = [str(root / "src")]
+connection = types.ModuleType("addon.migaku_connection")
+connection.__path__ = [str(root / "src" / "migaku_connection")]
+config = types.ModuleType("addon.config")
+config.get = lambda key, default=None: default
+config.set = lambda key, value, do_write=False: None
+sys.modules.update({"addon": addon, "addon.migaku_connection": connection, "addon.config": config})
+
+aqt.mw = QWidget()
+note_type_mgr = importlib.import_module("addon.note_type_mgr")
+note_fields = importlib.import_module("addon.note_fields")
+srs_util = importlib.import_module("addon.migaku_connection.srs_util")
+srs_import = importlib.import_module("addon.migaku_connection.srs_import")
+Languages = importlib.import_module("addon.languages").Languages
+
+japanese = Languages["ja"]
+
+# Memory's Japanese sentence card type, as the import sends it.
+SENTENCE_CARD = {
+    "id": 0x10,
+    "lang": "ja",
+    "fields": [
+        {"name": "Sentence", "type": "SYNTAX"},
+        {"name": "Translated Sentence", "type": "TEXT"},
+        {"name": "Word", "type": "SYNTAX"},
+        {"name": "Definitions", "type": "TEXT"},
+    ],
+}
+
+
+def new_collection():
+    col = Collection(os.path.join(tempfile.mkdtemp(), "collection.anki2"))
+    aqt.mw.col = col
+    return col
+
+
+def add_card(col):
+    note = col.new_note(col.models.by_name("Migaku Japanese"))
+    note["Sentence"] = "猫が好き"
+    note["Translation"] = "I like cats"
+    note["Target Word"] = "猫"
+    col.add_note(note, col.decks.id("Japanese"))
+    return note.cards()[0].id
+
+
+def check_imported(col, case):
+    note_type = col.models.by_name("Migaku Japanese")
+    assert srs_util.nt_migaku_lang(note_type) is japanese, f"{case}: not recognised as Migaku"
+    card_id = add_card(col)
+    imported = asyncio.run(
+        srs_util.handle_card(card_id, lang="ja", card_types=[SENTENCE_CARD], preview=True, srs_today=0)
+    )
+    assert imported is not None, f"{case}: the card was not mapped"
+    assert imported["typeId"] == SENTENCE_CARD["id"], (case, imported)
+    fields = imported["fields"]
+    assert fields[0] == "猫が好き" and fields[1] == "I like cats" and fields[2] == "猫", (case, fields)
+    assert import_info_says_migaku(case), f"{case}: /srs-import-info calls it not Migaku"
+
+
+def import_info_says_migaku(case):
+    """
+    Asks /srs-import-info for the decks, as Memory's import does, and returns whether it marks the card type Migaku.
+    """
+
+    async def ask():
+        application = tornado.web.Application([("/srs-import-info", srs_import.SrsImportInfoHandler)], connection=None)
+        server = application.listen(0, address="127.0.0.1")
+        (sock,) = server._sockets.values()
+        try:
+            response = await tornado.httpclient.AsyncHTTPClient().fetch(
+                f"http://127.0.0.1:{sock.getsockname()[1]}/srs-import-info"
+            )
+        finally:
+            server.stop()
+        return json.loads(response.body)
+
+    decks = {deck["name"]: deck for deck in asyncio.run(ask())["decks"]}
+    [card_type] = decks["Japanese"]["cardTypes"]
+    assert card_type["name"].startswith("Migaku Japanese"), (case, card_type)
+    return card_type["isMigaku"]
+
+
+def field_names(col):
+    return [field["name"] for field in col.models.by_name("Migaku Japanese")["flds"]]
+
+
+# A note type installed now has the new fields from the start.
+col = new_collection()
+note_type_mgr.install(japanese)
+assert field_names(col) == japanese.fields + note_fields.ADDED_FIELDS
+check_imported(col, "fresh install")
+col.close()
+
+# A note type from before, without them, as today.
+col = new_collection()
+note_type_mgr.install(japanese)
+older = col.models.by_name("Migaku Japanese")
+for field in [field for field in older["flds"] if field["name"] in note_fields.ADDED_FIELDS]:
+    col.models.remove_field(older, field)
+col.models.update_dict(older)
+check_imported(col, "without the new fields")
+
+# The same note type after the user agreed to the new fields.
+note_fields.add_missing_fields(col, note_fields.note_types_missing_fields(col))
+assert field_names(col) == japanese.fields + note_fields.ADDED_FIELDS
+check_imported(col, "after Add Fields")
+
+# Anything else after the language's fields is not a Migaku note type, as before.
+note_type = col.models.by_name("Migaku Japanese")
+col.models.add_field(note_type, col.models.new_field("My Notes"))
+col.models.update_dict(note_type)
+assert srs_util.nt_migaku_lang(col.models.by_name("Migaku Japanese")) is None
+col.close()
+
+
+col = new_collection()
+note_type_mgr.install(japanese)
+installed = col.models.by_name("Migaku Japanese")
+col.close()
+
+
+def migaku_check(names):
+    """
+    Runs the check on a copy of the installed Migaku Japanese note type with these field names.
+    """
+    return srs_util.nt_migaku_lang({**installed, "flds": [{"name": name} for name in names]})
+
+
+fields = japanese.fields
+added = note_fields.ADDED_FIELDS
+assert migaku_check(fields) is japanese
+assert migaku_check(fields + ["Source"]) is japanese
+assert migaku_check(fields + added) is japanese
+# The new fields may sit anywhere and in any order: users can move them.
+assert migaku_check(["Source"] + fields) is japanese
+assert migaku_check(fields[:3] + ["Frequency Rank", "Source"] + fields[3:]) is japanese
+# The add-on's own update appends a missing language field, so a deleted one comes back after the new fields.
+without_notes = [name for name in fields if name != "Notes"]
+assert migaku_check(without_notes + added + ["Notes"]) is japanese
+# Anything else, or a missing language field, is not a Migaku note type, as before.
+assert migaku_check(fields + ["My Notes"]) is None
+assert migaku_check(fields + added + ["My Notes"]) is None
+assert migaku_check(without_notes + added) is None
+assert migaku_check(without_notes + ["My Notes"] + added) is None
+assert migaku_check(fields[:-1] + ["Source"]) is None
+
+# A field a later release adds to the language comes back after the new fields too.
+later = types.SimpleNamespace(**{**vars(japanese), "fields": fields + ["Pitch Accent"]})
+original_get_lang = note_type_mgr.nt_get_lang
+note_type_mgr.nt_get_lang = lambda note_type: later
+assert srs_util.nt_migaku_lang({**installed, "flds": [{"name": name} for name in fields + added + ["Pitch Accent"]]}) is later
+note_type_mgr.nt_get_lang = original_get_lang
+
+# Only a note type named for Migaku and carrying the add-on's style marker counts, so users' copies do not.
+assert srs_util.nt_migaku_lang({**installed, "name": "Japanese Mining", "flds": [{"name": name} for name in fields]}) is None
+unmarked = {**installed, "css": installed["css"].replace(note_type_mgr.NOTE_TYPE_MARK_CSS, ""), "flds": [{"name": name} for name in fields]}
+assert srs_util.nt_migaku_lang(unmarked) is None
+
+print("srs_import_migaku_test passed")
