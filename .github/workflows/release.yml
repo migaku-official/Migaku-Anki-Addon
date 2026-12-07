@@ -134,7 +134,9 @@ jobs:
           fi
 
       - name: Sync release metadata back to development
-        if: steps.prepare.outputs.has_metadata == 'true'
+        # A release merged from a release/* branch carries backports that differ from the development branch, so its
+        # merge back conflicts; it is merged back by hand instead. GitHub names the source branch in the merge commit.
+        if: steps.prepare.outputs.has_metadata == 'true' && !contains(github.event.head_commit.message, format('{0}/release/', github.repository_owner))
         run: |
           git fetch origin "$DEVELOPMENT_BRANCH"
           git checkout -B "$DEVELOPMENT_BRANCH" "origin/$DEVELOPMENT_BRANCH"
