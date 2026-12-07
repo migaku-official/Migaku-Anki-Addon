@@ -19,7 +19,8 @@ def main():
     version = package["version"]
     description = ANKIWEB_PATH.read_text()
     updated_description, replacements = ASSET_URL_PATTERN.subn(
-        rf"\g<1>{version}\g<2>",
+        # The images are served from the release's tag, which is the version with a leading "v".
+        rf"\g<1>v{version}\g<2>",
         description,
     )
 
@@ -27,7 +28,7 @@ def main():
         raise SystemExit("No release asset URLs found in ankiweb.html")
 
     ANKIWEB_PATH.write_text(updated_description)
-    print(f"Updated {replacements} AnkiWeb asset URLs to {version}")
+    print(f"Updated {replacements} AnkiWeb asset URLs to v{version}")
 
 
 if __name__ == "__main__":
