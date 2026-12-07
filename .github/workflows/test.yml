@@ -31,24 +31,35 @@ jobs:
         run: npm test
 
   anki:
-    # Runs the tests that need Anki's own Python packages, on the Python the Anki release bundles.
+    # Loads the add-on in the first and last Anki release of each Python version Anki bundles, on that Python.
+    name: anki ${{ matrix.anki }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { anki: "23.12.1", python: "3.9", qt: "qt6" }
+          - { anki: "25.2.7", python: "3.9", qt: "qt6" }
+          - { anki: "25.7.5", python: "3.13", qt: "qt" }
+          - { anki: "26.9.5", python: "3.13", qt: "qt" }
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      # uv provides every Python Anki bundles, 3.9 included, which the runner images no longer carry.
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: astral-sh/setup-uv@v6
         with:
-          python-version: '3.13'
+          python-version: ${{ matrix.python }}
+          activate-environment: true
 
       - name: Install Qt's system libraries
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libnss3 libfontconfig1 libdbus-1-3
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libnss3 libfontconfig1 libdbus-1-3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxkbfile1 libasound2t64 xvfb
 
       - name: Install Anki
-        run: pip install "aqt[qt]==26.9.5"
+        run: uv pip install "aqt[${{ matrix.qt }}]==${{ matrix.anki }}"
 
       - name: Run tests
         run: |
@@ -56,3 +67,11 @@ jobs:
             echo "== $test"
             python "$test"
           done
+
+      - name: Load the add-on in Anki
+        # The add-on's global hotkeys connect to an X display when it loads, as on a Linux desktop.
+        run: xvfb-run -a python tests/anki/load_check.py
+
+      - name: Load the add-on in Anki without an X display
+        # As on a Linux desktop with no X server: the add-on loads and works without its global hotkeys.
+        run: env -u DISPLAY python tests/anki/load_check.py
