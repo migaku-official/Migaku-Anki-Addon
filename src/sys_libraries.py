@@ -3,6 +3,14 @@ import anki
 import os
 import sys
 
+# The bundled pyobjc builds for macOS. Their compiled modules load only in the Python version they were built for.
+MACOS_LIBRARIES = {
+    (3, 9): "macos_39",
+    (3, 10): "macos_310",
+    (3, 11): "macos_311",
+    (3, 13): "macos_313",
+}
+
 
 def add_sys_path(*path_parts):
     sys.path.insert(
@@ -14,25 +22,10 @@ def init_sys_libs():
     add_sys_path("shared")
     if anki.utils.is_lin:
         add_sys_path("linux")
-    elif (
-        anki.utils.is_mac
-        and sys.version_info.major >= 3
-        and sys.version_info.minor >= 13
-    ):
-        add_sys_path("macos_313")
-    elif (
-        anki.utils.is_mac
-        and sys.version_info.major >= 3
-        and sys.version_info.minor >= 11
-    ):
-        add_sys_path("macos_311")
-    elif (
-        anki.utils.is_mac
-        and sys.version_info.major >= 3
-        and sys.version_info.minor >= 10
-    ):
-        add_sys_path("macos_310")
     elif anki.utils.is_mac:
-        add_sys_path("macos_39")
+        # A Python with no matching build gets none: the global hotkeys then fail to import and stay off.
+        folder = MACOS_LIBRARIES.get(sys.version_info[:2])
+        if folder:
+            add_sys_path(folder)
     elif anki.utils.is_win:
         add_sys_path("windows")

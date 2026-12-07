@@ -14,7 +14,7 @@
 ## Supported Anki version
 
 - The add-on is tested with the Anki range in `src/supported_versions.py`, `TESTED_FROM` to `TESTED_UNTIL`, currently 23.12.1 to 26.09.5. Outside it the add-on still runs and tells the user which versions are tested.
-- CI loads the add-on in the first and last release of each Python version Anki bundles within the range (`.github/workflows/test.yml`), and a weekly run tries the newest release and beta (`.github/workflows/anki-weekly.yml`) and opens an issue when it fails.
+- CI loads the add-on in the first and last release of each Python version Anki bundles within the range (`.github/workflows/test.yml`), and a weekly run tries the newest release and beta (`.github/workflows/anki-weekly.yml`) and opens an issue when it fails. The same weekly run imports the global hotkeys' keyboard library on macOS under the newest Anki's Python, because the bundled pyobjc builds in `src/lib/macos_*` load only in the Python version they were built for (`src/sys_libraries.py`).
 - Supporting a newer Anki is a green weekly run on it, a change to `TESTED_UNTIL`, and the same version as the newest entry of the CI matrix in `.github/workflows/test.yml`. Raising `TESTED_FROM` changes the matrix's oldest entry the same way. `tests/ci_matrix_test.py` fails when the matrix and the range disagree.
 - Before add-on update or versioning work, ask the developer running the session whether the tested range should change.
 - AnkiWeb's compatibility setting for the add-on has the range's first version as its minimum and no maximum, so users on an older Anki keep the last add-on release that was tested there, and users on a newer Anki get the add-on and its message. AnkiWeb does not read the code; whoever uploads a release sets it by hand.

@@ -67,16 +67,46 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-        # One open issue per channel collects the failures, so a broken week does not open an issue a run.
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          label="newest-anki-${{ matrix.channel }}"
-          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          gh label create "$label" --color D93F0B --description "The weekly check on the newest Anki failed" 2>/dev/null || true
-          open=$(gh issue list --label "$label" --state open --json number --jq '.[0].number')
-          if [ -n "$open" ]; then
-            gh issue comment "$open" --body "Failed again: $run_url"
-          else
-            gh issue create --label "$label" \
-              --title "The add-on fails on the newest Anki ${{ matrix.channel }}" \
-              --body "The weekly check failed on the newest Anki ${{ matrix.channel }}: $run_url"
-          fi
+          .github/scripts/report-weekly-failure.sh "newest-anki-${{ matrix.channel }}" \
+            "The add-on fails on the newest Anki ${{ matrix.channel }}" \
+            "The weekly check failed on the newest Anki ${{ matrix.channel }}"
+
+  macos-hotkeys:
+    # The bundled pyobjc builds load only in the Python version they were built for, and the Linux load check above
+    # cannot see them. A newest Anki on a Python with no bundled build fails here before Mac users lose the hotkeys.
+    name: macOS hotkeys on the newest Anki's Python
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Find the newest Anki's Python
+        id: anki-python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/ankitects/anki/releases/latest --jq .tag_name)
+          version=$(gh api "repos/ankitects/anki/contents/.python-version?ref=$tag" -H "Accept: application/vnd.github.raw")
+          echo "Anki $tag builds with Python $version"
+          # The bundled builds differ by minor version only, and the newest patch may not be on the runner yet.
+          echo "version=$(echo "$version" | cut -d. -f1,2)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ steps.anki-python.outputs.version }}
+
+      - name: Import the hotkeys' keyboard library
+        run: python -I tests/macos_keyboard_import_check.py
+
+      - name: Report the failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          .github/scripts/report-weekly-failure.sh newest-anki-macos-hotkeys \
+            "The global hotkeys do not load on the newest Anki's Python on macOS" \
+            "The weekly macOS check could not import the hotkeys' keyboard library"
