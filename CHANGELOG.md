@@ -1,3 +1,16 @@
+## 0.7.0
+
+### Minor Changes
+
+- a747f52: The add-on now answers only this computer and Migaku's own apps. Before, any website you visited, or any device on your network, could read your Anki collection or add notes while Anki was open.
+
+### Patch Changes
+
+- ee60a3d: On a Linux desktop without an X server, such as a Wayland session without XWayland, the add-on now loads without its global hotkeys instead of failing to load at all. The Global Hotkeys settings page says the hotkeys could not start.
+- a32344c: Opening Anki no longer marks every Migaku note type as changed. The add-on now saves a note type only when an update actually changes it, so a plain start leaves nothing new to sync and no longer makes this computer's copy of a note type replace changes made to it on another device. An add-on update that changes the card templates still saves each note type once.
+- e240ca5: On a Mac running Anki on a Python version the add-on has no bundled build for, such as Anki installed with pip on Python 3.12, the add-on no longer tries to load a build made for another Python. It loads without its global hotkeys, as it does on any computer where they cannot start.
+- 9f7ca64: The add-on no longer crashes when it sends data to the browser extension on newer Python versions, such as when importing a deck into Migaku Memory.
+
 ## 0.6.6
 
 ### Patch Changes
