@@ -1,0 +1,115 @@
+"""
+Starts a real Anki with the add-on installed, headless, and checks that the add-on loads and its server answers.
+
+It builds a throwaway Anki folder with a ready profile, copies the add-on in with its first-run messages turned off,
+and adds a small checker add-on that asks /srs-check before Anki shows any window, writes what it got, and quits Anki.
+Run it with the Python of an Anki install from PyPI, for example `pip install "aqt[qt]==26.9.5"`, then
+`python tests/anki/load_check.py`.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+root = Path(__file__).parents[2]
+
+LOADED_LINE = "Migaku Anki Addon loaded successfully"
+TIMEOUT_SECONDS = 180
+
+CHECKER = '''
+import json
+import os
+import sys
+import threading
+import time
+import urllib.request
+
+
+def check():
+    # The server starts on its own thread, so it may take a moment to listen.
+    for attempt in range(30):
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:44432/srs-check", timeout=10) as response:
+                result = {"status": response.status, "body": json.loads(response.read())}
+            break
+        except Exception as error:
+            result = {"error": repr(error)}
+            time.sleep(0.5)
+    with open(os.environ["MIGAKU_LOAD_CHECK_RESULT"], "w") as file:
+        json.dump(result, file)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
+
+
+# Asked as soon as the add-ons are imported, before Anki shows its main window: Qt's web views crash under the
+# offscreen platform once a window shows. The Migaku server starts when its add-on is imported.
+threading.Thread(target=check, daemon=True).start()
+'''
+
+
+def main():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from anki.buildinfo import version as anki_version
+    from aqt.profiles import ProfileManager
+
+    base = Path(tempfile.mkdtemp(prefix="migaku-load-check-"))
+    profiles = ProfileManager(base)
+    profiles.setupMeta()
+    profiles.meta["firstRun"] = False
+    profiles.meta["defaultLang"] = "en_US"
+    profiles.create("Test")
+    profiles.load("Test")
+    profiles.save()
+
+    addons = base / "addons21"
+    shutil.copytree(root / "src", addons / "migaku", ignore=shutil.ignore_patterns("meta.json", "__pycache__"))
+    meta = {"config": {"first_run": False, "ignore_version_check": {anki_version: True}}}
+    (addons / "migaku" / "meta.json").write_text(json.dumps(meta))
+    (addons / "zz_load_check").mkdir()
+    (addons / "zz_load_check" / "__init__.py").write_text(CHECKER)
+
+    result_path = base / "result.json"
+    anki = Path(sys.executable).with_name("anki")
+    env = {**os.environ, "MIGAKU_LOAD_CHECK_RESULT": str(result_path)}
+    # Output goes to a file because Anki's child processes, such as Qt's web engine helpers, keep inherited pipes
+    # open after Anki itself has exited.
+    log_path = base / "anki-output.log"
+    with open(log_path, "w") as log:
+        process = subprocess.Popen([str(anki), "-b", str(base), "-p", "Test"], env=env, stdout=log, stderr=log)
+        # The check is over once the checker has written its result; Anki is stopped from here either way.
+        deadline = time.monotonic() + TIMEOUT_SECONDS
+        while not result_path.exists() and process.poll() is None and time.monotonic() < deadline:
+            time.sleep(1)
+        time.sleep(1)
+        process.kill()
+        process.wait()
+    output = log_path.read_text(errors="replace")
+    if not result_path.exists():
+        fail(f"the checker wrote no result within {TIMEOUT_SECONDS} s", output)
+
+    if LOADED_LINE not in output:
+        fail("the add-on did not finish loading", output)
+    result = json.loads(result_path.read_text())
+    if "error" in result:
+        fail(f"/srs-check did not answer: {result['error']}", output)
+    if result["status"] != 200 or set(result["body"]) != {"ok", "version"}:
+        fail(f"/srs-check answered {result['status']} {result['body']}", output)
+
+    shutil.rmtree(base, ignore_errors=True)
+    print(f"load_check passed on Anki {anki_version}")
+
+
+def fail(reason, output):
+    print(output[-6000:])
+    print(f"load_check failed: {reason}")
+    sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

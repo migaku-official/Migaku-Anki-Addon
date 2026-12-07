@@ -1,6 +1,9 @@
 import json
 import logging
+import tornado.ioloop
 import tornado.websocket
+
+from .migaku_http_handler import refuse_unless_allowed
 
 logger = logging.getLogger("migaku.connection.websocket")
 
@@ -9,6 +12,7 @@ class MigakuConnector(tornado.websocket.WebSocketHandler):
     DEBUG = True
 
     def open(self):
+        self.io_loop = tornado.ioloop.IOLoop.current()
         self.connection = self.application.settings["connection"]
         logger.info(f"WebSocket connection opened from {self.request.remote_ip}")
         self.connection._set_connector(self)
@@ -17,7 +21,11 @@ class MigakuConnector(tornado.websocket.WebSocketHandler):
         logger.info("WebSocket connection closed")
         self.connection._unset_connector(self)
 
+    def prepare(self):
+        refuse_unless_allowed(self)
+
     def check_origin(self, origin):
+        # prepare() has already refused other origins, and Tornado's own check would refuse the extension's.
         return True
 
     def on_message(self, message):
@@ -33,6 +41,18 @@ class MigakuConnector(tornado.websocket.WebSocketHandler):
             logger.error(f"Error processing WebSocket message: {e}", exc_info=True)
 
     def send_data(self, data):
+        """
+        Queues a message for the extension and returns without waiting for it to be written.
+        Safe to call from any thread: Tornado is not thread-safe, so the write runs on the server's loop.
+        A message sent after the socket closed is dropped with a warning; pending requests fail through on_close.
+        """
         if self.DEBUG:
             print(">>>", data)
-        self.write_message(json.dumps(data, ensure_ascii=False))
+        message = json.dumps(data, ensure_ascii=False)
+        self.io_loop.add_callback(self._write, message)
+
+    async def _write(self, message):
+        try:
+            await self.write_message(message)
+        except tornado.websocket.WebSocketClosedError:
+            logger.warning("Dropped a message to the extension: WebSocket is closed")

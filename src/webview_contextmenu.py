@@ -6,7 +6,8 @@ from .global_hotkeys import hotkey_handler
 def webview_search_dict(web_view):
     text = web_view.selectedText()
     aqt.mw.migaku_connection.search_dict(text)
-    hotkey_handler.focus_dictionary()
+    if hotkey_handler is not None:
+        hotkey_handler.focus_dictionary()
 
 
 def webview_search_collection(web_view):
