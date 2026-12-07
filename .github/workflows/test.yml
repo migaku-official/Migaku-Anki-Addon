@@ -72,3 +72,7 @@ jobs:
       - name: Load the add-on in Anki
         # The add-on's global hotkeys connect to an X display when it loads, as on a Linux desktop.
         run: xvfb-run -a python tests/anki/load_check.py --expect-tested true
+
+      - name: Load the add-on in Anki without an X display
+        # As on a Linux desktop with no X server: the add-on loads and works without its global hotkeys.
+        run: env -u DISPLAY python tests/anki/load_check.py --expect-tested true
