@@ -88,17 +88,29 @@ const waitForServer = async (url) => {
   throw new Error('Card preview server did not start')
 }
 
-const waitForPage = async (port, previewUrl) => {
-  for (const attempt of Array(400).keys()) {
-    try {
-      const { body } = await getResponse(`http://127.0.0.1:${port}/json/list`)
-      const pages = JSON.parse(body)
-      const page = pages.find(({ type, url }) => type === 'page' && url.startsWith(previewUrl))
-      if (page) return page
-    } catch {}
-    await wait(50)
+// Chrome picks a free DevTools port itself and prints the address once it listens, so nothing races for the port
+// and nothing polls for Chrome to be ready. If Chrome exits first, its own output says why.
+const waitForDevTools = (childProcess) => new Promise((resolve, reject) => {
+  let output = ''
+  childProcess.stderr.setEncoding('utf8')
+  childProcess.stderr.on('data', (chunk) => {
+    output += chunk
+    const listening = output.match(/DevTools listening on (ws:\/\/\S+)/)
+    if (listening) resolve(listening[1])
+  })
+  childProcess.once('exit', (code, signal) => {
+    reject(new Error(`Chrome exited (${code ?? signal}) before DevTools was ready:\n${output.slice(-4000)}`))
+  })
+})
+
+const openPage = async (browserUrl, url) => {
+  const browser = await withTimeout(connect(browserUrl), 5000, 'Chrome DevTools connection timed out')
+  try {
+    const { targetId } = await browser.send('Target.createTarget', { url })
+    return `ws://${new URL(browserUrl).host}/devtools/page/${targetId}`
+  } finally {
+    browser.close()
   }
-  throw new Error('Card preview did not open in headless Chrome')
 }
 
 const connect = (url) => new Promise((resolve, reject) => {
@@ -417,7 +429,6 @@ const run = async () => {
     return
   }
   const serverPort = await getAvailablePort()
-  const devtoolsPort = await getAvailablePort()
   const previewUrl = `http://127.0.0.1:${serverPort}`
   const profile = mkdtempSync(join(tmpdir(), 'migaku-card-hover-'))
   const previewServer = startProcess(process.execPath, ['dev/card-preview/server.js'], {
@@ -435,14 +446,14 @@ const run = async () => {
       '--disable-gpu',
       '--no-first-run',
       '--no-default-browser-check',
-      `--remote-debugging-port=${devtoolsPort}`,
+      '--remote-debugging-port=0',
       `--user-data-dir=${profile}`,
-      previewUrl,
-    ], { stdio: 'ignore' })
+    ], { stdio: ['ignore', 'ignore', 'pipe'] })
     try {
       await withTimeout(chrome.started, 5000, 'Chrome process did not start')
-      const page = await waitForPage(devtoolsPort, previewUrl)
-      const client = await withTimeout(connect(page.webSocketDebuggerUrl), 5000, 'Chrome DevTools connection timed out')
+      const browserUrl = await withTimeout(waitForDevTools(chrome.childProcess), 60000, 'Chrome DevTools did not start')
+      const pageUrl = await openPage(browserUrl, previewUrl)
+      const client = await withTimeout(connect(pageUrl), 5000, 'Chrome DevTools connection timed out')
       try {
       await client.send('Runtime.enable')
       await waitForSelector(client, '#side')
