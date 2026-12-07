@@ -4,8 +4,9 @@ from . import sync_status
 from .main_thread import run_on_main
 from .migaku_http_handler import MigakuHTTPHandler
 
-SYNCING = "Anki is syncing."
-CLOSED = "The Anki collection is not open."
+# Answered as codes, which clients turn into text in the user's language.
+SYNCING = "anki_busy"
+CLOSED = "collection_closed"
 RETRY_AFTER_SECONDS = 10
 
 
@@ -13,7 +14,7 @@ class CollectionHandler(MigakuHTTPHandler):
     async def use_collection(self, work):
         """
         Runs work(col) on Anki's main thread and answers with its result.
-        While Anki syncs, or no collection is open, it answers 503 at once with the reason and a Retry-After header.
+        While Anki syncs, or no collection is open, it answers 503 at once with its code and a Retry-After header.
         The sync is checked again on the main thread, where a sync starts, so the work never waits on one.
         """
         if sync_status.syncing:

@@ -45,7 +45,11 @@ class MainThread:
         threading.Thread(target=task, name="main").start()
 
 
-aqt.mw = types.SimpleNamespace(col=None, taskman=MainThread())
+# Each time Anki would update its Edit menu, the label its Undo item would show.
+undo_labels = []
+aqt.mw = types.SimpleNamespace(
+    col=None, taskman=MainThread(), update_undo_actions=lambda: undo_labels.append(aqt.mw.col.undo_status().undo)
+)
 notices = []
 aqt.gui_hooks.operation_did_execute.append(lambda changes, handler: notices.append(changes))
 
@@ -79,13 +83,21 @@ def request(guid="guid-1", deck_id=words, note_type_id=None, fields=None, tags=N
     }
 
 
-async def post(body):
+async def post(body, chunked=False):
     client = tornado.httpclient.AsyncHTTPClient()
     payload = body if isinstance(body, bytes) else json.dumps(body).encode()
-    response = await client.fetch(
-        tornado.httpclient.HTTPRequest(f"http://127.0.0.1:{port}/anki-add-note", method="POST", body=payload),
-        raise_error=False,
-    )
+    if chunked:
+        # A body producer is sent in chunks, with no Content-Length.
+        async def produce(write):
+            for start in range(0, len(payload), 1000):
+                await write(payload[start : start + 1000])
+
+        request = tornado.httpclient.HTTPRequest(
+            f"http://127.0.0.1:{port}/anki-add-note", method="POST", body_producer=produce
+        )
+    else:
+        request = tornado.httpclient.HTTPRequest(f"http://127.0.0.1:{port}/anki-add-note", method="POST", body=payload)
+    response = await client.fetch(request, raise_error=False)
     return response.code, json.loads(response.body)
 
 
@@ -104,7 +116,7 @@ def media_names():
 async def check():
     # While no collection is open, nothing is written and the client is told to try again.
     code, body = await post(request())
-    assert code == 503 and body == {"error": "The Anki collection is not open."}, (code, body)
+    assert code == 503 and body == {"error": "collection_closed"}, (code, body)
     aqt.mw.col = col
 
     # A new note is written as given: its GUID, tags, deck, fields, and media under their own names, byte for byte.
@@ -120,6 +132,7 @@ async def check():
     assert (media_dir / "word_1.mp3").read_bytes() == AUDIO
     assert media_names() == ["word_1.mp3", "word_1.png"], media_names()
     assert len(notices) == 1 and notices[0].study_queues, notices
+    assert undo_labels == ["Add Note"], undo_labels
 
     # Sending the card again changes nothing the user has, and a file already there with the same bytes is reused.
     note["Back"] = ""
@@ -134,6 +147,7 @@ async def check():
     assert note["Front"] == "edited by the user" and note["Back"] == "[sound:word_1.mp3]", note.fields
     assert sorted(note.tags) == ["Migaku::card::42", "mine"], note.tags
     assert len(notices) == 1 and notices[0].note_text and not notices[0].study_queues, notices
+    assert undo_labels[-1] == "Update Note", undo_labels
 
     # Nothing to fill and no tag missing leaves the note alone and sends no change notice.
     notices.clear()
@@ -287,6 +301,10 @@ async def check():
             {"error": "invalid_request", "part": "media.fileName", "fileName": "a.png/../../escape.png"},
         ),
         (
+            request(media=[("pic_12.png", IMAGE), ("Pic_12.png", IMAGE)]),
+            {"error": "invalid_request", "part": "media.fileName", "fileName": "Pic_12.png"},
+        ),
+        (
             {**request(), "media": [{"fileName": "word_1.png", "data": "aGVsbG8=!"}]},
             {"error": "invalid_request", "part": "media.data", "fileName": "word_1.png"},
         ),
@@ -304,6 +322,10 @@ async def check():
     # where the server would otherwise drop the connection.
     add_note.MAX_REQUEST_BYTES = 1024
     code, body = await post(request(guid="guid-4", media=[("big_4.png", b"x" * 8192)]))
+    assert code == 413 and body == {"error": "too_large", "maxBytes": 1024}, (code, body)
+    assert notes_with_guid("guid-4") == 0
+    # A body sent in chunks declares no size, and is refused once it has arrived, still past the server's own limit.
+    code, body = await post(request(guid="guid-4", media=[("big_4.png", b"x" * 8192)]), chunked=True)
     assert code == 413 and body == {"error": "too_large", "maxBytes": 1024}, (code, body)
     assert notes_with_guid("guid-4") == 0
 

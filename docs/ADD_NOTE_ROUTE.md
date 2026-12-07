@@ -38,7 +38,7 @@ Migaku core renders a card into an Anki note: every field's HTML, the name of ea
 - With one, the card was sent before. That note keeps its deck, its note type and every field that holds something. It gets the given fields that are empty and exist in its note type, and any of the tags it lacks. `created` is `false`, and `changed` says whether anything was written.
 - Only the media files the written fields use are saved. A file already in the media folder under the same name, compared without case as macOS and Windows do, is used only when its bytes are the same.
 - Everything is checked before the first file is written. When saving the note still fails, the files the request wrote are removed.
-- Anki is told what changed the way its own Add window and editor tell it, so the Browser shows the note as it is now, and a card under review stays on the side it shows.
+- Anki is told what changed the way its own Add window and editor tell it, so the Browser shows the note as it is now and Edit > Undo undoes the Migaku write. Filling fields redraws a card under review on the side it shows. A new note changes the study queue, so the reviewer shows its next card from the question, as after adding a note in Anki's Add window.
 
 ## Errors
 
@@ -53,8 +53,9 @@ Every error answers `{"error": "<code>"}` with the details below, and the client
 | 400 | `fields_missing` | `fields` | The note type lacks fields the note names. |
 | 400 | `media_missing` | `files` | A field names a file the request does not carry and the media folder does not have. |
 | 409 | `media_name_taken` | `fileName` | The media folder has a different file under that name. |
-| 413 | `too_large` | `maxBytes` | The request is over 50 MB. It is refused from its `Content-Length`, before the body is read. |
+| 413 | `too_large` | `maxBytes` | The request is over 50 MB. With a `Content-Length` it is refused before the body is read. |
 | 500 | `write_failed` | | Anki failed to save the note. |
-| 503 | | `Retry-After` header | Anki is syncing or no collection is open, as for the word status routes. |
+| 503 | `anki_busy` | `Retry-After` header | Anki is syncing, as for the word status routes. |
+| 503 | `collection_closed` | `Retry-After` header | No collection is open. |
 
 Nothing is written for any of them.

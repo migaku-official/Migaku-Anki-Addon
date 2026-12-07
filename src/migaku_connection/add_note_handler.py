@@ -1,8 +1,13 @@
 import aqt
+import aqt.operations
 import tornado.web
 
 from .. import add_note
 from .collection_handler import CollectionHandler
+
+
+# Past this, the server drops a chunked body's connection. Bytes past the route's own limit are counted, not kept.
+UNDECLARED_BODY_LIMIT = 1024 * 1024 * 1024
 
 
 @tornado.web.stream_request_body
@@ -19,6 +24,7 @@ class AddNoteHandler(CollectionHandler):
         if self._finished:
             return
         self.chunks = []
+        self.received = 0
         try:
             declared = int(self.request.headers.get("Content-Length", "0"))
         except ValueError:
@@ -26,12 +32,19 @@ class AddNoteHandler(CollectionHandler):
         if declared > add_note.MAX_REQUEST_BYTES:
             self.refuse_too_large()
             return
-        self.request.connection.set_max_body_size(add_note.MAX_REQUEST_BYTES)
+        # A body sent in chunks has no declared size, so it is counted as it arrives and only refused at the end. The
+        # server's own limit is lifted for it, which would otherwise drop the connection without an answer.
+        self.request.connection.set_max_body_size(UNDECLARED_BODY_LIMIT)
 
     def data_received(self, chunk):
-        self.chunks.append(chunk)
+        self.received += len(chunk)
+        if self.received <= add_note.MAX_REQUEST_BYTES:
+            self.chunks.append(chunk)
 
     async def post(self):
+        if self.received > add_note.MAX_REQUEST_BYTES:
+            self.refuse_too_large()
+            return
         try:
             request = add_note.parse_request(b"".join(self.chunks))
             await self.use_collection(lambda col: add_and_notify(col, request))
@@ -49,8 +62,9 @@ class AddNoteHandler(CollectionHandler):
 
 def add_and_notify(col, request):
     result, changes = add_note.add_note(col, **request)
-    # Anki's own change notice, the one its Add window and editor send, so each screen updates only what changed.
-    # Filling fields redraws a card under review on the side it shows, where a full reset would go back to the question.
+    # What Anki runs after its own Add window and editor save, so Undo names the Migaku write and each screen updates
+    # only what changed: filling fields redraws a card under review on the side it shows, where a full reset would go
+    # back to the question.
     if changes is not None:
-        aqt.gui_hooks.operation_did_execute(changes, None)
+        aqt.operations.on_op_finished(aqt.mw, changes, None)
     return result

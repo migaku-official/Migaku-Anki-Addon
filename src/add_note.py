@@ -14,7 +14,7 @@ import json
 import os
 import re
 
-from anki.collection import Collection, OpChangesWithCount
+from anki.collection import Collection
 from anki.notes import Note
 
 # A request carries its media as base64, so this bounds a card to a few large images and recordings.
@@ -85,6 +85,9 @@ def parse_request(body: bytes) -> dict:
         name = file.get("fileName") if isinstance(file, dict) else None
         if not isinstance(name, str) or not MEDIA_FILE_NAME.fullmatch(name):
             raise invalid("media.fileName", fileName=name)
+        if name.lower() in (other.lower() for other in media):
+            # The media folder tells names apart without case on macOS and Windows, so these would be one file.
+            raise invalid("media.fileName", fileName=name)
         try:
             media[name] = base64.b64decode(file.get("data", ""), validate=True)
         except (binascii.Error, TypeError):
@@ -140,9 +143,6 @@ def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media):
         for tag in missing_tags:
             note.add_tag(tag)
         changes = col.add_note(note, deck_id) if created else col.update_note(note)
-        # Newer Anki returns an added note's changes inside a count.
-        if isinstance(changes, OpChangesWithCount):
-            changes = changes.changes
     except BaseException:
         for name in written:
             os.remove(os.path.join(col.media.dir(), name))

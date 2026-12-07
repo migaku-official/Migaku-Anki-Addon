@@ -77,7 +77,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 - A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks`. A picked field the note type no longer has is listed in `missingFields`. Each is listed once.
 - Pages are ordered by card id. `nextAfterCardId` is the last card id when the page is full, otherwise null; send it as `afterCardId` for the next page.
 - Bad input gets a 400 with a one-line `error`.
-- Neither route waits on Anki. While Anki syncs with AnkiWeb, both answer at once with 503, `{"error": "Anki is syncing."}` and `Retry-After: 10`, because a read during a sync would freeze Anki until the sync ends. With no collection open, or its database closed during a full sync, they answer 503 with `{"error": "The Anki collection is not open."}` and the same header. Show the `error` to the user if it lasts, and try again after the given seconds.
+- Neither route waits on Anki. While Anki syncs with AnkiWeb, both answer at once with 503, `{"error": "anki_busy"}` and `Retry-After: 10`, because a read during a sync would freeze Anki until the sync ends. With no collection open, or its database closed during a full sync, they answer 503 with `{"error": "collection_closed"}` and the same header. The client words the code for the user if it lasts, and tries again after the given seconds.
 
 ## How the window works
 
