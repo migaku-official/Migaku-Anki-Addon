@@ -1,5 +1,7 @@
-import re
+import copy
+import filecmp
 import os
+import re
 import shutil
 from typing import List, Dict, Optional, Union
 
@@ -58,13 +60,13 @@ def install(lang: Language) -> None:
 
     # Create note type
     nt = nt_mgr.new(nt_name)
-    nt_update(nt, lang, commit=False)
+    nt_update(nt, lang)
     append_missing_fields(aqt.mw.col, nt)
     nt_mgr.add(nt)
     nt_mgr.update_dict(nt)
 
 
-def nt_update(nt: NotetypeDict, lang: Language, commit=True) -> None:
+def nt_update(nt: NotetypeDict, lang: Language) -> None:
     # It is the reserved, read-only note type, e.g. "Migaku Japanese".
     # Custom notetypes are cloned from this one.
     is_base_tmpl = nt["name"] == NOTE_TYPE_PREFIX + lang.name_en
@@ -139,13 +141,14 @@ def nt_update(nt: NotetypeDict, lang: Language, commit=True) -> None:
 
     # Copy media files additively. Do not delete older collection media here:
     # customized note types can retain references to legacy asset filenames.
+    # A file already there with the same content is left alone, so Anki's media sync has nothing new to check.
     media_dir = lang.file_path("card", "media")
     if os.path.exists(media_dir):
         for fname in os.listdir(media_dir):
-            shutil.copy(os.path.join(media_dir, fname), util.col_media_path(fname))
-
-    if commit:
-        nt_mgr.update_dict(nt)
+            source = os.path.join(media_dir, fname)
+            target = util.col_media_path(fname)
+            if not os.path.exists(target) or not filecmp.cmp(source, target, shallow=False):
+                shutil.copy(source, target)
 
 
 def nt_get_lang(nt: NotetypeDict) -> Optional[Language]:
@@ -345,12 +348,20 @@ def nt_was_installed(nt: NotetypeDict) -> bool:
 
 
 def update_all_installed() -> None:
-    notetypes = aqt.mw.col.models.all()
+    """
+    Brings every Migaku note type up to the add-on's current templates and styles.
+    A note type is saved only when that changes it, because Anki marks every saved note type for sync and makes the
+    saved copy win over edits made on other devices.
+    """
+    nt_mgr = aqt.mw.col.models
 
-    for nt in notetypes:
+    for nt in nt_mgr.all():
         lang = nt_get_lang(nt)
 
         if not lang or not is_installed(lang):
             continue
 
+        stored = copy.deepcopy(nt)
         nt_update(nt, lang)
+        if nt != stored:
+            nt_mgr.update_dict(nt)
