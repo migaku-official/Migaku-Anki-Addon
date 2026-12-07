@@ -134,6 +134,10 @@ class GlobalHotkeysWidget(SettingsWidget):
     BOTTOM_STRETCH = False
 
     def init_ui(self, parent=None):
+        if hotkey_handler is None:
+            self.add_label("Global hotkeys could not start on this computer. The rest of Migaku works without them.")
+            return
+
         if not hotkey_handler.is_available():
             self.add_label(
                 "For Migaku global hotkeys to work, you must allow Anki to monitor keyboard inputs.\n\n"

@@ -4,7 +4,6 @@ from aqt import mw
 
 from .. import config
 
-from .hotkeys import HotkeyHandler
 from .key_sequence import KeySequence
 
 logger = logging.getLogger("migaku.hotkeys")
@@ -12,6 +11,10 @@ logger = logging.getLogger("migaku.hotkeys")
 # Initialize hotkey handler with error handling
 hotkey_handler = None
 try:
+    # The keyboard library connects to the display when it is imported, which fails on a Linux desktop without an
+    # X server, so the import belongs inside the try as much as starting the handler does.
+    from .hotkeys import HotkeyHandler
+
     logger.info("Initializing global hotkey handler...")
     hotkey_handler = HotkeyHandler(mw)
     logger.info(f"Hotkey handler initialized successfully. Available: {hotkey_handler.is_available()}")
