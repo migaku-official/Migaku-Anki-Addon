@@ -51,3 +51,6 @@ ANKI_VERSION_UNREADABLE_TEXT = (
     f"It is tested with Anki {TESTED_RANGE}.\n\n"
     "Hide this message?"
 )
+
+# The Global Hotkeys settings page, when the hotkeys could not start, such as on a Linux desktop without an X server.
+HOTKEYS_UNAVAILABLE_TEXT = "Global hotkeys could not start on this computer. The rest of Migaku works without them."

@@ -5,6 +5,7 @@ from .settings_widget import SettingsWidget
 from .languages import Languages
 from .migaku_connection import ConnectionStatusLabel
 from .global_hotkeys import HotkeyConfigWidget, hotkey_handler
+from .user_text import HOTKEYS_UNAVAILABLE_TEXT
 
 from . import config, util, note_type_mgr
 
@@ -134,6 +135,10 @@ class GlobalHotkeysWidget(SettingsWidget):
     BOTTOM_STRETCH = False
 
     def init_ui(self, parent=None):
+        if hotkey_handler is None:
+            self.add_label(HOTKEYS_UNAVAILABLE_TEXT)
+            return
+
         if not hotkey_handler.is_available():
             self.add_label(
                 "For Migaku global hotkeys to work, you must allow Anki to monitor keyboard inputs.\n\n"
