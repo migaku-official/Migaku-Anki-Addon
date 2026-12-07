@@ -42,6 +42,9 @@ assert not request_guard.is_local_host("[::1")
 
 assert request_guard.is_allowed_origin(EXTENSION)
 assert request_guard.is_allowed_origin("chrome-extension://dmeppfcidcpcocleneopiblmpnbokhep")
+# The legacy extension, "Immerse with Migaku", still calls the add-on's old routes.
+assert request_guard.is_allowed_origin("chrome-extension://acpchjgielgmkgkplljakcibfbjjppbk")
+assert request_guard.refusal("127.0.0.1:44432", "chrome-extension://acpchjgielgmkgkplljakcibfbjjppbk") is None
 assert not request_guard.is_allowed_origin("chrome-extension://kcfempoliefkhjhfgpfcobedfmeihhhn")
 assert request_guard.is_allowed_origin(f"chrome-extension://{UNPACKED}", [UNPACKED])
 assert request_guard.is_allowed_origin(WEB_APP)

@@ -26,6 +26,8 @@ EXTENSION_SCHEME = "chrome-extension"
 EXTENSION_IDS = {
     "lkhiljgmbeecmljiogckofcalncmfnfo",
     "dmeppfcidcpcocleneopiblmpnbokhep",
+    # The legacy extension, "Immerse with Migaku", which still calls the old routes.
+    "acpchjgielgmkgkplljakcibfbjjppbk",
 }
 
 EXTENSION_ID_RE = re.compile(r"[a-p]{32}")
