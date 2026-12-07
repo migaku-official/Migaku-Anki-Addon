@@ -11,6 +11,7 @@ const releaseAssetUrls = description.match(
 
 assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
 assert.ok(releaseAssetUrls.length > 0);
-assert.ok(releaseAssetUrls.every((url) => url.endsWith(`/${packageJson.version}/docs/assets/`)));
+// The images are served from the release's tag, which is the version with a leading "v".
+assert.ok(releaseAssetUrls.every((url) => url.endsWith(`/v${packageJson.version}/docs/assets/`)));
 
-console.log("✓ release metadata uses one package version across AnkiWeb asset URLs");
+console.log("✓ release metadata points every AnkiWeb asset URL at the release's tag");
