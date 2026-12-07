@@ -26,6 +26,8 @@ Anki loads the add-on through `src/__init__.py`. Initialization registers hooks 
 
 The main integration entry point for external Migaku clients is `MigakuConnection` in `src/migaku_connection/__init__.py`. Its handlers include the `/anki-connect` WebSocket endpoint used by the Migaku Extension.
 
+The server listens on `127.0.0.1` only and answers only this computer and Migaku's own clients, because every route reads or writes the user's collection. `src/migaku_connection/request_guard.py` holds the rule: the `Host` header has to name this computer, and a browser request has to come from the Migaku extension, Migaku's web app or a page served from this computer. Every HTTP handler and the WebSocket apply it before their own code runs. A development build of the extension is added through `extra_browser_extension_ids` in the add-on config.
+
 Ephemeral media and conversion files are stored in a process-scoped directory under the operating system's temporary location, not inside the installed add-on directory. This keeps active audio files from preventing Anki from replacing the add-on during an update. Each media conversion uses an isolated operation workspace so concurrent submissions cannot overwrite or delete one another's files. The temporary-storage boundary recreates its process directory if the operating system removes it while Anki is still running.
 
 ## Note-type asset pipeline

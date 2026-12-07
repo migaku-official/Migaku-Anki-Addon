@@ -3,6 +3,8 @@ import logging
 import tornado.ioloop
 import tornado.websocket
 
+from .migaku_http_handler import refuse_unless_allowed
+
 logger = logging.getLogger("migaku.connection.websocket")
 
 
@@ -19,7 +21,11 @@ class MigakuConnector(tornado.websocket.WebSocketHandler):
         logger.info("WebSocket connection closed")
         self.connection._unset_connector(self)
 
+    def prepare(self):
+        refuse_unless_allowed(self)
+
     def check_origin(self, origin):
+        # prepare() has already refused other origins, and Tornado's own check would refuse the extension's.
         return True
 
     def on_message(self, message):
