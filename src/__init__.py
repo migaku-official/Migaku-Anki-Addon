@@ -9,6 +9,10 @@ import sys
 import os
 import logging
 
+# The add-on's log goes to its own file only. On some Anki versions the root logger writes to Anki's error handler,
+# which opens its "may be caused by an add-on" dialog for every line that reaches it.
+logging.getLogger("migaku").propagate = False
+
 # Set up logger for addon initialization
 logger = logging.getLogger("migaku.addon")
 logger.setLevel(logging.INFO)
