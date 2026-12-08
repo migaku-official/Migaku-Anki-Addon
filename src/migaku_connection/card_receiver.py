@@ -5,6 +5,8 @@ import re
 import aqt
 from anki.notes import Note
 from ..config import get
+from .. import user_text
+from ..add_note import is_blank
 from ..card_types import CardFields, card_fields_from_dict
 from ..editor.current_editor import (
     add_cards_add_to_history,
@@ -80,6 +82,15 @@ class CardReceiver(MigakuHTTPHandler):
                 if addcards_note
                 else ""
             )
+
+        if is_blank(note.values()):
+            logger.warning("Card creation refused: the card is empty")
+            aqt.mw.taskman.run_on_main(
+                lambda: aqt.utils.tooltip(user_text.CARD_EMPTY_TOOLTIP)
+            )
+            self.set_status(400)
+            self.finish({"success": False, "error": user_text.CARD_EMPTY_ERROR})
+            return
 
         note.tags = info["tags"]
         note.model()["did"] = int(info["deck_id"])

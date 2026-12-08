@@ -72,6 +72,7 @@ A note created with a `schedule` gives its cards Migaku's scheduling, so a deck 
 | `deck_filtered` | | The deck of a new note is a filtered deck. |
 | `note_type_missing` | | The note type of a new note is gone. |
 | `fields_missing` | `fields` | The note type lacks fields the note names. |
+| `note_empty` | | Every field of a new note is empty or whitespace. |
 | `media_missing` | `files` | A field names a file the note does not carry and the media folder does not have. |
 | `media_name_taken` | `fileName` | The media folder has a different file under that name. |
 | `write_failed` | | Anki failed to save the note. |

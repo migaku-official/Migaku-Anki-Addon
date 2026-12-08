@@ -276,9 +276,18 @@ def _new_note(col: Collection, deck_id, note_type_id, guid, fields) -> Note:
     missing_fields = [name for name in fields if name not in field_names]
     if missing_fields:
         raise RequestError(400, "fields_missing", fields=missing_fields)
+    if is_blank(fields.values()):
+        raise RequestError(400, "note_empty")
     note = Note(col, note_type)
     note.guid = guid
     return note
+
+
+def is_blank(fields) -> bool:
+    """
+    Whether every field is empty or whitespace, which Anki would still add as a note that shows nothing.
+    """
+    return not any(html.strip() for html in fields)
 
 
 def _media_to_write(col: Collection, used, media):

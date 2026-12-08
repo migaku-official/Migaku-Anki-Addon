@@ -228,6 +228,8 @@ async def check():
         (request(**refused, deck_id=filtered), {"error": "deck_filtered"}),
         (request(**refused, note_type_id=999), {"error": "note_type_missing"}),
         (request(**{**refused, "fields": {**refused["fields"], "Reading": "まなぶ"}}), {"error": "fields_missing", "fields": ["Reading"]}),
+        # A note with nothing in any field would show the user an empty card.
+        (request(**{**refused, "fields": {"Front": "", "Back": " \n "}}), {"error": "note_empty"}),
     ):
         code, body = await post(payload)
         assert code == 200 and body == error, (code, body)
