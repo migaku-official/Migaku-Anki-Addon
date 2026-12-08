@@ -5,6 +5,7 @@ import re
 import aqt
 from anki.notes import Note
 from ..config import get
+from .. import user_text
 from ..add_note import is_blank
 from ..card_types import CardFields, card_fields_from_dict
 from ..editor.current_editor import (
@@ -85,10 +86,10 @@ class CardReceiver(MigakuHTTPHandler):
         if is_blank(note.values()):
             logger.warning("Card creation refused: the card is empty")
             aqt.mw.taskman.run_on_main(
-                lambda: aqt.utils.tooltip("Could not create Migaku Card: The card is empty.")
+                lambda: aqt.utils.tooltip(user_text.CARD_EMPTY_TOOLTIP)
             )
             self.set_status(400)
-            self.finish({"success": False, "error": "The card is empty."})
+            self.finish({"success": False, "error": user_text.CARD_EMPTY_ERROR})
             return
 
         note.tags = info["tags"]

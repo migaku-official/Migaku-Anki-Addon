@@ -54,3 +54,7 @@ ANKI_VERSION_UNREADABLE_TEXT = (
 
 # The Global Hotkeys settings page, when the hotkeys could not start, such as on a Linux desktop without an X server.
 HOTKEYS_UNAVAILABLE_TEXT = "Global hotkeys could not start on this computer. The rest of Migaku works without them."
+
+# A card sent to Anki with nothing in any field. The error goes back to the app that sent the card.
+CARD_EMPTY_ERROR = "The card is empty."
+CARD_EMPTY_TOOLTIP = f"Could not create Migaku Card: {CARD_EMPTY_ERROR}"
