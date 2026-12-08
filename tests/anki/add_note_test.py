@@ -33,6 +33,7 @@ config.get = lambda key, default=None: default
 sys.modules.update({"addon": addon, "addon.migaku_connection": connection, "addon.config": config})
 handler = importlib.import_module("addon.migaku_connection.add_note_handler")
 add_note = importlib.import_module("addon.add_note")
+limited_body = importlib.import_module("addon.migaku_connection.limited_body")
 Languages = importlib.import_module("addon.languages").Languages
 
 
@@ -92,7 +93,7 @@ async def post(entry, chunked=False):
     return (code, body["results"][0]) if code == 200 else (code, body)
 
 
-async def send(body, chunked=False):
+async def send(body, chunked=False, headers=None):
     client = tornado.httpclient.AsyncHTTPClient()
     payload = body if isinstance(body, bytes) else json.dumps(body).encode()
     if chunked:
@@ -105,9 +106,15 @@ async def send(body, chunked=False):
             f"http://127.0.0.1:{port}/anki-add-note", method="POST", body_producer=produce
         )
     else:
-        request = tornado.httpclient.HTTPRequest(f"http://127.0.0.1:{port}/anki-add-note", method="POST", body=payload)
+        request = tornado.httpclient.HTTPRequest(
+            f"http://127.0.0.1:{port}/anki-add-note", method="POST", body=payload, headers=headers
+        )
     response = await client.fetch(request, raise_error=False)
-    return response.code, json.loads(response.body)
+    try:
+        return response.code, json.loads(response.body)
+    except ValueError:
+        # The request guard refuses with a plain sentence.
+        return response.code, response.body.decode()
 
 
 def note_by_guid(guid):
@@ -120,6 +127,26 @@ def notes_with_guid(guid):
 
 def media_names():
     return sorted(os.listdir(media_dir))
+
+
+async def check_write_failure():
+    # A failure only Tornado catches answers write_failed rather than a page.
+    within_limit = handler.AddNoteHandler.body_within_limit
+    handler.AddNoteHandler.body_within_limit = lambda self: (_ for _ in ()).throw(RuntimeError("unforeseen"))
+    try:
+        code, body = await post(request(guid="guid-failure"))
+    finally:
+        handler.AddNoteHandler.body_within_limit = within_limit
+    assert code == 500 and body == {"error": "write_failed"}, (code, body)
+
+
+async def check_guard():
+    # The route answers only this computer and Migaku's clients, and writes nothing for anyone else.
+    notes_before = col.note_count()
+    for headers in ({"Origin": "https://evil.example"}, {"Host": "evil.example"}):
+        code, body = await send({"notes": [request(guid="guid-guard")]}, headers=headers)
+        assert code == 403 and body.startswith("Refused"), (headers, code, body)
+    assert col.note_count() == notes_before and notes_with_guid("guid-guard") == 0
 
 
 async def check():
@@ -158,6 +185,34 @@ async def check():
     assert len(notices) == 1 and notices[0].note_text and not notices[0].study_queues, notices
     assert undo_labels[-1] == "Update Note", undo_labels
 
+    # A field the user cleared in an Anki editor keeps markup such as <br>, and still counts as empty. A field holding
+    # only an image, a recording or any other markup an editor does not leave behind is the user's, and is kept.
+    for cleared in ("<div><br></div>", " &nbsp;<br/>", "<span><b> </b></span>&#160;", "&#xA0;<p></p>"):
+        for kept in (
+            '<img src="mine.png">',
+            '<audio src="mine.mp3"></audio>',
+            '<video src="mine.mp4"></video>',
+            '<object data="mine.pdf"></object>',
+            '<embed src="mine.pdf">',
+            '<iframe src="https://example.com"></iframe>',
+            '<svg viewBox="0 0 1 1"></svg>',
+            '<a href="https://example.com/mine"></a>',
+            '<span style="color: red">&nbsp;</span>',
+            "<!-- mine -->",
+            "<hr>",
+            "[sound:mine.mp3]",
+            "<div>x</div>",
+        ):
+            note["Front"] = cleared
+            note["Back"] = kept
+            col.update_note(note)
+            code, body = await post(request())
+            assert code == 200 and body["filledFields"] == ["Front"], (cleared, kept, code, body)
+            note = note_by_guid("guid-1")
+            assert note["Front"] == '学ぶ<img src="word_1.png">' and note["Back"] == kept, note.fields
+    note["Back"] = "[sound:word_1.mp3]"
+    col.update_note(note)
+
     # Nothing to fill and no tag missing leaves the note alone and sends no change notice.
     notices.clear()
     modified = (note.mod, note.usn)
@@ -166,6 +221,14 @@ async def check():
     note = note_by_guid("guid-1")
     assert (note.mod, note.usn) == modified, ((note.mod, note.usn), modified)
     assert notices == [], notices
+
+    # A card sent again with nothing to fill still gives its note the card's tag, if the user took it off.
+    note.tags = []
+    col.update_note(note)
+    code, body = await post(request())
+    assert code == 200 and body["changed"] is True and body["filledFields"] == [], (code, body)
+    note = note_by_guid("guid-1")
+    assert note.tags == ["Migaku::card::42"], note.tags
 
     # A note another app added has the card's tag, in any case, but a GUID of its own, and it is still the card's note.
     from_phone = col.new_note(basic)
@@ -230,6 +293,8 @@ async def check():
         (request(**{**refused, "fields": {**refused["fields"], "Reading": "まなぶ"}}), {"error": "fields_missing", "fields": ["Reading"]}),
         # A note with nothing in any field would show the user an empty card.
         (request(**{**refused, "fields": {"Front": "", "Back": " \n "}}), {"error": "note_empty"}),
+        # Markup an editor leaves behind shows nothing either.
+        (request(**{**refused, "fields": {"Front": "<div><br></div>", "Back": "&nbsp;"}}), {"error": "note_empty"}),
     ):
         code, body = await post(payload)
         assert code == 200 and body == error, (code, body)
@@ -270,6 +335,11 @@ async def check():
     assert code == 200 and body == {"error": "write_failed"}, (code, body)
     assert not [name for name in media_names() if name.startswith("new_10")], media_names()
     assert notes_with_guid("guid-10") == 0
+
+    # A new note leaves out a given value that is empty by the rule, and does not report it as written.
+    code, body = await post(request(guid="guid-12", tags=["Migaku::card::12"], fields={"Front": "学ぶ", "Back": "<br>"}, media=[]))
+    assert code == 200 and body["created"] is True and body["filledFields"] == ["Front"], (code, body)
+    assert note_by_guid("guid-12")["Back"] == "", note_by_guid("guid-12").fields
 
     # A Migaku note type takes the note core renders for it, field names with spaces included.
     japanese = col.models.new("Migaku Japanese")
@@ -331,7 +401,7 @@ async def check():
 
     # An oversized card is refused from its declared size, before its body is read, even past the server's own limit,
     # where the server would otherwise drop the connection.
-    add_note.MAX_REQUEST_BYTES = 1024
+    limited_body.MAX_REQUEST_BYTES = 1024
     code, body = await post(request(guid="guid-4", media=[("big_4.png", b"x" * 8192)]))
     assert code == 413 and body == {"error": "too_large", "maxBytes": 1024}, (code, body)
     assert notes_with_guid("guid-4") == 0
@@ -350,6 +420,8 @@ async def main():
     port = sock.getsockname()[1]
     try:
         await check()
+        await check_guard()
+        await check_write_failure()
     finally:
         server.stop()
 

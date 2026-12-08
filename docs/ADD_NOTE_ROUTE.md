@@ -46,8 +46,9 @@ Migaku core renders a card into an Anki note: every field's HTML, the name of ea
 There is one result for each note, in order: the note's answer, or an error for that note alone.
 
 - A card's note is the one with its GUID, or else the one tagged `Migaku::card::<cardId>`, since a note AnkiDroid or AnkiMobile added has the tag but a GUID of its own. Sending a card again never makes a second note.
-- Without one, a new note goes into `deckId` with the note type `noteTypeId`, and gets every non-empty field and the tags.
+- Without one, a new note goes into `deckId` with the note type `noteTypeId`, and gets every given field that is not empty by the rule below, and the tags.
 - With one, the card was sent before. That note keeps its deck, its note type and the schedule of its cards. It gets the given fields that are empty and exist in its note type, and any of the tags it lacks, so nothing the user wrote in Anki is overwritten, and a field Migaku fills in later still arrives. `created` is `false`, and `changed` says whether anything was written.
+- A field is empty only when it consists entirely of what an editor leaves in a field the user cleared: ASCII whitespace, U+00A0 and U+3000, the references `&nbsp;`, `&#160;` and `&#xA0;`, with leading zeros and hex digits in either case, and attribute-less `br`, `div`, `p`, `span`, `b`, `i`, `strong`, `em`, `font`, `sub` and `sup` tags. Anything else counts as content, and so does a field over 4,096 characters.
 - Only the media files the written fields use are saved. A file already in the media folder under the same name, compared without case as macOS and Windows do, is used only when its bytes are the same.
 - Everything about a note is checked before its first file is written. When saving the note still fails, the files written for it are removed.
 - Each note is written in a task of its own on Anki's main thread, so Anki stays responsive while a deck arrives, and each note is one step in Anki's Undo.
@@ -72,7 +73,7 @@ A note created with a `schedule` gives its cards Migaku's scheduling, so a deck 
 | `deck_filtered` | | The deck of a new note is a filtered deck. |
 | `note_type_missing` | | The note type of a new note is gone. |
 | `fields_missing` | `fields` | The note type lacks fields the note names. |
-| `note_empty` | | Every field of a new note is empty or whitespace. |
+| `note_empty` | | Every field of a new note is empty, by the rule for an empty field above. |
 | `media_missing` | `files` | A field names a file the note does not carry and the media folder does not have. |
 | `media_name_taken` | `fileName` | The media folder has a different file under that name. |
 | `write_failed` | | Anki failed to save the note. |

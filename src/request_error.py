@@ -1,3 +1,6 @@
+import json
+
+
 class RequestError(Exception):
     """
     A request a route does not carry out, answered with an HTTP status, an error code and the details the client needs.
@@ -13,6 +16,19 @@ class RequestError(Exception):
 
     def answer(self):
         return {"error": self.code, **self.details}
+
+
+def json_object(body: bytes) -> dict:
+    """
+    The JSON object a request's body holds, or raises RequestError naming the body.
+    """
+    try:
+        request = json.loads(body)
+    except (ValueError, RecursionError):
+        raise invalid("body")
+    if not isinstance(request, dict):
+        raise invalid("body")
+    return request
 
 
 def invalid(part, **details):
