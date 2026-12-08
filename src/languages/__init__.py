@@ -25,12 +25,18 @@ class Language:
     def __init__(
         self,
         code: str,
+        note_type_id: int,
         name_en: str,
         name_native: str,
         fields: List[str],
         field_settings: List[FieldSetting],
     ):
         self.code = code
+        # Every Migaku app creates this language's note type with this id, so notes from the add-on, from an .apkg
+        # export and from AnkiWeb share one note type instead of Anki splitting them into "Migaku Japanese+".
+        # Two devices whose note types share an id but differ in their fields or templates cannot sync, so changing
+        # a language's fields or templates needs a new id.
+        self.note_type_id = note_type_id
         self.name_en = name_en
         self.name_native = name_native
         self.fields = fields
@@ -91,6 +97,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="Cantonese",
         name_native="粵語",
         code="yue",
+        note_type_id=1765000000001,
         fields=[
             "Sentence",
             "Translation",
@@ -134,6 +141,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="Chinese Simplified",
         name_native="汉语",
         code="zh_CN",
+        note_type_id=1765000000002,
         fields=[
             "Sentence",
             "Translation",
@@ -185,6 +193,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="Chinese Traditional",
         name_native="漢語",
         code="zh_TW",
+        note_type_id=1765000000003,
         fields=[
             "Sentence",
             "Translation",
@@ -244,6 +253,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="English",
         name_native="English",
         code="en",
+        note_type_id=1765000000004,
         fields=[
             "Sentence",
             "Translation",
@@ -275,6 +285,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="Vietnamese",
         name_native="Tiếng Việt",
         code="vi",
+        note_type_id=1765000000005,
         fields=[
             "Sentence",
             "Translation",
@@ -306,6 +317,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="Italian",
         name_native="Italiano",
         code="it",
+        note_type_id=1765000000006,
         fields=[
             "Sentence",
             "Translation",
@@ -337,6 +349,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="French",
         name_native="Français",
         code="fr",
+        note_type_id=1765000000007,
         fields=[
             "Sentence",
             "Translation",
@@ -377,6 +390,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="German",
         name_native="Deutsch",
         code="de",
+        note_type_id=1765000000008,
         fields=[
             "Sentence",
             "Translation",
@@ -417,6 +431,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="Japanese",
         name_native="日本語",
         code="ja",
+        note_type_id=1765000000009,
         fields=[
             "Sentence",
             "Translation",
@@ -476,6 +491,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="Korean",
         name_native="한국어",
         code="ko",
+        note_type_id=1765000000010,
         fields=[
             "Sentence",
             "Translation",
@@ -507,6 +523,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="Portuguese",
         name_native="Português",
         code="pt",
+        note_type_id=1765000000011,
         fields=[
             "Sentence",
             "Translation",
@@ -547,6 +564,7 @@ class Languages(metaclass=LanguagesMeta):
         name_en="Spanish",
         name_native="Español",
         code="es",
+        note_type_id=1765000000012,
         fields=[
             "Sentence",
             "Translation",
