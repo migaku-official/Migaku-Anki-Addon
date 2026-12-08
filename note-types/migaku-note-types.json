@@ -2,6 +2,7 @@
   "noteTypes": [
     {
       "code": "yue",
+      "id": 1765000000001,
       "name": "Migaku Cantonese",
       "fields": [
         "Sentence",
@@ -753,6 +754,7 @@
     },
     {
       "code": "zh_CN",
+      "id": 1765000000002,
       "name": "Migaku Chinese Simplified",
       "fields": [
         "Sentence",
@@ -824,6 +826,7 @@
     },
     {
       "code": "zh_TW",
+      "id": 1765000000003,
       "name": "Migaku Chinese Traditional",
       "fields": [
         "Sentence",
@@ -895,6 +898,7 @@
     },
     {
       "code": "en",
+      "id": 1765000000004,
       "name": "Migaku English",
       "fields": [
         "Sentence",
@@ -935,6 +939,7 @@
     },
     {
       "code": "vi",
+      "id": 1765000000005,
       "name": "Migaku Vietnamese",
       "fields": [
         "Sentence",
@@ -975,6 +980,7 @@
     },
     {
       "code": "it",
+      "id": 1765000000006,
       "name": "Migaku Italian",
       "fields": [
         "Sentence",
@@ -1015,6 +1021,7 @@
     },
     {
       "code": "fr",
+      "id": 1765000000007,
       "name": "Migaku French",
       "fields": [
         "Sentence",
@@ -1055,6 +1062,7 @@
     },
     {
       "code": "de",
+      "id": 1765000000008,
       "name": "Migaku German",
       "fields": [
         "Sentence",
@@ -1095,6 +1103,7 @@
     },
     {
       "code": "ja",
+      "id": 1765000000009,
       "name": "Migaku Japanese",
       "fields": [
         "Sentence",
@@ -1185,6 +1194,7 @@
     },
     {
       "code": "ko",
+      "id": 1765000000010,
       "name": "Migaku Korean",
       "fields": [
         "Sentence",
@@ -1225,6 +1235,7 @@
     },
     {
       "code": "pt",
+      "id": 1765000000011,
       "name": "Migaku Portuguese",
       "fields": [
         "Sentence",
@@ -1265,6 +1276,7 @@
     },
     {
       "code": "es",
+      "id": 1765000000012,
       "name": "Migaku Spanish",
       "fields": [
         "Sentence",

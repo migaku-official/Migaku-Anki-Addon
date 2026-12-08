@@ -3,6 +3,7 @@ import filecmp
 import os
 import re
 import shutil
+import time
 from typing import List, Dict, Optional, Union
 
 import aqt
@@ -62,8 +63,28 @@ def install(lang: Language) -> None:
     nt = nt_mgr.new(nt_name)
     nt_update(nt, lang)
     append_missing_fields(aqt.mw.col, nt)
-    nt_mgr.add(nt)
+    add_with_id(nt, lang.note_type_id)
     nt_mgr.update_dict(nt)
+
+
+def add_with_id(nt: NotetypeDict, note_type_id: int) -> None:
+    """
+    Adds the note type under its language's fixed id, or under a new id when another note type already has it.
+
+    Saving a note type with an id Anki does not know, with `preserve_usn=True`, adds it under that id without touching
+    the schema time. Saving one with an id Anki knows replaces that note type, so a taken id is never used.
+    That save keeps the sync state and change time it is given, so they are set here: a note type left unmarked never
+    syncs while its notes do, and every sync then fails, even after the user undoes the install's next step.
+    The save also clears Anki's undo history.
+    """
+    nt_mgr = aqt.mw.col.models
+    if nt_mgr.get(note_type_id) is None:
+        nt["id"] = note_type_id
+        nt["usn"] = -1
+        nt["mod"] = int(time.time())
+        nt_mgr.update(nt, preserve_usn=True)
+    else:
+        nt_mgr.add(nt)
 
 
 def nt_update(nt: NotetypeDict, lang: Language) -> None:

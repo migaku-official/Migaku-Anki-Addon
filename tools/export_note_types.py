@@ -58,6 +58,7 @@ def note_types():
             result.append(
                 {
                     "code": lang.code,
+                    "id": installed["id"],
                     "name": installed["name"],
                     "fields": [field["name"] for field in installed["flds"]],
                     "template": {"name": template["name"], "qfmt": template["qfmt"], "afmt": template["afmt"]},
