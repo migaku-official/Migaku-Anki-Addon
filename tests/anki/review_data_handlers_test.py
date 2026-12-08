@@ -75,7 +75,7 @@ async def fetch(path, method="GET", body=None, headers=False):
 async def check():
     code, body, headers = await fetch("/anki-decks", headers=True)
     assert code == 503, (code, body)
-    assert body == {"error": "The Anki collection is not open."}, body
+    assert body == {"error": "collection_closed"}, body
     assert headers["Retry-After"] == "10", headers
 
     aqt.mw.col = col
@@ -105,7 +105,7 @@ async def check():
     main_thread_calls.clear()
     for path, method, payload in (("/anki-decks", "GET", None), ("/anki-reviewed-cards", "POST", json.dumps(request))):
         code, body, headers = await fetch(path, method, payload, headers=True)
-        assert code == 503 and body == {"error": "Anki is syncing."}, (code, body)
+        assert code == 503 and body == {"error": "anki_busy"}, (code, body)
         assert headers["Retry-After"] == "10", headers
     assert main_thread_calls == [], main_thread_calls
     aqt.gui_hooks.sync_did_finish()
@@ -113,7 +113,7 @@ async def check():
     # A sync that starts after the read was queued is still seen before the collection is touched.
     aqt.mw.taskman.sync_starts_first = True
     code, body = await fetch("/anki-decks")
-    assert code == 503 and body == {"error": "Anki is syncing."}, (code, body)
+    assert code == 503 and body == {"error": "anki_busy"}, (code, body)
     aqt.mw.taskman.sync_starts_first = False
     aqt.gui_hooks.sync_did_finish()
 
@@ -124,7 +124,7 @@ async def check():
     database = col.db
     col.db = None
     code, body, headers = await fetch("/anki-decks", headers=True)
-    assert code == 503 and body == {"error": "The Anki collection is not open."}, (code, body)
+    assert code == 503 and body == {"error": "collection_closed"}, (code, body)
     assert headers["Retry-After"] == "10", headers
     col.db = database
 

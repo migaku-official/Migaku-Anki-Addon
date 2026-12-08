@@ -17,6 +17,7 @@ from .card_creator import CardCreator
 from .card_receiver import CardReceiver
 from .program_manager import ProgramManager
 from .review_data_handlers import DecksHandler, ReviewedCardsHandler
+from .add_note_handler import AddNoteHandler
 from . import sync_status
 from .srs_import import (
     SrsCheckHandler,
@@ -132,6 +133,7 @@ class MigakuConnection(QObject):
         ("/srs-import", SrsImportHandler),
         ("/anki-decks", DecksHandler),
         ("/anki-reviewed-cards", ReviewedCardsHandler),
+        ("/anki-add-note", AddNoteHandler),
     ]
 
     PROTOCOL_VERSION = 2
