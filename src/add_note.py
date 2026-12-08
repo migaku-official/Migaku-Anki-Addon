@@ -1,9 +1,10 @@
 """
-Writes a note Migaku rendered into the collection as given, for the /anki-add-note route.
+Writes notes Migaku rendered into the collection as given, for the /anki-add-note route.
 
 Migaku's core renders every field, picks each media file's name and the note's GUID, so the add-on only writes them:
-no field mapping, no audio conversion, no new names. Sending the same card again finds its note and only fills the
-fields that are still empty, so nothing the user edited in Anki is overwritten.
+no field mapping, no audio conversion, no new names. Sending a card again finds its note instead of adding a second
+one, and only fills the fields that are still empty, so nothing the user wrote in Anki is overwritten. That note keeps
+its deck, note type and the schedule of its cards.
 
 Errors are answered as codes, which the client turns into text in the user's language.
 """
@@ -11,14 +12,22 @@ Errors are answered as codes, which the client turns into text in the user's lan
 import base64
 import binascii
 import json
+import math
 import os
 import re
+import time
 
+from anki.cards import FSRSMemoryState
 from anki.collection import Collection
 from anki.notes import Note
 
-# A request carries its media as base64, so this bounds a card to a few large images and recordings.
+from .request_error import RequestError, invalid
+
+# A request carries its media as base64, so this bounds a request to a few large images and recordings per note.
 MAX_REQUEST_BYTES = 50 * 1024 * 1024
+
+# Each note is written in a task of its own on Anki's main thread, and this keeps one request to a few seconds.
+MAX_NOTES = 100
 
 # Core names a file after the last part of its Migaku media id: letters, digits, "-" and "_", then the extension.
 MEDIA_FILE_NAME = re.compile(r"[\w-]{1,60}\.[a-z0-9]{2,5}")
@@ -26,29 +35,20 @@ MEDIA_FILE_NAME = re.compile(r"[\w-]{1,60}\.[a-z0-9]{2,5}")
 # Every Migaku note carries the card's tag, which finds the note when another app added it with a GUID of its own.
 CARD_TAG = re.compile(r"Migaku::card::\d+")
 
+# The queues a card of each type may be in: new or review, and suspended in either.
+QUEUES_BY_TYPE = {0: {0, -1}, 2: {2, -1}}
+REVIEW = 2
 
-class AddNoteError(Exception):
-    """
-    A request the add-on does not write, answered with an HTTP status, an error code and the details the client needs.
-    """
+# Anki stores a card's numbers as 32-bit integers.
+INT32_MAX = 2**31 - 1
 
-    def __init__(self, status, code, **details):
-        super().__init__(code)
-        self.status = status
-        self.code = code
-        self.details = details
-
-    def answer(self):
-        return {"error": self.code, **self.details}
-
-
-def invalid(part, **details):
-    return AddNoteError(400, "invalid_request", part=part, **details)
+# Anki's Check Database moves a review card due this far out back to today.
+REVIEW_DUE_LIMIT = 1_000_000
 
 
 def parse_request(body: bytes) -> dict:
     """
-    Reads an /anki-add-note request, or raises AddNoteError naming the part that is wrong.
+    Reads an /anki-add-note request, or raises RequestError naming the part that is wrong.
     """
     try:
         request = json.loads(body)
@@ -57,41 +57,36 @@ def parse_request(body: bytes) -> dict:
     if not isinstance(request, dict):
         raise invalid("body")
 
-    deck_id = _id(request, "deckId")
-    note_type_id = _id(request, "noteTypeId")
-    note = request.get("note")
+    notes = request.get("notes")
+    if not isinstance(notes, list) or not notes:
+        raise invalid("notes")
+    if len(notes) > MAX_NOTES:
+        raise RequestError(413, "too_large", maxNotes=MAX_NOTES)
+    return [_parse_note(note, f"notes[{index}].") for index, note in enumerate(notes)]
+
+
+def _parse_note(entry, prefix) -> dict:
+    if not isinstance(entry, dict):
+        raise invalid(prefix.rstrip("."))
+    deck_id = _id(entry, "deckId", prefix)
+    note_type_id = _id(entry, "noteTypeId", prefix)
+    note = entry.get("note")
     if not isinstance(note, dict):
-        raise invalid("note")
+        raise invalid(prefix + "note")
     guid = note.get("guid")
     if not isinstance(guid, str) or not guid:
-        raise invalid("note.guid")
+        raise invalid(prefix + "note.guid")
     tags = note.get("tags", [])
     if not isinstance(tags, list) or not all(isinstance(tag, str) and tag and not re.search(r"\s", tag) for tag in tags):
-        raise invalid("note.tags")
+        raise invalid(prefix + "note.tags")
     fields = note.get("fields")
     if not isinstance(fields, list) or not fields:
-        raise invalid("note.fields")
+        raise invalid(prefix + "note.fields")
     field_values = {}
     for field in fields:
         if not isinstance(field, dict) or not isinstance(field.get("name"), str) or not isinstance(field.get("html"), str):
-            raise invalid("note.fields")
+            raise invalid(prefix + "note.fields")
         field_values[field["name"]] = field["html"]
-
-    files = request.get("media", [])
-    if not isinstance(files, list):
-        raise invalid("media")
-    media = {}
-    for file in files:
-        name = file.get("fileName") if isinstance(file, dict) else None
-        if not isinstance(name, str) or not MEDIA_FILE_NAME.fullmatch(name):
-            raise invalid("media.fileName", fileName=name)
-        if name.lower() in (other.lower() for other in media):
-            # The media folder tells names apart without case on macOS and Windows, so these would be one file.
-            raise invalid("media.fileName", fileName=name)
-        try:
-            media[name] = base64.b64decode(file.get("data", ""), validate=True)
-        except (binascii.Error, TypeError):
-            raise invalid("media.data", fileName=name)
 
     return {
         "deck_id": deck_id,
@@ -99,37 +94,98 @@ def parse_request(body: bytes) -> dict:
         "guid": guid,
         "tags": tags,
         "fields": field_values,
-        "media": media,
+        "media": _parse_media(entry.get("media", []), prefix),
+        "schedule": _parse_schedule(entry.get("schedule"), prefix),
     }
 
 
-def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media):
+def _parse_media(files, prefix) -> dict:
+    if not isinstance(files, list):
+        raise invalid(prefix + "media")
+    media = {}
+    for file in files:
+        name = file.get("fileName") if isinstance(file, dict) else None
+        if not isinstance(name, str) or not MEDIA_FILE_NAME.fullmatch(name):
+            raise invalid(prefix + "media.fileName", fileName=name)
+        if name.lower() in (other.lower() for other in media):
+            # The media folder tells names apart without case on macOS and Windows, so these would be one file.
+            raise invalid(prefix + "media.fileName", fileName=name)
+        try:
+            media[name] = base64.b64decode(file.get("data", ""), validate=True)
+        except (binascii.Error, TypeError):
+            raise invalid(prefix + "media.data", fileName=name)
+    return media
+
+
+def _parse_schedule(schedule, prefix):
+    """
+    A card's scheduling as Migaku exports it, with days counted from today, or None when the request has none.
+    """
+    if schedule is None:
+        return None
+    prefix += "schedule."
+    if not isinstance(schedule, dict):
+        raise invalid(prefix.rstrip("."))
+    card_type = schedule.get("type")
+    if card_type not in QUEUES_BY_TYPE:
+        raise invalid(prefix + "type")
+    if schedule.get("queue") not in QUEUES_BY_TYPE[card_type]:
+        raise invalid(prefix + "queue")
+    for key in ("interval", "ease", "reviews", "lapses"):
+        value = schedule.get(key)
+        if not _is_whole(value) or not 0 <= value <= INT32_MAX:
+            raise invalid(prefix + key)
+    if card_type == REVIEW and schedule["ease"] == 0:
+        raise invalid(prefix + "ease")
+
+    due = schedule.get("due")
+    if due is not None and (not _is_whole(due) or not -INT32_MAX - 1 <= due <= INT32_MAX):
+        raise invalid(prefix + "due")
+    if card_type == REVIEW and (due is None or due >= REVIEW_DUE_LIMIT):
+        raise invalid(prefix + "due")
+    last_review = schedule.get("lastReview")
+    if last_review is not None and (not _is_whole(last_review) or last_review > 0):
+        raise invalid(prefix + "lastReview")
+
+    memory = schedule.get("memoryState")
+    if memory is not None:
+        stability = memory.get("stability") if isinstance(memory, dict) else None
+        difficulty = memory.get("difficulty") if isinstance(memory, dict) else None
+        # FSRS difficulty runs from 1 to 10.
+        if not (_is_finite(stability) and stability > 0 and _is_finite(difficulty) and 1 <= difficulty <= 10):
+            raise invalid(prefix + "memoryState")
+    return schedule
+
+
+def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media, schedule):
     """
     Adds the note, or fills the note the card already has, and writes the media files the written fields use.
     Returns the answer and Anki's record of what changed, which is None when nothing did.
 
     A card's note is the one with its GUID, or else the one with its card tag. That note keeps its deck, note type
-    and every field that holds something, gets the given fields that are empty, and gains any tags it lacks.
+    and the schedule of its cards, gets the given fields that are empty, and gains any tags it lacks.
+
+    A new note's cards take `schedule` when there is one, and adding the note and its schedule is one step in Anki's
+    Undo.
 
     Everything is checked before anything is written. A written field never points at a file that is not in the
     media folder, and a file already there under the same name, in any case, is used only when it has the same bytes,
     so a card never shows a file that is not its own. When saving the note fails, the files this request wrote are
-    removed again.
+    removed again, and so is a new note whose schedule failed to save.
     """
     note = _existing_note(col, guid, tags)
     created = note is None
     if created:
         note = _new_note(col, deck_id, note_type_id, guid, fields)
-        filled = [name for name, html in fields.items() if html]
+        written_fields = [name for name, html in fields.items() if html]
     else:
-        note_fields = set(note.keys())
-        filled = [name for name, html in fields.items() if html and name in note_fields and not note[name].strip()]
+        written_fields = [name for name, html in fields.items() if html and name in note and not note[name].strip()]
     missing_tags = [tag for tag in tags if not note.has_tag(tag)]
-    if not created and not filled and not missing_tags:
-        return _answer(note, created=False, changed=False, filled=filled), None
+    if not created and not written_fields and not missing_tags:
+        return _answer(note, created=False, changed=False, filled=written_fields), None
 
     used = []
-    for name in filled:
+    for name in written_fields:
         used += [file for file in col.media.files_in_str(note.mid, fields[name]) if file not in used]
     to_write = _media_to_write(col, used, media)
 
@@ -138,16 +194,59 @@ def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media):
         for name in to_write:
             _write_file(col, name, media[name])
             written.append(name)
-        for name in filled:
+        for name in written_fields:
             note[name] = fields[name]
         for tag in missing_tags:
             note.add_tag(tag)
-        changes = col.add_note(note, deck_id) if created else col.update_note(note)
+        if not created:
+            changes = col.update_note(note)
+        elif schedule is None:
+            changes = col.add_note(note, deck_id)
+        else:
+            changes = _add_with_schedule(col, note, deck_id, schedule)
     except BaseException:
         for name in written:
             os.remove(os.path.join(col.media.dir(), name))
         raise
-    return _answer(note, created=created, changed=True, filled=filled), changes
+    return _answer(note, created=created, changed=True, filled=written_fields), changes
+
+
+def _add_with_schedule(col: Collection, note, deck_id, schedule):
+    undo_entry = col.add_custom_undo_entry(col.tr.actions_add_note())
+    col.add_note(note, deck_id)
+    try:
+        for card in note.cards():
+            _schedule_card(col, card, schedule)
+            col.update_card(card)
+    except BaseException:
+        # Taking the note away in the same Undo step, so Undo cannot bring it back without its schedule and media.
+        col.remove_notes([note.id])
+        col.merge_undo_entries(undo_entry)
+        raise
+    return col.merge_undo_entries(undo_entry)
+
+
+def _schedule_card(col: Collection, card, schedule):
+    """
+    Gives a new card the scheduling Migaku exported.
+
+    Migaku counts days from its own day, which starts at 4am like Anki's by default, so a review card lands on Anki's
+    today plus `due`. A new card keeps the position Anki gave it.
+    """
+    card.type = schedule["type"]
+    card.queue = schedule["queue"]
+    if schedule["type"] == REVIEW:
+        card.due = col.sched.today + schedule["due"]
+    card.ivl = schedule["interval"]
+    card.factor = schedule["ease"]
+    card.reps = schedule["reviews"]
+    card.lapses = schedule["lapses"]
+    memory = schedule.get("memoryState")
+    if memory is not None:
+        card.memory_state = FSRSMemoryState(stability=memory["stability"], difficulty=memory["difficulty"])
+    # Newer Anki keeps a card's last review time on the card, and older Anki has no such field.
+    if schedule.get("lastReview") is not None and hasattr(card, "last_review_time"):
+        card.last_review_time = int(time.time()) + schedule["lastReview"] * 86400
 
 
 def _answer(note, created, changed, filled):
@@ -167,16 +266,16 @@ def _existing_note(col: Collection, guid, tags):
 def _new_note(col: Collection, deck_id, note_type_id, guid, fields) -> Note:
     deck = col.decks.get(deck_id, default=False)
     if not deck:
-        raise AddNoteError(400, "deck_missing")
+        raise RequestError(400, "deck_missing")
     if deck.get("dyn"):
-        raise AddNoteError(400, "deck_filtered")
+        raise RequestError(400, "deck_filtered")
     note_type = col.models.get(note_type_id)
     if note_type is None:
-        raise AddNoteError(400, "note_type_missing")
+        raise RequestError(400, "note_type_missing")
     field_names = {field["name"] for field in note_type["flds"]}
     missing_fields = [name for name in fields if name not in field_names]
     if missing_fields:
-        raise AddNoteError(400, "fields_missing", fields=missing_fields)
+        raise RequestError(400, "fields_missing", fields=missing_fields)
     note = Note(col, note_type)
     note.guid = guid
     return note
@@ -202,9 +301,9 @@ def _media_to_write(col: Collection, used, media):
         elif existing is None:
             to_write.append(name)
         elif _read(os.path.join(folder, existing)) != media[name]:
-            raise AddNoteError(409, "media_name_taken", fileName=existing)
+            raise RequestError(409, "media_name_taken", fileName=existing)
     if missing:
-        raise AddNoteError(400, "media_missing", files=missing)
+        raise RequestError(400, "media_missing", files=missing)
     return to_write
 
 
@@ -226,8 +325,20 @@ def _read(path):
         return file.read()
 
 
-def _id(request, key):
-    value = request.get(key)
-    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-        raise invalid(key)
+def _id(entry, key, prefix):
+    value = entry.get(key)
+    if not _is_count(value):
+        raise invalid(prefix + key)
     return value
+
+
+def _is_whole(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_count(value):
+    return _is_whole(value) and value > 0
+
+
+def _is_finite(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)

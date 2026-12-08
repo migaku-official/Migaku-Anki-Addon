@@ -1,4 +1,5 @@
 import aqt
+import aqt.operations
 
 from . import sync_status
 from .main_thread import run_on_main
@@ -20,11 +21,17 @@ class CollectionHandler(MigakuHTTPHandler):
         if sync_status.syncing:
             self.refuse(SYNCING)
             return
-        result = await run_on_main(lambda: run_unless_busy(work))
+        result = await self.run_in_collection(work)
         if result in (SYNCING, CLOSED):
             self.refuse(result)
         else:
             self.finish(result)
+
+    async def run_in_collection(self, work):
+        """
+        Runs work(col) on Anki's main thread and returns its result, or SYNCING or CLOSED when Anki is busy.
+        """
+        return await run_on_main(lambda: run_unless_busy(work))
 
     def refuse(self, reason):
         self.set_status(503)
@@ -40,3 +47,12 @@ def run_unless_busy(work):
     if col is None or col.db is None:
         return CLOSED
     return work(col)
+
+
+def announce_changes(changes):
+    """
+    Runs what Anki runs after one of its own operations, such as saving in the Add window, so Undo names the change and
+    each screen updates only what changed: filling a field redraws a card under review on the side it shows, where a
+    full reset would go back to the question.
+    """
+    aqt.operations.on_op_finished(aqt.mw, changes, None)
