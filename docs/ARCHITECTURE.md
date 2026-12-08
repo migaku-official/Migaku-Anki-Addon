@@ -86,6 +86,8 @@ Anki reviewer and previewer
 
 Custom note types are cloned from a base note type. Their user-controlled template content is preserved where possible, while language support can still be reapplied. This distinction matters: changing repository card assets immediately changes newly installed or updated base note types, but does not imply that every customized note type will become visually identical.
 
+`note-types/migaku-note-types.json` holds every base note type as `nt_update()` installs it: the fields in order, the `Standard` template, the CSS, and the card media with each file's path and SHA-256. Other Migaku apps that write Anki notes, such as Memory's .apkg export, copy it, and the card media it lists, at a pinned commit of this repository, because a note type that differs from the installed one makes Anki ask for a full sync. `tools/export_note_types.py` writes it by running the install on an empty collection, and `tests/anki/note_type_export_test.py` fails in CI when a change to the card files or the install leaves it out of date, so every change to them commits the file again.
+
 ## Card behavior contract
 
 Card functionality is distributed across several asset types:
