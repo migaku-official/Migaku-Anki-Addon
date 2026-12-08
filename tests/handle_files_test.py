@@ -5,6 +5,7 @@ import tempfile
 import types
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import threading
 from threading import Barrier, Lock
 
 
@@ -103,9 +104,23 @@ with tempfile.TemporaryDirectory(prefix="migaku-media-test-") as media_dir:
     with open(os.path.join(media_dir, "shared.mp3"), "rb") as media_file:
         assert media_file.read() in contents
 
+    # A conversion fails on a worker thread, and its message waits for Anki's main thread.
+    main_thread_tasks = []
+    shown = []
+    fake_aqt.mw.taskman = types.SimpleNamespace(run_on_main=main_thread_tasks.append)
+    fake_util.show_info = lambda text, title: shown.append((text, threading.current_thread().name))
+    worker = threading.Thread(target=handle_files.alert, args=("x.wav could not be converted",), name="worker")
+    worker.start()
+    worker.join()
+    assert shown == []
+    for task in main_thread_tasks:
+        task()
+    assert shown == [("x.wav could not be converted", threading.current_thread().name)]
+
 temp_storage.cleanup()
 
 print("✓ concurrent audio conversions publish complete isolated media")
+print("✓ a failed conversion tells the user on Anki's main thread")
 
 
 def load_card_types():
