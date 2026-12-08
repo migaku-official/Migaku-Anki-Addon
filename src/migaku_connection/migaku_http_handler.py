@@ -1,6 +1,6 @@
 import tornado.web
 
-from ..supported_versions import is_tested, parse
+from ..supported_versions import TESTED_FROM, TESTED_UNTIL, display, is_tested, parse
 from ..version import VERSION_STRING
 from .request_guard import refusal
 
@@ -9,6 +9,17 @@ from .request_guard import refusal
 ADDON_VERSION_HEADER = "X-Migaku-Addon-Version"
 ANKI_VERSION_HEADER = "X-Migaku-Anki-Version"
 ANKI_TESTED_HEADER = "X-Migaku-Anki-Tested"
+# The first and last Anki versions the add-on is tested with, as Anki names its releases, kept apart so a client can
+# put each into a sentence in the user's language.
+ANKI_TESTED_FROM_HEADER = "X-Migaku-Anki-Tested-From"
+ANKI_TESTED_UNTIL_HEADER = "X-Migaku-Anki-Tested-Until"
+EXPOSED_HEADERS = [
+    ADDON_VERSION_HEADER,
+    ANKI_VERSION_HEADER,
+    ANKI_TESTED_HEADER,
+    ANKI_TESTED_FROM_HEADER,
+    ANKI_TESTED_UNTIL_HEADER,
+]
 
 
 class MigakuHTTPHandler(tornado.web.RequestHandler):
@@ -25,10 +36,9 @@ class MigakuHTTPHandler(tornado.web.RequestHandler):
         self.set_header(ADDON_VERSION_HEADER, VERSION_STRING)
         self.set_header(ANKI_VERSION_HEADER, anki_version)
         self.set_header(ANKI_TESTED_HEADER, "true" if is_tested(parse(anki_version)) else "false")
-        self.set_header(
-            "Access-Control-Expose-Headers",
-            ", ".join([ADDON_VERSION_HEADER, ANKI_VERSION_HEADER, ANKI_TESTED_HEADER]),
-        )
+        self.set_header(ANKI_TESTED_FROM_HEADER, display(TESTED_FROM))
+        self.set_header(ANKI_TESTED_UNTIL_HEADER, display(TESTED_UNTIL))
+        self.set_header("Access-Control-Expose-Headers", ", ".join(EXPOSED_HEADERS))
 
     def initialize(self):
         self.connection = self.application.settings["connection"]

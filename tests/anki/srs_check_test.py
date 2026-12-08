@@ -55,7 +55,8 @@ async def check(port):
     assert response.headers["X-Migaku-Anki-Version"] == "26.11b1", response.headers
     assert response.headers["X-Migaku-Anki-Tested"] == "false", response.headers
     assert response.headers["Access-Control-Expose-Headers"] == (
-        "X-Migaku-Addon-Version, X-Migaku-Anki-Version, X-Migaku-Anki-Tested"
+        "X-Migaku-Addon-Version, X-Migaku-Anki-Version, X-Migaku-Anki-Tested, "
+        "X-Migaku-Anki-Tested-From, X-Migaku-Anki-Tested-Until"
     ), response.headers
     assert response.headers["Access-Control-Allow-Origin"] == EXTENSION, response.headers
 

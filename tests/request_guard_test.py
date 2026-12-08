@@ -20,6 +20,7 @@ connection.__path__ = [str(root / "src" / "migaku_connection")]
 sys.modules.update({"addon": addon, "addon.migaku_connection": connection})
 request_guard = importlib.import_module("addon.migaku_connection.request_guard")
 migaku_http_handler = importlib.import_module("addon.migaku_connection.migaku_http_handler")
+versions = importlib.import_module("addon.supported_versions")
 migaku_connector = importlib.import_module("addon.migaku_connection.migaku_connector")
 
 EXTENSION = "chrome-extension://lkhiljgmbeecmljiogckofcalncmfnfo"
@@ -145,8 +146,11 @@ async def check_server():
     assert response.headers["X-Migaku-Addon-Version"] == "git"
     assert response.headers["X-Migaku-Anki-Version"] == "26.09.5"
     assert response.headers["X-Migaku-Anki-Tested"] == "true"
+    assert response.headers["X-Migaku-Anki-Tested-From"] == versions.display(versions.TESTED_FROM)
+    assert response.headers["X-Migaku-Anki-Tested-Until"] == versions.display(versions.TESTED_UNTIL)
     assert response.headers["Access-Control-Expose-Headers"] == (
-        "X-Migaku-Addon-Version, X-Migaku-Anki-Version, X-Migaku-Anki-Tested"
+        "X-Migaku-Addon-Version, X-Migaku-Anki-Version, X-Migaku-Anki-Tested, "
+        "X-Migaku-Anki-Tested-From, X-Migaku-Anki-Tested-Until"
     )
 
     response = await fetch("OPTIONS", {"Origin": WEB_APP})
