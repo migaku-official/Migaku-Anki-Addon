@@ -1,5 +1,6 @@
 """
-Starts a real Anki with the add-on installed, headless, and checks that the add-on loads and its server answers.
+Starts a real Anki with the add-on installed, headless, and checks that the add-on loads and its server answers, and
+that none of the add-on's log lines reach Anki's output, where some Anki versions show each one in an error dialog.
 
 It builds a throwaway Anki folder with a ready profile, copies the add-on in with its first-run messages turned off,
 and adds a small checker add-on that asks /srs-check before Anki shows any window, writes what it got, and quits Anki.
@@ -10,6 +11,7 @@ Run it with the Python of an Anki install from PyPI, for example `pip install "a
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +22,8 @@ from pathlib import Path
 root = Path(__file__).parents[2]
 
 LOADED_LINE = "Migaku Anki Addon loaded successfully"
+# A line the root logger would write for the add-on's loggers, such as "INFO:migaku.addon:...".
+ADDON_LOG_LINE = re.compile(r"\b(DEBUG|INFO|WARNING|ERROR|CRITICAL):migaku[.:]")
 TIMEOUT_SECONDS = 180
 
 CHECKER = '''
@@ -98,8 +102,11 @@ def main():
     if not result_path.exists():
         fail(f"the checker wrote no result within {TIMEOUT_SECONDS} s", output)
 
-    if LOADED_LINE not in output:
+    addon_log = base / "Test" / "migaku_addon.log"
+    if not addon_log.exists() or LOADED_LINE not in addon_log.read_text(errors="replace"):
         fail("the add-on did not finish loading", output)
+    if ADDON_LOG_LINE.search(output):
+        fail("the add-on's log lines reached Anki's output", output)
     result = json.loads(result_path.read_text())
     if "error" in result:
         fail(f"/srs-check did not answer: {result['error']}", output)
