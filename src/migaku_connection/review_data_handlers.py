@@ -5,12 +5,18 @@ from .collection_handler import CollectionHandler, announce_changes
 
 class DecksHandler(CollectionHandler):
     """
-    GET lists the decks, their note types and the note types' fields, for the user to pick where their words are.
+    GET lists the decks, their note types and the note types' fields, for the user to pick where their words are, and
+    with `all=true` every deck and note type a new card can go to.
     POST finds or creates the deck a Migaku deck is sent to.
     """
 
     async def get(self):
-        await self.use_collection(review_data.list_decks)
+        include_empty = self.get_query_argument("all", "false")
+        if include_empty not in ("true", "false"):
+            self.set_status(400)
+            self.finish({"error": "invalid_request", "part": "all"})
+            return
+        await self.use_collection(lambda col: review_data.list_decks(col, include_empty=include_empty == "true"))
 
     async def post(self):
         try:

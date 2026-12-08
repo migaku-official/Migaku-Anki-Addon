@@ -85,6 +85,15 @@ async def check():
     assert [deck["name"] for deck in body["decks"]] == ["Words"], body
     assert main_thread_calls == ["main"], main_thread_calls
 
+    # A card's destination can be any deck, so `all=true` adds the decks that hold no cards yet.
+    col.decks.id("Mining")
+    code, body = await fetch("/anki-decks?all=true")
+    assert code == 200 and [deck["name"] for deck in body["decks"]] == ["Default", "Mining", "Words"], body["decks"]
+    code, body = await fetch("/anki-decks?all=false")
+    assert code == 200 and [deck["name"] for deck in body["decks"]] == ["Words"], body["decks"]
+    code, body = await fetch("/anki-decks?all=yes")
+    assert code == 400 and body == {"error": "invalid_request", "part": "all"}, (code, body)
+
     request = {
         "since": 0,
         "until": 10**13,

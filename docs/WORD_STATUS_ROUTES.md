@@ -30,6 +30,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 - `cardCount` counts cards directly in the deck, not in its subdecks.
 - A card sitting in a filtered deck counts toward its home deck.
 - Each note type appears once at the top level, with its fields in Anki's order. `noteTypeCounts` is largest first.
+- With `?all=true`, for choosing where a new card goes, the listing also has every other deck a note can be added to, with `cardCount` 0 and no `noteTypeCounts`, and every note type. Filtered decks are never listed, since they hold no notes of their own.
 
 ## Reading reviewed cards
 
