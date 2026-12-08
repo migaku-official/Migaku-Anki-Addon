@@ -9,7 +9,8 @@ logger = logging.getLogger("migaku.connection.websocket")
 
 
 class MigakuConnector(tornado.websocket.WebSocketHandler):
-    DEBUG = True
+    # Prints every message in full to Anki's console, base64 audio included, so it is for development only.
+    DEBUG = False
 
     def open(self):
         self.io_loop = tornado.ioloop.IOLoop.current()
