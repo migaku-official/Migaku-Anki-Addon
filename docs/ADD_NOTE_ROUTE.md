@@ -1,61 +1,102 @@
-# Route for adding a note Migaku rendered
+# Routes for adding notes Migaku rendered
 
-Migaku core renders a card into an Anki note: every field's HTML, the name of each media file, the note's GUID and its tags. `POST /anki-add-note` writes that note into the collection as given. The add-on maps no fields, converts no audio and renames no files, so a card comes out the same whichever Migaku app sends it. Older add-ons answer this route with 404, which a client reports as "update the add-on".
+Migaku core renders a card into an Anki note: every field's HTML, the name of each media file, the note's GUID and its tags. `POST /anki-add-note` writes such notes into the collection as given. The add-on maps no fields, converts no audio and renames no files, so a card comes out the same whichever Migaku app sends it. One request carries one card from the card creator, or a page of a whole deck sent from Migaku, and `POST /anki-decks` finds or creates the deck such a page goes to. Older add-ons answer these routes with 404 or 405, which a client reports as "update the add-on".
 
 ## Request
 
 ```json
 {
-  "deckId": 1700000000001,
-  "noteTypeId": 1700000000100,
-  "note": {
-    "guid": "c9Hf1x0Q2a",
-    "tags": ["Migaku::card::12345"],
-    "fields": [
-      { "name": "Sentence", "html": "学ぶのが好き<img src=\"img_8f2c.webp\">", "mediaIds": ["r2://u1/SRSMEDIA/img_8f2c.webp"] },
-      { "name": "Audio", "html": "[sound:aud_31b0.m4a]", "mediaIds": ["r2://u1/SRSMEDIA/aud_31b0.m4a"] }
-    ]
-  },
-  "media": [
-    { "fileName": "img_8f2c.webp", "data": "<base64>" },
-    { "fileName": "aud_31b0.m4a", "data": "<base64>" }
+  "notes": [
+    {
+      "deckId": 1700000000001,
+      "noteTypeId": 1765000000009,
+      "note": {
+        "guid": "c9Hf1x0Q2a",
+        "tags": ["Migaku::card::12345"],
+        "fields": [
+          { "name": "Sentence", "html": "学ぶのが好き<img src=\"img_8f2c.webp\">", "mediaIds": ["r2://u1/SRSMEDIA/img_8f2c.webp"] },
+          { "name": "Sentence Audio", "html": "[sound:aud_31b0.m4a]", "mediaIds": ["r2://u1/SRSMEDIA/aud_31b0.m4a"] }
+        ]
+      },
+      "media": [
+        { "fileName": "img_8f2c.webp", "data": "<base64>" },
+        { "fileName": "aud_31b0.m4a", "data": "<base64>" }
+      ],
+      "schedule": {
+        "type": 2, "queue": 2, "due": 40, "interval": 40, "ease": 2500, "reviews": 7, "lapses": 1,
+        "memoryState": { "stability": 61.5, "difficulty": 5.2 }, "lastReview": -3
+      }
+    }
   ]
 }
 ```
 
+- `notes` holds at most 100 notes, and the whole request at most 50 MB.
 - `note` is core's `AnkiNote` as it comes from the builder. The add-on reads `guid`, `tags` and each field's `name` and `html`.
-- `media` carries every file's bytes. The add-on never downloads a file a request names.
+- `media` carries every file's bytes in base64. The add-on never downloads a file a request names.
 - A file name is letters, digits, `-` and `_`, then an extension, as core names them.
+- `schedule` is optional and is core's `AnkiCardSchedule`. It is used only for the cards of a note the request creates.
 
 ## Answer
 
 ```json
-{ "noteId": 1700000000999, "created": true, "changed": true, "filledFields": ["Sentence", "Audio"] }
+{ "results": [{ "noteId": 1700000000999, "created": true, "changed": true, "filledFields": ["Sentence", "Sentence Audio"] }] }
 ```
 
-- A card's note is the one with its GUID, or else the one tagged `Migaku::card::<cardId>`, since a note AnkiDroid or AnkiMobile added has the tag but a GUID of its own.
+There is one result for each note, in order: the note's answer, or an error for that note alone.
+
+- A card's note is the one with its GUID, or else the one tagged `Migaku::card::<cardId>`, since a note AnkiDroid or AnkiMobile added has the tag but a GUID of its own. Sending a card again never makes a second note.
 - Without one, a new note goes into `deckId` with the note type `noteTypeId`, and gets every non-empty field and the tags.
-- With one, the card was sent before. That note keeps its deck, its note type and every field that holds something. It gets the given fields that are empty and exist in its note type, and any of the tags it lacks. `created` is `false`, and `changed` says whether anything was written.
+- With one, the card was sent before. That note keeps its deck, its note type and the schedule of its cards. It gets the given fields that are empty and exist in its note type, and any of the tags it lacks, so nothing the user wrote in Anki is overwritten, and a field Migaku fills in later still arrives. `created` is `false`, and `changed` says whether anything was written.
 - Only the media files the written fields use are saved. A file already in the media folder under the same name, compared without case as macOS and Windows do, is used only when its bytes are the same.
-- Everything is checked before the first file is written. When saving the note still fails, the files the request wrote are removed.
-- Anki is told what changed the way its own Add window and editor tell it, so the Browser shows the note as it is now and Edit > Undo undoes the Migaku write. Filling fields redraws a card under review on the side it shows. A new note changes the study queue, so the reviewer shows its next card from the question, as after adding a note in Anki's Add window.
+- Everything about a note is checked before its first file is written. When saving the note still fails, the files written for it are removed.
+- Each note is written in a task of its own on Anki's main thread, so Anki stays responsive while a deck arrives, and each note is one step in Anki's Undo.
+- Anki is told what changed the way its own Add window and editor tell it, so the Browser shows the note as it is now and Edit > Undo names the Migaku write. Filling fields redraws a card under review on the side it shows. A new note changes the study queue, so the reviewer shows its next card from the question, as after adding a note in Anki's Add window.
 
-## Errors
+## A new card's schedule
 
-Every error answers `{"error": "<code>"}` with the details below, and the client words it for the user.
+A note created with a `schedule` gives its cards Migaku's scheduling, so a deck studied in Migaku keeps its place in Anki. A schedule outside these rules refuses the whole request with `invalid_request`, before anything is written.
+
+- `type` 0 is a new card, which keeps the position Anki gives it, and `type` 2 is a review card. A new card's `queue` is 0 or -1, and a review card's 2 or -1.
+- `queue` -1 suspends the card, whatever its type.
+- A review card is due on Anki's today plus `due`, which is under 1,000,000, the point past which Anki's Check Database moves a card back to today. Migaku counts days from 4am local time, which is Anki's default rollover, so with another rollover hour in Anki a card can land a day off.
+- `interval`, `ease`, `reviews` and `lapses` become the card's interval, ease, review count and lapse count, each a whole number Anki can store in 32 bits. A review card's ease is above 0.
+- `memoryState` becomes the card's FSRS memory state, and none is written when it is null. Stability is above 0 and difficulty runs from 1 to 10.
+- `lastReview`, 0 or less, sets the card's last review time on Anki versions that keep one.
+
+## Errors for one note
+
+| Code | Details | When |
+|---|---|---|
+| `deck_missing` | | The deck of a new note is gone. |
+| `deck_filtered` | | The deck of a new note is a filtered deck. |
+| `note_type_missing` | | The note type of a new note is gone. |
+| `fields_missing` | `fields` | The note type lacks fields the note names. |
+| `media_missing` | `files` | A field names a file the note does not carry and the media folder does not have. |
+| `media_name_taken` | `fileName` | The media folder has a different file under that name. |
+| `write_failed` | | Anki failed to save the note. |
+| `anki_busy` | | A sync started during the request. Nothing from this note on was written, so the client sends these notes again after 10 seconds. |
+| `collection_closed` | | The collection closed during the request, with the same meaning. |
+
+Nothing is left written for a note with an error, apart from two cases a crash causes. If Anki stops between adding a new note and saving its schedule, the note stays as a new card, and sending it again only fills its empty fields. If telling Anki's screens about a saved note fails, the note is written but answers `write_failed`.
+
+## Errors for the whole request
+
+Every error answers `{"error": "<code>"}` with the details below, and the client words it for the user. Nothing is written for any of them.
 
 | Status | Code | Details | When |
 |---|---|---|---|
-| 400 | `invalid_request` | `part`, and `fileName` for a media file | The request cannot be read: `part` names the piece, such as `deckId`, `note.tags` or `media.data`. |
-| 400 | `deck_missing` | | The deck of a new note is gone. |
-| 400 | `deck_filtered` | | The deck of a new note is a filtered deck. |
-| 400 | `note_type_missing` | | The note type of a new note is gone. |
-| 400 | `fields_missing` | `fields` | The note type lacks fields the note names. |
-| 400 | `media_missing` | `files` | A field names a file the request does not carry and the media folder does not have. |
-| 409 | `media_name_taken` | `fileName` | The media folder has a different file under that name. |
-| 413 | `too_large` | `maxBytes` | The request is over 50 MB. With a `Content-Length` it is refused before the body is read. |
-| 500 | `write_failed` | | Anki failed to save the note. |
+| 400 | `invalid_request` | `part`, and `fileName` for a media file | The request cannot be read: `part` names the piece, such as `notes[3].media.data` or `notes[0].schedule.queue`. |
+| 413 | `too_large` | `maxBytes` or `maxNotes` | The request is over 50 MB or 100 notes. With a `Content-Length` it is refused before the body is read. |
 | 503 | `anki_busy` | `Retry-After` header | Anki is syncing, as for the word status routes. |
 | 503 | `collection_closed` | `Retry-After` header | No collection is open. |
 
-Nothing is written for any of them.
+## Finding or creating a deck
+
+`POST /anki-decks` with `{"name": "Japanese::Mined"}` answers `{"deckId": 1700000000001, "name": "Japanese::Mined", "created": true}`.
+
+- The deck is the one Anki matches to the name, in any case and with `::` for subdecks, or else a new normal deck. Sending the same name again answers the same deck.
+- `name` in the answer is the name as Anki stores it.
+- A name matching a filtered deck, or naming a deck under one, answers 400 `deck_filtered`, since a filtered deck holds no notes or decks of its own.
+- An empty name, or an empty part between `::`, answers 400 `invalid_request` with `part` `name`, because Anki would call it "blank".
+- While Anki syncs or no collection is open, it answers 503 as `/anki-add-note` does.

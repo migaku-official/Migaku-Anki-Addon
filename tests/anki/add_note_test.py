@@ -83,7 +83,16 @@ def request(guid="guid-1", deck_id=words, note_type_id=None, fields=None, tags=N
     }
 
 
-async def post(body, chunked=False):
+async def post(entry, chunked=False):
+    """
+    Sends one note as a request of its own, and returns the status with that note's result, or with the whole answer
+    when the request itself was refused.
+    """
+    code, body = await send(entry if isinstance(entry, bytes) else {"notes": [entry]}, chunked)
+    return (code, body["results"][0]) if code == 200 else (code, body)
+
+
+async def send(body, chunked=False):
     client = tornado.httpclient.AsyncHTTPClient()
     payload = body if isinstance(body, bytes) else json.dumps(body).encode()
     if chunked:
@@ -200,7 +209,7 @@ async def check():
     code, body = await post(
         request(guid="guid-5", tags=["Migaku::card::5"], fields={"Front": '<img src="thumb.jpg">'}, media=[("thumb.jpg", IMAGE)])
     )
-    assert code == 409 and body == {"error": "media_name_taken", "fileName": "Thumb.jpg"}, (code, body)
+    assert code == 200 and body == {"error": "media_name_taken", "fileName": "Thumb.jpg"}, (code, body)
     assert notes_with_guid("guid-5") == 0
     assert media_names() == before and (media_dir / "Thumb.jpg").read_bytes() == b"the user's own picture"
 
@@ -208,7 +217,7 @@ async def check():
     code, body = await post(
         request(guid="guid-6", tags=["Migaku::card::6"], fields={"Front": '<img src="gone_6.png">[sound:word_1.mp3]', "Back": '<img src="gone_6.png">'}, media=[])
     )
-    assert code == 400 and body == {"error": "media_missing", "files": ["gone_6.png"]}, (code, body)
+    assert code == 200 and body == {"error": "media_missing", "files": ["gone_6.png"]}, (code, body)
     assert notes_with_guid("guid-6") == 0
 
     # A refused new note writes no media: every check runs before the first file.
@@ -221,7 +230,7 @@ async def check():
         (request(**{**refused, "fields": {**refused["fields"], "Reading": "まなぶ"}}), {"error": "fields_missing", "fields": ["Reading"]}),
     ):
         code, body = await post(payload)
-        assert code == 400 and body == error, (code, body)
+        assert code == 200 and body == error, (code, body)
     assert col.note_count() == notes_before
     assert not (media_dir / "refused_3.png").exists()
     # The same request is written once it is valid, so the refusals above were about the note and not the file.
@@ -243,7 +252,7 @@ async def check():
         )
     finally:
         col.add_note = add
-    assert code == 500 and body == {"error": "write_failed"}, (code, body)
+    assert code == 200 and body == {"error": "write_failed"}, (code, body)
     assert not (media_dir / "new_8.png").exists() and (media_dir / "word_1.png").read_bytes() == IMAGE
     assert not list(media_dir.glob("*.partial")), media_names()
 
@@ -256,7 +265,7 @@ async def check():
         )
     finally:
         os.replace = replace
-    assert code == 500 and body == {"error": "write_failed"}, (code, body)
+    assert code == 200 and body == {"error": "write_failed"}, (code, body)
     assert not [name for name in media_names() if name.startswith("new_10")], media_names()
     assert notes_with_guid("guid-10") == 0
 
@@ -291,22 +300,22 @@ async def check():
 
     for payload, error in (
         (b"not json", {"error": "invalid_request", "part": "body"}),
-        ({**request(), "deckId": "1"}, {"error": "invalid_request", "part": "deckId"}),
-        ({**request(), "deckId": True}, {"error": "invalid_request", "part": "deckId"}),
-        ({**request(), "noteTypeId": 0}, {"error": "invalid_request", "part": "noteTypeId"}),
-        (request(tags=["two words"]), {"error": "invalid_request", "part": "note.tags"}),
-        (request(media=[("../escape.png", IMAGE)]), {"error": "invalid_request", "part": "media.fileName", "fileName": "../escape.png"}),
+        ({**request(), "deckId": "1"}, {"error": "invalid_request", "part": "notes[0].deckId"}),
+        ({**request(), "deckId": True}, {"error": "invalid_request", "part": "notes[0].deckId"}),
+        ({**request(), "noteTypeId": 0}, {"error": "invalid_request", "part": "notes[0].noteTypeId"}),
+        (request(tags=["two words"]), {"error": "invalid_request", "part": "notes[0].note.tags"}),
+        (request(media=[("../escape.png", IMAGE)]), {"error": "invalid_request", "part": "notes[0].media.fileName", "fileName": "../escape.png"}),
         (
             request(media=[("a.png/../../escape.png", IMAGE)]),
-            {"error": "invalid_request", "part": "media.fileName", "fileName": "a.png/../../escape.png"},
+            {"error": "invalid_request", "part": "notes[0].media.fileName", "fileName": "a.png/../../escape.png"},
         ),
         (
             request(media=[("pic_12.png", IMAGE), ("Pic_12.png", IMAGE)]),
-            {"error": "invalid_request", "part": "media.fileName", "fileName": "Pic_12.png"},
+            {"error": "invalid_request", "part": "notes[0].media.fileName", "fileName": "Pic_12.png"},
         ),
         (
             {**request(), "media": [{"fileName": "word_1.png", "data": "aGVsbG8=!"}]},
-            {"error": "invalid_request", "part": "media.data", "fileName": "word_1.png"},
+            {"error": "invalid_request", "part": "notes[0].media.data", "fileName": "word_1.png"},
         ),
     ):
         code, body = await post(payload)

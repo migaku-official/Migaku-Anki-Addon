@@ -1,10 +1,13 @@
-import aqt
-import aqt.operations
+import logging
+
 import tornado.web
 
 from .. import add_note
-from .collection_handler import CollectionHandler
+from ..request_error import RequestError
+from .collection_handler import CLOSED, SYNCING, CollectionHandler, announce_changes
+from . import sync_status
 
+logger = logging.getLogger("migaku.connection.add_note")
 
 # Past this, the server drops a chunked body's connection. Bytes past the route's own limit are counted, not kept.
 UNDECLARED_BODY_LIMIT = 1024 * 1024 * 1024
@@ -13,9 +16,9 @@ UNDECLARED_BODY_LIMIT = 1024 * 1024 * 1024
 @tornado.web.stream_request_body
 class AddNoteHandler(CollectionHandler):
     """
-    Writes a note Migaku rendered, with its media, into the collection as given.
+    Writes notes Migaku rendered, with their media, into the collection as given, and answers for each note.
 
-    The body is streamed so its size is checked from the headers, before it is read: one oversized card never
+    The body is streamed so its size is checked from the headers, before it is read: one oversized request never
     reaches Anki's main thread, and the client gets a 413 rather than a dropped connection.
     """
 
@@ -46,11 +49,37 @@ class AddNoteHandler(CollectionHandler):
             self.refuse_too_large()
             return
         try:
-            request = add_note.parse_request(b"".join(self.chunks))
-            await self.use_collection(lambda col: add_and_notify(col, request))
-        except add_note.AddNoteError as error:
+            notes = add_note.parse_request(b"".join(self.chunks))
+        except RequestError as error:
             self.set_status(error.status)
             self.finish(error.answer())
+            return
+        if sync_status.syncing:
+            self.refuse(SYNCING)
+            return
+
+        results = []
+        # Each note is a task of its own on the main thread, so Anki stays responsive while a large deck arrives.
+        for index, note in enumerate(notes):
+            result = await self.add_one(note)
+            if result in (SYNCING, CLOSED):
+                if not results:
+                    self.refuse(result)
+                    return
+                # Nothing past this point was written, so the client sends those notes again later.
+                results += [{"error": result}] * (len(notes) - index)
+                break
+            results.append(result)
+        self.finish({"results": results})
+
+    async def add_one(self, note):
+        try:
+            return await self.run_in_collection(lambda col: add_and_announce(col, note))
+        except RequestError as error:
+            return error.answer()
+        except Exception:
+            logger.exception("Failed to write a note")
+            return {"error": "write_failed"}
 
     def refuse_too_large(self):
         self.set_status(413)
@@ -60,11 +89,8 @@ class AddNoteHandler(CollectionHandler):
         self.finish({"error": "write_failed"})
 
 
-def add_and_notify(col, request):
-    result, changes = add_note.add_note(col, **request)
-    # What Anki runs after its own Add window and editor save, so Undo names the Migaku write and each screen updates
-    # only what changed: filling fields redraws a card under review on the side it shows, where a full reset would go
-    # back to the question.
+def add_and_announce(col, note):
+    result, changes = add_note.add_note(col, **note)
     if changes is not None:
-        aqt.operations.on_op_finished(aqt.mw, changes, None)
+        announce_changes(changes)
     return result
