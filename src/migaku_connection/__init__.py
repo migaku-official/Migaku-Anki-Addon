@@ -19,6 +19,8 @@ from .program_manager import ProgramManager
 from .review_data_handlers import DecksHandler, ReviewedCardsHandler
 from .add_note_handler import AddNoteHandler
 from .existing_notes_handlers import FindNotesHandler, FillNoteHandler
+from . import fill_deck_messages
+from .extension_refusal import ExtensionRefusal
 from . import sync_status
 from .srs_import import (
     SrsCheckHandler,
@@ -45,13 +47,21 @@ def with_connector_silent(func):
     return decorated
 
 
-def with_connector_msg_callback(func):
+def with_connector_msg_callback(reply):
+    """
+    Makes a method a request to the extension, answered by the message named `reply` with the request's id.
+    """
+    return lambda func: _request(func, reply)
+
+
+def _request(func, reply):
     def decorated(self, *args, **kwargs):
         self.connector_lock.lock()
 
         msg_id = self._get_msg_id()
 
         msg_handler = self.MessageHandler(
+            reply=reply,
             on_done=kwargs.get("on_done"),
             on_error=kwargs.get("on_error"),
             on_timeout=kwargs.get("on_timeout"),
@@ -99,11 +109,13 @@ class MigakuConnection(QObject):
     class MessageHandler:
         def __init__(
             self,
+            reply,
             on_done=None,
             on_error=None,
             on_timeout=None,
             callback_on_main_thread=False,
         ):
+            self.reply = reply
             self.on_done = on_done
             self.on_error = on_error
             self.on_timeout = on_timeout
@@ -130,6 +142,8 @@ class MigakuConnection(QObject):
 
     connected = pyqtSignal()
     disconnected = pyqtSignal()
+    # Whether this user may fill decks, emitted when the extension says so and when the extension goes away.
+    fill_deck_changed = pyqtSignal(bool)
 
     handlers = [
         ("/anki-connect", MigakuConnector),
@@ -171,6 +185,8 @@ class MigakuConnection(QObject):
 
         self.msg_id = 0
         self.msg_handlers = {}
+        # How many notes one Fill Deck run may fill, as the extension sends it, or None while the user may not.
+        self.fill_deck_max_notes = None
 
         try:
             logger.info("Starting Tornado web server thread...")
@@ -209,7 +225,9 @@ class MigakuConnection(QObject):
                 msg_handler.error("Browser Extension disconnected.")
             # Each request has had its answer, so its timeout must not answer it a second time.
             self.msg_handlers.clear()
+            self.fill_deck_max_notes = None
             self.disconnected.emit()
+            self.fill_deck_changed.emit(False)
         self.connector_lock.unlock()
 
     def _msg_request_timed_out(self, msg_id):
@@ -221,6 +239,11 @@ class MigakuConnection(QObject):
         self.connector_lock.unlock()
 
     def _recv_data(self, data):
+        if data.get("msg") == "Migaku-Fill-Deck":
+            self.fill_deck_max_notes = fill_deck_messages.max_notes(data.get("data"))
+            self.fill_deck_changed.emit(self.fill_deck_max_notes is not None)
+            return
+
         if "id" in data and "msg" in data:
             msg_id = data["id"]
             msg = data["msg"]
@@ -229,13 +252,25 @@ class MigakuConnection(QObject):
                 msg_handler = self.msg_handlers[msg_id]
                 del self.msg_handlers[msg_id]
 
-                if msg == "Migaku-Deliver-Syntax":
+                if msg != msg_handler.reply:
+                    # The handler is gone and its timeout with it, so a reply nobody reads would leave its caller
+                    # waiting for good.
+                    msg_handler.error(ExtensionRefusal("invalid_answer"))
+
+                elif msg == "Migaku-Deliver-Syntax":
                     card_data = data.get("data", {}).get("cardArray")
                     msg_handler.done(card_data)
 
                 elif msg == "Migaku-Deliver-Definitions":
                     card_data = data.get("data", {})
                     msg_handler.done(card_data)
+
+                elif msg == "Migaku-Deliver-Fill-Notes":
+                    results = fill_deck_messages.delivered_results(data)
+                    if isinstance(results, ExtensionRefusal):
+                        msg_handler.error(results)
+                    else:
+                        msg_handler.done(results)
 
     def is_connected(self) -> bool:
         self.connector_lock.lock()
@@ -280,7 +315,7 @@ class MigakuConnection(QObject):
             }
         )
 
-    @with_connector_msg_callback
+    @with_connector_msg_callback("Migaku-Deliver-Syntax")
     def request_syntax(self, data, lang_code, alternate_reading=False, msg_id=None):
         idx = lang_code.find("_")
         if idx >= 0:
@@ -298,7 +333,7 @@ class MigakuConnection(QObject):
             }
         )
 
-    @with_connector_msg_callback
+    @with_connector_msg_callback("Migaku-Deliver-Definitions")
     def request_definitions(
         self, cards, lang_code, alternate_reading=False, msg_id=None
     ):
@@ -316,6 +351,19 @@ class MigakuConnection(QObject):
                     "syntax": True,
                 },
                 "id": msg_id,
+            }
+        )
+
+    @with_connector_msg_callback("Migaku-Deliver-Fill-Notes")
+    def request_fill_notes(self, notes, lang_code, msg_id=None):
+        """
+        Asks the extension to generate the given kinds of content for each note, answered with Migaku-Deliver-Fill-Notes.
+        """
+        self.connector.send_data(
+            {
+                "msg": "Migaku-Fill-Notes",
+                "id": msg_id,
+                "data": {"languageCode": lang_code.split("_")[0], "notes": notes},
             }
         )
 

@@ -58,3 +58,63 @@ HOTKEYS_UNAVAILABLE_TEXT = "Global hotkeys could not start on this computer. The
 # A card sent to Anki with nothing in any field. The error goes back to the app that sent the card.
 CARD_EMPTY_ERROR = "The card is empty."
 CARD_EMPTY_TOOLTIP = f"Could not create Migaku Card: {CARD_EMPTY_ERROR}"
+
+# Fill Deck, in the Migaku menu and the Browse window's Notes menu, shown only when the extension allows it.
+# {max_notes} is how many notes one run fills. A pair is the text for one and for any other count, picked by counted().
+FILL_DECK_TITLE = "Fill Deck with Migaku"
+FILL_DECK_MENU_ITEM = f"{FILL_DECK_TITLE}…"
+FILL_DECK_TEXT = (
+    "Migaku adds audio, definitions and AI notes to fields that are empty. "
+    "Fields that already have something stay as they are."
+)
+FILL_DECK_DECK = "Deck"
+FILL_DECK_NOTE_TYPE = "Note type"
+FILL_DECK_LANGUAGE = "Language"
+FILL_DECK_PICK_LANGUAGE = "Pick a language"
+FILL_DECK_SOURCE = "Word or sentence"
+FILL_DECK_AUDIO = "Audio"
+FILL_DECK_DEFINITIONS = "Definitions"
+FILL_DECK_AI_NOTES = "AI notes"
+FILL_DECK_DONT_FILL = "Don't fill"
+FILL_DECK_COUNT = (
+    "{count} note has empty fields. Migaku fills up to {max_notes} per run.",
+    "{count} notes have empty fields. Migaku fills up to {max_notes} per run.",
+)
+FILL_DECK_NOTHING_TO_FILL = "No notes have empty fields to fill."
+FILL_DECK_SAME_FIELD = "Audio, Definitions and AI notes each need their own field."
+FILL_DECK_RUNNING = "Fill Deck is still filling notes. Try again when it finishes."
+FILL_DECK_FILL_BUTTON = "Fill"
+FILL_DECK_CANCEL = "Cancel"
+FILL_DECK_STOPPING = "Stopping after the current batch…"
+FILL_DECK_PROGRESS = "Filling notes: {done} of {total}"
+FILL_DECK_UNDO = "Fill Deck with Migaku"
+FILL_DECK_DONE = ("Filled {count} note.", "Filled {count} notes.")
+FILL_DECK_NOTHING_FOUND = ("Nothing found for {count} note.", "Nothing found for {count} notes.")
+# {next} is how many of them the next run fills; FILL_DECK_MORE_LEFT_REST is for when that is all of them.
+FILL_DECK_MORE_LEFT = (
+    "{count} note still has empty fields. Run Fill Deck again for the next {next}.",
+    "{count} notes still have empty fields. Run Fill Deck again for the next {next}.",
+)
+FILL_DECK_MORE_LEFT_REST = (
+    "{count} note still has empty fields. Run Fill Deck again for the rest.",
+    "{count} notes still have empty fields. Run Fill Deck again for the rest.",
+)
+# {reason} is the connection's own message, such as "Browser Extension disconnected.", or one of the two below.
+# FILL_DECK_FAILED is for a run that filled nothing, FILL_DECK_STOPPED for one that filled some notes first.
+FILL_DECK_FAILED = "Migaku could not fill these notes. {reason}"
+FILL_DECK_STOPPED = ("Filled {count} note, then stopped. {reason}", "Filled {count} notes, then stopped. {reason}")
+FILL_DECK_NOT_ALLOWED = "Fill Deck is not available for this Migaku account."
+FILL_DECK_TRY_AGAIN = "Try again."
+
+
+def counted(forms, count, **values):
+    """
+    The text of a (one, other) pair for `count`, with {count} and the other placeholders filled.
+    """
+    one, other = forms
+    return (one if count == 1 else other).format(count=count, **values)
+
+
+# Shown by Generate Definitions and the other dialogs that ask the browser extension for something, when it answers
+# with an error code or a reply Anki cannot use.
+EXTENSION_REFUSED = "The browser extension could not answer this request."

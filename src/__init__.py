@@ -115,6 +115,7 @@ try:
         card_type_selector,
         click_play_audio,
         editor,
+        fill_deck,
         inplace_editor,
         migaku_connection,
         note_fields_dialog,
@@ -240,6 +241,7 @@ def setup_hooks():
 
 logger.info("Setting up menu and hooks...")
 menu.setup_menu()
+fill_deck.setup()
 setup_hooks()
 anki_version.check_anki_version_dialog()
 

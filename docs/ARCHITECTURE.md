@@ -34,6 +34,8 @@ The server runs on its own thread. `/anki-decks` and `/anki-reviewed-cards` read
 
 `/anki-find-notes` and `/anki-fill-note` find the notes a word already has and fill one of them, from `src/existing_notes.py`, through the same fill code as `/anki-add-note`. Their contract is in `docs/EXISTING_NOTE_ROUTES.md`.
 
+Fill Deck, in `src/fill_deck/`, asks the extension over the WebSocket for audio, definitions and AI notes for a deck made outside Migaku, and writes them into empty fields on the main thread. Its messages are in `docs/FILL_DECK_MESSAGES.md`.
+
 Ephemeral media and conversion files are stored in a process-scoped directory under the operating system's temporary location, not inside the installed add-on directory. This keeps active audio files from preventing Anki from replacing the add-on during an update. Each media conversion uses an isolated operation workspace so concurrent submissions cannot overwrite or delete one another's files. The temporary-storage boundary recreates its process directory if the operating system removes it while Anki is still running.
 
 ## Note-type asset pipeline

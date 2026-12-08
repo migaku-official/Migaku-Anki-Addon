@@ -46,7 +46,7 @@ for _ in range(50):
     time.sleep(0.1)
 
 
-@connection_module.with_connector_msg_callback
+@connection_module.with_connector_msg_callback("Migaku-Deliver-Definitions")
 def request(self, msg_id=None):
     pass
 
