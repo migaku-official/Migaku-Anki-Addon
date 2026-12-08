@@ -137,6 +137,21 @@ assert note_types[basic["id"]]["fields"] == [
 ], note_types[basic["id"]]["fields"]
 json.dumps(listing)
 
+# For choosing where a new card goes, every deck a note can be added to and every note type, with or without cards.
+empty = col.decks.id("Mining")
+unused = col.models.copy(basic)
+listing = review_data.list_decks(col, include_empty=True)
+decks = {deck["name"]: deck for deck in listing["decks"]}
+assert list(decks) == ["Default", "Empty", "Mining", "Other", "Words", "Words::Sub"], list(decks)
+assert decks["Mining"] == {"id": empty, "name": "Mining", "cardCount": 0, "noteTypeCounts": []}, decks["Mining"]
+assert decks["Words"]["cardCount"] == 12, decks["Words"]
+assert all(not col.decks.is_filtered(deck["id"]) for deck in listing["decks"])
+assert any(col.decks.is_filtered(deck.id) for deck in col.decks.all_names_and_ids())
+assert {note_type["id"] for note_type in listing["noteTypes"]} == {model["id"] for model in col.models.all()}
+assert unused["id"] in {note_type["id"] for note_type in listing["noteTypes"]}
+# Without it, the listing is the word status one, of decks that hold cards.
+assert [deck["name"] for deck in review_data.list_decks(col)["decks"]] == ["Other", "Words", "Words::Sub"]
+
 
 # Reviewed cards
 

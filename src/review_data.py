@@ -23,10 +23,13 @@ DEFAULT_PAGE_SIZE = 2000
 MAX_SQLITE_INTEGER = 2**63 - 1
 
 
-def list_decks(col: Collection):
+def list_decks(col: Collection, include_empty=False):
     """
     Returns the decks that hold cards, the note types used in each with card counts, and each note type's fields.
     Card counts cover cards directly in a deck, not in its subdecks.
+
+    With include_empty, for choosing where a new card goes, it also returns every other deck a note can be added to,
+    with no cards, and every note type. Filtered decks are left out, since they hold no notes of their own.
     """
     counts = col.db.all(
         f"""
@@ -55,6 +58,20 @@ def list_decks(col: Collection):
             "name": note_type["name"],
             "fields": [{"ord": field["ord"], "name": field["name"]} for field in note_type["flds"]],
         }
+
+    if include_empty:
+        for deck_id, name in deck_names.items():
+            if deck_id not in decks and not col.decks.is_filtered(deck_id):
+                decks[deck_id] = {"id": deck_id, "name": name, "cardCount": 0, "noteTypeCounts": []}
+        for note_type in col.models.all():
+            note_types.setdefault(
+                note_type["id"],
+                {
+                    "id": note_type["id"],
+                    "name": note_type["name"],
+                    "fields": [{"ord": field["ord"], "name": field["name"]} for field in note_type["flds"]],
+                },
+            )
 
     for deck in decks.values():
         deck["noteTypeCounts"].sort(key=lambda entry: -entry["cardCount"])
