@@ -78,14 +78,19 @@ def with_connector_msg_callback(func):
 
         kwargs["msg_id"] = msg_id
 
-        if self.connector:
+        connected = self.connector is not None
+        if connected:
             func(self, *args, **kwargs)
         else:
-            # Answered now, so its timeout must find nothing left to answer a second time.
+            # Answered below, so its timeout must find nothing left to answer a second time.
             del self.msg_handlers[msg_id]
-            msg_handler.error("Browser Extension is not connected.")
 
         self.connector_lock.unlock()
+
+        # The caller's error callback can open a message box, which would keep the lock and stall the server thread,
+        # or take the lock again and deadlock, so it runs only once the lock is free.
+        if not connected:
+            msg_handler.error("Browser Extension is not connected.")
 
     return decorated
 
