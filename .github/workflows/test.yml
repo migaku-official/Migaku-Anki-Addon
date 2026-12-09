@@ -30,6 +30,30 @@ jobs:
       - name: Run tests
         run: npm test
 
+  empty-field:
+    # The empty-field rule runs on Python 3.9.18, the one Anki 25.02 bundles, which setup actions would otherwise replace
+    # with the newest 3.9, and on 3.13.5.
+    name: empty field on Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9.18", "3.13.5"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+          # Nothing is installed, so there is nothing to cache, and saving an empty cache fails the job.
+          enable-cache: false
+
+      - name: Run the empty-field rule's fixtures
+        run: python tests/anki/empty_field_test.py
+
   anki:
     # Loads the add-on in the first and last Anki release of each Python version Anki bundles within the
     # tested range in src/supported_versions.py, on that Python.
