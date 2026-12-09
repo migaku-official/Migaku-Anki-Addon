@@ -85,7 +85,7 @@ def main():
 
     result_path = base / "result.json"
     anki = Path(sys.executable).with_name("anki")
-    env = {**os.environ, "MIGAKU_LOAD_CHECK_RESULT": str(result_path)}
+    env = {**os.environ, "MIGAKU_LOAD_CHECK_RESULT": str(result_path), **own_instance(base.name)}
     # Output goes to a file because Anki's child processes, such as Qt's web engine helpers, keep inherited pipes
     # open after Anki itself has exited.
     log_path = base / "anki-output.log"
@@ -120,6 +120,16 @@ def main():
 
     shutil.rmtree(base, ignore_errors=True)
     print(f"load_check passed on Anki {anki_version}")
+
+
+def own_instance(name):
+    """
+    Environment that gives the started Anki a single instance of its own. Anki runs one instance per user and hands a
+    second start to the running one, which only brings its window to the front, so without this the check would raise
+    the user's own Anki and never load the add-on. Anki keys the instance on `ANKI_SINGLE_INSTANCE_KEY`, or on older
+    versions on the user name, which `getpass.getuser()` reads from these variables.
+    """
+    return {key: f"migaku-load-check-{name}" for key in ("ANKI_SINGLE_INSTANCE_KEY", "LOGNAME", "USER", "LNAME", "USERNAME")}
 
 
 def fail(reason, output):
