@@ -197,6 +197,8 @@ class MigakuConnection(QObject):
             logger.info("Browser extension WebSocket disconnected")
             for msg_handler in self.msg_handlers.values():
                 msg_handler.error("Browser Extension disconnected.")
+            # Each request has had its answer, so its timeout must not answer it a second time.
+            self.msg_handlers.clear()
             self.disconnected.emit()
         self.connector_lock.unlock()
 
