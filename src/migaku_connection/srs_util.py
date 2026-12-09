@@ -58,7 +58,7 @@ async def build_syntax_cache(entries):
             result = {e: syntax_data[i]["42"] for i, e in enumerate(entries_list)}
         lock.release()
 
-    def on_error():
+    def on_error(_reason):
         lock.release()
 
     # beautiful
@@ -98,7 +98,7 @@ async def get_syntax(lang, text):
             result = syntax_data[0].get("42")
         lock.release()
 
-    def on_error():
+    def on_error(_reason):
         lock.release()
 
     # beautiful
