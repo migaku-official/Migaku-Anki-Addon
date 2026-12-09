@@ -56,7 +56,10 @@ def move_extension_mp3_normalize_to_media_folder(source, filename, workspace):
 
 
 def alert(msg: str):
-    aqt.mw.taskman.run_on_main(util.show_info(msg, "Condensed Audio Export"))
+    """
+    Shows `msg` on Anki's main thread, which is the only one that may open a window; audio is converted on others.
+    """
+    aqt.mw.taskman.run_on_main(lambda: util.show_info(msg, "Condensed Audio Export"))
 
 
 def handle_audio_file(file, filename, suffix):
