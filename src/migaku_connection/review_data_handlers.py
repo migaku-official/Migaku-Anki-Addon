@@ -1,4 +1,5 @@
-from .. import anki_decks, review_data
+from .. import anki_decks, config, review_data
+from ..default_choice import default_choice
 from ..request_error import RequestError
 from .collection_handler import CollectionHandler, announce_changes
 
@@ -6,7 +7,8 @@ from .collection_handler import CollectionHandler, announce_changes
 class DecksHandler(CollectionHandler):
     """
     GET lists the decks, their note types and the note types' fields, for the user to pick where their words are, and
-    with `all=true` every deck and note type a new card can go to.
+    with `all=true` every deck and note type a new card can go to. It also names the deck and note type the add-on
+    would put the next Migaku card in, by default_choice.
     POST finds or creates the deck a Migaku deck is sent to.
     """
 
@@ -16,7 +18,12 @@ class DecksHandler(CollectionHandler):
             self.set_status(400)
             self.finish({"error": "invalid_request", "part": "all"})
             return
-        await self.use_collection(lambda col: review_data.list_decks(col, include_empty=include_empty == "true"))
+        await self.use_collection(
+            lambda col: {
+                **review_data.list_decks(col, include_empty=include_empty == "true"),
+                **default_choice(col, config.get("migakuDeckId"), config.get("migakuNotetypeId")),
+            }
+        )
 
     async def post(self):
         try:
