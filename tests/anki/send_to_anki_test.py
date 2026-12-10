@@ -29,7 +29,9 @@ addon = types.ModuleType("addon")
 addon.__path__ = [str(root / "src")]
 connection = types.ModuleType("addon.migaku_connection")
 connection.__path__ = [str(root / "src" / "migaku_connection")]
-sys.modules.update({"addon": addon, "addon.migaku_connection": connection})
+config = types.ModuleType("addon.config")
+config.get = lambda key, default=None: default
+sys.modules.update({"addon": addon, "addon.migaku_connection": connection, "addon.config": config})
 add_note_handler = importlib.import_module("addon.migaku_connection.add_note_handler")
 review_data_handlers = importlib.import_module("addon.migaku_connection.review_data_handlers")
 sync_status = importlib.import_module("addon.migaku_connection.sync_status")

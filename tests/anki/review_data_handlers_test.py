@@ -27,7 +27,11 @@ addon = types.ModuleType("addon")
 addon.__path__ = [str(root / "src")]
 connection = types.ModuleType("addon.migaku_connection")
 connection.__path__ = [str(root / "src" / "migaku_connection")]
-sys.modules.update({"addon": addon, "addon.migaku_connection": connection})
+# The add-on's config, which needs Anki's add-on manager, as a plain dict the test sets.
+settings = {}
+config = types.ModuleType("addon.config")
+config.get = lambda key, default=None: settings.get(key, default)
+sys.modules.update({"addon": addon, "addon.migaku_connection": connection, "addon.config": config})
 handlers = importlib.import_module("addon.migaku_connection.review_data_handlers")
 sync_status = importlib.import_module("addon.migaku_connection.sync_status")
 
@@ -93,6 +97,20 @@ async def check():
     assert code == 200 and [deck["name"] for deck in body["decks"]] == ["Words"], body["decks"]
     code, body = await fetch("/anki-decks?all=yes")
     assert code == 400 and body == {"error": "invalid_request", "part": "all"}, (code, body)
+
+    # The deck and note type the add-on would put the next Migaku card in, from its config, for Migaku to start there.
+    code, body = await fetch("/anki-decks?all=true")
+    assert (body["defaultDeckId"], body["defaultNoteTypeId"]) == (None, None), body
+    migaku = col.models.copy(basic)
+    migaku["name"] = "Migaku Japanese"
+    col.models.update_dict(migaku)
+    settings.update(migakuDeckId=col.decks.id("Mining"), migakuNotetypeId=migaku["id"])
+    code, body = await fetch("/anki-decks?all=true")
+    assert (body["defaultDeckId"], body["defaultNoteTypeId"]) == (col.decks.id("Mining"), migaku["id"]), body
+    settings.update(migakuNotetypeId=basic["id"])
+    code, body = await fetch("/anki-decks?all=true")
+    assert (body["defaultDeckId"], body["defaultNoteTypeId"]) == (None, None), body
+    settings.clear()
 
     request = {
         "since": 0,

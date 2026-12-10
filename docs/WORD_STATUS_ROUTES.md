@@ -22,7 +22,9 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
       "name": "Migaku Japanese",
       "fields": [{ "ord": 0, "name": "Sentence" }, { "ord": 1, "name": "Target Word" }]
     }
-  ]
+  ],
+  "defaultDeckId": 1700000000001,
+  "defaultNoteTypeId": 1700000000100
 }
 ```
 
@@ -30,6 +32,12 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 - `cardCount` counts cards directly in the deck, not in its subdecks.
 - A card sitting in a filtered deck counts toward its home deck.
 - Each note type appears once at the top level, with its fields in Anki's order. `noteTypeCounts` is largest first.
+- `defaultDeckId` and `defaultNoteTypeId` are where the add-on would put the next Migaku card: the deck and note type its Add window keeps. The add-on fills them from whatever Anki used last until the user chooses, so it answers both as `null` unless they point at the user's Migaku cards:
+  - the note type is a Migaku one, whose name starts with `Migaku` or which has the fields only Migaku's layout uses, so a renamed copy counts;
+  - a note can still be added to the deck, which a deleted or filtered deck cannot;
+  - the deck is not the Default deck while that holds no cards. After the user deletes their Migaku deck, the add-on falls back to Default at the next start, and most collections keep it empty.
+- Both ids name a deck and a note type in the `?all=true` listing, the one a card creator asks for. Without it the listing can leave out the deck, if it holds no cards, or the note type, if it has no notes.
+- An id in the add-on's config beyond Anki's 64-bit range, which only editing the config by hand can put there, fails the whole listing.
 - With `?all=true`, for choosing where a new card goes, the listing also has every other deck a note can be added to, with `cardCount` 0 and no `noteTypeCounts`, and every note type. Filtered decks are never listed, since they hold no notes of their own.
 
 ## Reading reviewed cards
