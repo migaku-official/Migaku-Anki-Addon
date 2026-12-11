@@ -6,6 +6,7 @@ Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for 
 """
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 import importlib
 import json
 import os
@@ -135,6 +136,26 @@ check_imported(col, "without the new fields")
 note_fields.add_missing_fields(col, note_fields.note_types_missing_fields(col))
 assert field_names(col) == japanese.fields + note_fields.ADDED_FIELDS
 check_imported(col, "after Add Fields")
+
+# A review card comes into Migaku due on the date Anki has it, here with Migaku's day a day ahead of Anki's.
+migaku_day = importlib.import_module("addon.migaku_day")
+review_id = add_card(col)
+review = col.get_card(review_id)
+review.type, review.queue, review.ivl, review.due = 2, 2, 10, col.sched.today + 10
+col.update_card(review)
+anki_today = migaku_day.anki_day(col.sched.day_cutoff, datetime.now(timezone.utc))
+real_now = migaku_day._now
+migaku_day._now = lambda: datetime.combine(anki_today + timedelta(days=1), datetime.min.time()).replace(hour=12).astimezone()
+try:
+    imported = asyncio.run(srs_util.handle_card(review_id, lang="ja", card_types=[SENTENCE_CARD], srs_today=1000))
+    # Due today in Anki is yesterday on Migaku's day, which Migaku takes as due now
+    review.due = col.sched.today
+    col.update_card(review)
+    due_now = asyncio.run(srs_util.handle_card(review_id, lang="ja", card_types=[SENTENCE_CARD], srs_today=1000))
+finally:
+    migaku_day._now = real_now
+assert imported is not None and imported["second"]["due"] == 1009, imported
+assert due_now is not None and due_now["second"]["due"] == 1000, due_now
 
 # Anything else after the language's fields is not a Migaku note type, as before.
 note_type = col.models.by_name("Migaku Japanese")

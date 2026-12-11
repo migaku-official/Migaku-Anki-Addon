@@ -18,6 +18,7 @@ from anki.utils import is_mac
 from .. import note_type_mgr
 from ..note_fields import ADDED_FIELDS
 from ..languages import Languages
+from ..migaku_day import migaku_days_until
 from ..review_data import CARD_TYPES
 from ..util import temporary_workspace, tmp_path
 
@@ -578,8 +579,7 @@ async def handle_card(
             due = 0
             interval = 0
         else:
-            offset = max(0, card.due - aqt.mw.col.sched.today)
-            due = srs_today + offset
+            due = srs_today + max(0, migaku_days_until(aqt.mw.col, card.due))
             interval = max(1, card.ivl)
     else:
         print(f"skipped {card.id}: unsupported queue {card.queue}")

@@ -60,7 +60,7 @@ A note created with a `schedule` gives its cards Migaku's scheduling, so a deck 
 
 - `type` 0 is a new card, which keeps the position Anki gives it, and `type` 2 is a review card. A new card's `queue` is 0 or -1, and a review card's 2 or -1.
 - `queue` -1 suspends the card, whatever its type.
-- A review card is due on Anki's today plus `due`, which is under 1,000,000, the point past which Anki's Check Database moves a card back to today. Migaku counts days from 4am local time, which is Anki's default rollover, so with another rollover hour in Anki a card can land a day off.
+- A review card is due `due` days after Migaku's today, which starts at 4am local time, whatever hour the user's Anki day starts at. `due` is under 1,000,000, the point past which Anki's Check Database moves a card back to today.
 - `interval`, `ease`, `reviews` and `lapses` become the card's interval, ease, review count and lapse count, each a whole number Anki can store in 32 bits. A review card's ease is above 0.
 - `memoryState` becomes the card's FSRS memory state, and none is written when it is null. Stability is above 0 and difficulty runs from 1 to 10.
 - `lastReview`, 0 or less, sets the card's last review time on Anki versions that keep one.

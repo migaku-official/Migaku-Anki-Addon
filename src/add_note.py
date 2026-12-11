@@ -20,6 +20,7 @@ from anki.collection import Collection
 from anki.notes import Note
 
 from .empty_field import is_empty_field
+from .migaku_day import due_in_anki
 from .request_error import RequestError, invalid, json_object
 
 # Each note is written in a task of its own on Anki's main thread, and this keeps one request to a few seconds.
@@ -268,13 +269,13 @@ def _schedule_card(col: Collection, card, schedule):
     """
     Gives a new card the scheduling Migaku exported.
 
-    Migaku counts days from its own day, which starts at 4am like Anki's by default, so a review card lands on Anki's
-    today plus `due`. A new card keeps the position Anki gave it.
+    Migaku counts `due` in days from its own day, which starts at 4am, so a review card lands on the day Migaku meant,
+    whatever hour the user's Anki day starts at. A new card keeps the position Anki gave it.
     """
     card.type = schedule["type"]
     card.queue = schedule["queue"]
     if schedule["type"] == REVIEW:
-        card.due = col.sched.today + schedule["due"]
+        card.due = due_in_anki(col, schedule["due"])
     card.ivl = schedule["interval"]
     card.factor = schedule["ease"]
     card.reps = schedule["reviews"]

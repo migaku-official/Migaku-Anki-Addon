@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import types
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 root = Path(__file__).parents[2]
@@ -36,6 +37,7 @@ add_note_handler = importlib.import_module("addon.migaku_connection.add_note_han
 review_data_handlers = importlib.import_module("addon.migaku_connection.review_data_handlers")
 sync_status = importlib.import_module("addon.migaku_connection.sync_status")
 add_note = importlib.import_module("addon.add_note")
+migaku_day = importlib.import_module("addon.migaku_day")
 
 
 class MainThread:
@@ -175,6 +177,17 @@ async def check():
     undo_labels.clear()
     code, body = await post("/anki-add-note", {"notes": [entry(13, schedule=REVIEW)]})
     assert code == 200 and undo_labels == ["Add Note"], (code, body, undo_labels)
+
+    # With Migaku's day a day ahead of Anki's, a card due 40 days after Migaku's today is due 41 days after Anki's.
+    anki_today = migaku_day.anki_day(col.sched.day_cutoff, datetime.now(timezone.utc))
+    noon_next_day = datetime.combine(anki_today + timedelta(days=1), datetime.min.time()).replace(hour=12).astimezone()
+    real_now = migaku_day._now
+    migaku_day._now = lambda: noon_next_day
+    try:
+        code, body = await post("/anki-add-note", {"notes": [entry(14, schedule=REVIEW)]})
+    finally:
+        migaku_day._now = real_now
+    assert code == 200 and schedule_of(card_of(14))[2] == 41, (code, body, schedule_of(card_of(14)))
 
     # Suspension is kept for review and new cards alike.
     code, body = await post(
