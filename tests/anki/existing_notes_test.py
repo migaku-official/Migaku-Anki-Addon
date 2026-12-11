@@ -53,6 +53,9 @@ aqt.mw = types.SimpleNamespace(
 )
 notices = []
 aqt.gui_hooks.operation_did_execute.append(lambda changes, handler: notices.append(changes))
+# The windows the routes open, since a test has no Qt to show them
+opened = []
+aqt.dialogs = types.SimpleNamespace(open=lambda name, mw, **kwargs: opened.append((name, kwargs)))
 
 col = Collection(os.path.join(tempfile.mkdtemp(), "collection.anki2"))
 media_dir = Path(col.media.dir())
@@ -458,12 +461,34 @@ async def check_read_failure():
     assert code == 500 and body == {"error": "read_failed"}, (code, body)
 
 
+async def check_open():
+    # The note opens in Anki's Browse window, searched to that note alone.
+    code, body = await post("/anki-open-note", {"noteId": plain.id})
+    assert code == 200 and body == {"opened": True}, (code, body)
+    assert opened == [("Browser", {"search": (f"nid:{plain.id}",)})], opened
+
+    # A note no longer in Anki opens nothing, as filling one answers.
+    opened.clear()
+    code, body = await post("/anki-open-note", {"noteId": 999})
+    assert code == 410 and body == {"error": "note_missing"}, (code, body)
+    assert opened == [], opened
+
+    # A request without a note id names what is wrong.
+    code, body = await post("/anki-open-note", {"noteId": "7"})
+    assert code == 400 and body["error"] == "invalid_request", (code, body)
+    assert opened == [], opened
+
+
 async def check_busy():
-    # While Anki syncs, both routes answer at once and the client tries again later.
+    # While Anki syncs, each route answers at once and the client tries again later.
     sync_status.register_hooks()
     aqt.gui_hooks.sync_will_start()
     try:
-        for path, payload in (("/anki-find-notes", {"search": SEARCH}), ("/anki-fill-note", {"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}]})):
+        for path, payload in (
+            ("/anki-find-notes", {"search": SEARCH}),
+            ("/anki-fill-note", {"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}]}),
+            ("/anki-open-note", {"noteId": plain.id}),
+        ):
             code, body = await post(path, payload)
             assert code == 503 and body == {"error": "anki_busy"}, (path, code, body)
     finally:
@@ -473,7 +498,11 @@ async def check_busy():
 async def main():
     global port
     application = tornado.web.Application(
-        [("/anki-find-notes", handlers.FindNotesHandler), ("/anki-fill-note", handlers.FillNoteHandler)],
+        [
+            ("/anki-find-notes", handlers.FindNotesHandler),
+            ("/anki-fill-note", handlers.FillNoteHandler),
+            ("/anki-open-note", handlers.OpenNoteHandler),
+        ],
         connection=None,
     )
     server = application.listen(0, address="127.0.0.1")
@@ -485,6 +514,7 @@ async def main():
         await check_guard()
         await check_read_failure()
         await check_write_failure()
+        await check_open()
         await check_busy()
     finally:
         server.stop()
