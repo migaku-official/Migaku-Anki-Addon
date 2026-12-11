@@ -82,6 +82,16 @@ def parse_fill_request(body: bytes) -> dict:
     }
 
 
+def parse_open_request(body: bytes) -> int:
+    """
+    The note id of an /anki-open-note request, or raises RequestError naming the part that is wrong.
+    """
+    note_id = json_object(body).get("noteId")
+    if not add_note.is_count(note_id):
+        raise invalid("noteId")
+    return note_id
+
+
 def fill_note_by_id(col: Collection, note_id, fields, media, overwrite):
     """
     Writes the given fields into the note with `note_id`, and only those that are empty there unless `overwrite`.
