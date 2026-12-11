@@ -24,9 +24,9 @@ FIELDS_SYNC_TEXT = (
     "3. On the next sync, choose Upload to AnkiWeb.\n\n"
     "Download from AnkiWeb would replace this collection with the copy on AnkiWeb, without the new fields."
 )
+FIELDS_LATER_TEXT = f"You can skip this now and add the fields later from Migaku > {FIELDS_MENU_LABEL}."
 FIELDS_ADD_BUTTON = "Add Fields"
 FIELDS_SKIP_BUTTON = "Skip"
-FIELDS_SKIPPED_TOOLTIP = f"You can add the fields later from Migaku > {FIELDS_MENU_LABEL}."
 FIELDS_NOTHING_TO_ADD_TOOLTIP = "Your Migaku note types already have these fields."
 FIELDS_NO_NOTE_TYPES_TOOLTIP = "You have no Migaku note types."
 FIELDS_NOT_IN_SYNC_TOOLTIP = "Anki could not finish syncing with AnkiWeb. Sync, then try again."

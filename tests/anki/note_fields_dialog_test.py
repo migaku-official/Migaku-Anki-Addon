@@ -46,7 +46,7 @@ ankiweb = {"in_sync": True, "fails": False}
 
 
 def exec_and_click(box):
-    events.append({"dialog": box.text(), "details": box.informativeText()})
+    events.append({"dialog": box.text(), "details": box.informativeText(), "default": box.defaultButton().text()})
     for button in box.buttons():
         if button.text() == answer["button"]:
             box._clicked = button
@@ -175,8 +175,11 @@ answer["button"] = user_text.FIELDS_SKIP_BUTTON
 sync()
 [shown] = dialogs()
 assert shown["dialog"] == user_text.FIELDS_TEXT.format(note_types="Migaku Japanese, Migaku Japanese Custom"), shown
-assert shown["details"] == user_text.FIELDS_SYNC_TEXT, shown
-assert {"tooltip": user_text.FIELDS_SKIPPED_TOOLTIP} in events
+assert shown["details"] == user_text.FIELDS_SYNC_TEXT + "\n\n" + user_text.FIELDS_LATER_TEXT, shown
+# Pressing Enter skips, so nobody starts a full sync without choosing to
+assert shown["default"] == user_text.FIELDS_SKIP_BUTTON, shown
+# The dialog already said where to find the fields later, so skipping says nothing more
+assert not any("tooltip" in event for event in events if isinstance(event, dict)), events
 assert config_values[dialog.SKIPPED_PROFILES_KEY] == ["Main"]
 assert field_names(col, "Migaku Japanese") == ["Sentence", "Target Word"]
 
@@ -228,7 +231,8 @@ col = new_collection()
 answer["button"] = user_text.FIELDS_SKIP_BUTTON
 open_profile(col, "Offline", logged_in=False)
 [shown] = dialogs()
-assert shown["details"] == "", shown
+assert shown["details"] == user_text.FIELDS_LATER_TEXT, shown
+assert shown["default"] == user_text.FIELDS_SKIP_BUTTON, shown
 col.close()
 
 # The AnkiWeb check never runs on Anki's collection queue.

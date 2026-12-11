@@ -20,12 +20,12 @@ from .migaku_connection import sync_status
 from .note_fields import add_missing_fields, migaku_note_types, note_types_missing_fields
 from .user_text import (
     FIELDS_ADD_BUTTON,
+    FIELDS_LATER_TEXT,
     FIELDS_MENU_ITEM,
     FIELDS_NO_NOTE_TYPES_TOOLTIP,
     FIELDS_NOT_IN_SYNC_TOOLTIP,
     FIELDS_NOTHING_TO_ADD_TOOLTIP,
     FIELDS_SKIP_BUTTON,
-    FIELDS_SKIPPED_TOOLTIP,
     FIELDS_STILL_SYNCING_TOOLTIP,
     FIELDS_SYNC_TEXT,
     FIELDS_TEXT,
@@ -181,11 +181,11 @@ def ask() -> None:
     box.setWindowTitle(FIELDS_TITLE)
     box.setWindowIcon(default_icon())
     box.setText(FIELDS_TEXT.format(note_types=", ".join(note_type["name"] for note_type in note_types)))
-    if logged_in():
-        box.setInformativeText(FIELDS_SYNC_TEXT)
+    box.setInformativeText(f"{FIELDS_SYNC_TEXT}\n\n{FIELDS_LATER_TEXT}" if logged_in() else FIELDS_LATER_TEXT)
     add_button = box.addButton(FIELDS_ADD_BUTTON, QMessageBox.ButtonRole.AcceptRole)
-    box.addButton(FIELDS_SKIP_BUTTON, QMessageBox.ButtonRole.RejectRole)
-    box.setDefaultButton(add_button)
+    skip_button = box.addButton(FIELDS_SKIP_BUTTON, QMessageBox.ButtonRole.RejectRole)
+    # Enter skips, so a full sync only ever starts from a deliberate click.
+    box.setDefaultButton(skip_button)
     box.exec()
 
     skipped = config.get(SKIPPED_PROFILES_KEY, [])
@@ -194,7 +194,6 @@ def ask() -> None:
         skipped = [name for name in skipped if name != aqt.mw.pm.name]
     else:
         skipped = sorted(set(skipped) | {aqt.mw.pm.name})
-        tooltip(FIELDS_SKIPPED_TOOLTIP)
     config.set(SKIPPED_PROFILES_KEY, skipped, do_write=True)
 
 
