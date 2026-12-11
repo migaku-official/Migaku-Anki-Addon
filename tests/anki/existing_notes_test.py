@@ -1,6 +1,6 @@
 """
-Runs /anki-card-notes, /anki-find-notes and /anki-fill-note on a real server and collection, with the collection work
-on a stand-in for Anki's main thread.
+Runs /anki-card-notes, /anki-find-notes, /anki-fill-note and /anki-open-notes on a real server and collection, with the
+collection work on a stand-in for Anki's main thread.
 Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for example
 `pip install "aqt[qt]==26.9.5"`, then `python tests/anki/existing_notes_test.py`.
 """
@@ -24,6 +24,7 @@ import aqt
 import tornado.httpclient
 import tornado.web
 from anki.collection import Collection
+from aqt.qt import Qt
 
 # Load the handlers without the package __init__ files and the config module, which need Anki's main window.
 addon = types.ModuleType("addon")
@@ -55,6 +56,39 @@ aqt.mw = types.SimpleNamespace(
 )
 notices = []
 aqt.gui_hooks.operation_did_execute.append(lambda changes, handler: notices.append(changes))
+# The windows the routes open, since a test has no Qt to show them
+opened = []
+
+
+class Window:
+    """
+    A minimised window that records being brought to the front.
+    """
+
+    def __init__(self):
+        self.state = Qt.WindowState.WindowMinimized
+        self.raised = False
+
+    def windowState(self):
+        return self.state
+
+    def setWindowState(self, state):
+        self.state = state
+
+    def raise_(self):
+        pass
+
+    def activateWindow(self):
+        self.raised = True
+
+
+def open_dialog(name, mw, **kwargs):
+    window = Window()
+    opened.append((name, kwargs, window))
+    return window
+
+
+aqt.dialogs = types.SimpleNamespace(open=open_dialog)
 
 col = Collection(os.path.join(tempfile.mkdtemp(), "collection.anki2"))
 media_dir = Path(col.media.dir())
@@ -594,12 +628,72 @@ async def check_read_failure():
     assert code == 500 and body == {"error": "read_failed"}, (code, body)
 
 
+async def open_notes(note_ids):
+    """
+    The route's answer for `note_ids`, and the windows it opened.
+    """
+    opened.clear()
+    return (*await post("/anki-open-notes", {"noteIds": note_ids}), list(opened))
+
+
+async def check_open():
+    basic = col.models.by_name("Basic")
+    kept, other, deleted = (col.new_note(basic) for _ in range(3))
+    for note in (kept, other, deleted):
+        note["Front"] = "opened"
+        col.add_note(note, 1)
+    col.remove_notes([deleted.id])
+
+    # One note opens in Anki's Browse window, searched to that note alone.
+    code, body, [(name, kwargs, window)] = await open_notes([kept.id])
+    assert code == 200 and body == {"missing": []}, (code, body)
+    assert (name, kwargs) == ("Browser", {"search": (f"nid:{kept.id}",)}), (name, kwargs)
+    # Anki sits behind the browser that asked, so the window comes to the front, no longer minimised.
+    assert window.raised and window.state == Qt.WindowState.WindowActive, window.state
+
+    # Several open in one window, whose search finds exactly them.
+    code, body, [(_, kwargs, _)] = await open_notes([kept.id, other.id])
+    assert code == 200 and body == {"missing": []}, (code, body)
+    assert sorted(col.find_notes(*kwargs["search"])) == sorted([kept.id, other.id]), kwargs
+
+    # A note deleted since is left out and named, and the others still open.
+    code, body, [(_, kwargs, _)] = await open_notes([kept.id, deleted.id, other.id])
+    assert code == 200 and body == {"missing": [deleted.id]}, (code, body)
+    assert kwargs == {"search": (f"nid:{kept.id},{other.id}",)}, kwargs
+
+    # When none is left, nothing opens, as filling a deleted note answers.
+    code, body, windows = await open_notes([deleted.id, 999])
+    assert code == 410 and body == {"error": "note_missing"}, (code, body)
+    assert windows == [], windows
+
+    # As many notes as a search answers at most fit, and one more does not.
+    code, body, windows = await open_notes([kept.id] * 100)
+    assert code == 200 and len(windows) == 1, (code, body)
+    for note_ids in ([], [kept.id] * 101, [kept.id, "7"], [0], kept.id, None):
+        code, body, windows = await open_notes(note_ids)
+        assert code == 400 and body == {"error": "invalid_request", "part": "noteIds"}, (note_ids, code, body)
+        assert windows == [], windows
+
+    # A window that fails to open answers a code rather than a page.
+    aqt.dialogs.open = lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("another add-on failed"))
+    try:
+        code, body, _ = await open_notes([kept.id])
+    finally:
+        aqt.dialogs.open = open_dialog
+    assert code == 500 and body == {"error": "open_failed"}, (code, body)
+
+
 async def check_busy():
-    # While Anki syncs, every route answers at once and the client tries again later.
+    # While Anki syncs, each route answers at once and the client tries again later.
     sync_status.register_hooks()
     aqt.gui_hooks.sync_will_start()
     try:
-        for path, payload in (("/anki-card-notes", {"notes": [{"guid": "guid-a"}]}), ("/anki-find-notes", {"search": SEARCH}), ("/anki-fill-note", {"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}]})):
+        for path, payload in (
+            ("/anki-card-notes", {"notes": [{"guid": "guid-a"}]}),
+            ("/anki-find-notes", {"search": SEARCH}),
+            ("/anki-fill-note", {"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}]}),
+            ("/anki-open-notes", {"noteIds": [plain.id]}),
+        ):
             code, body = await post(path, payload)
             assert code == 503 and body == {"error": "anki_busy"}, (path, code, body)
     finally:
@@ -613,6 +707,7 @@ async def main():
             ("/anki-card-notes", handlers.CardNotesHandler),
             ("/anki-find-notes", handlers.FindNotesHandler),
             ("/anki-fill-note", handlers.FillNoteHandler),
+            ("/anki-open-notes", handlers.OpenNotesHandler),
         ],
         connection=None,
     )
@@ -626,6 +721,7 @@ async def main():
         await check_guard()
         await check_read_failure()
         await check_write_failure()
+        await check_open()
         await check_busy()
     finally:
         server.stop()

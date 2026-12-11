@@ -1,8 +1,8 @@
 # Routes for notes the user already has
 
-When the card creator has a word that already has a note in Anki, Migaku tells the user, and can add the new card's fields to that note instead of making a second one. `POST /anki-find-notes` finds the notes, and `POST /anki-fill-note` fills one of them.
+When the card creator has a word that already has a note in Anki, Migaku tells the user, and can add the new card's fields to that note instead of making a second one. `POST /anki-find-notes` finds the notes, `POST /anki-fill-note` fills one of them, and `POST /anki-open-notes` shows them in Anki.
 
-Migaku's core decides which notes match a word: it sends an Anki search and checks the fields of the notes it finds, so the rule can change without an add-on update. Older add-ons answer these routes with 404 or 405, which a client treats as "no notes to show".
+Migaku's core decides which notes match a word: it sends an Anki search and checks the fields of the notes it finds, so the rule can change without an add-on update. Add-ons without a route answer it with 404 or 405. For `/anki-find-notes`, a client treats that as "no notes to show".
 
 ## Finding notes
 
@@ -66,3 +66,19 @@ Migaku's core decides which notes match a word: it sends an Anki search and chec
 | 413 | `too_large` | `maxBytes` | The request is over 50 MB. With a `Content-Length` it is refused before the body is read. |
 | 500 | `write_failed` | | Anki failed to save the note, or the note was saved but Anki's screens could not be told about it. |
 | 503 | `anki_busy`, `collection_closed` | `Retry-After` header | Anki is syncing or has no collection open, as for the other routes. |
+
+## Opening notes
+
+```json
+{ "noteIds": [1700000004000, 1700000005000] }
+```
+
+```json
+{ "missing": [1700000005000] }
+```
+
+- Anki's Browse window opens, or comes to the front, searched to the notes of `noteIds`, so the user can read and edit them there.
+- `noteIds` takes 1 to 100 whole ids, as many as `/anki-find-notes` answers at most. Any other `noteIds` answers 400 `invalid_request`, and a request over 50 MB answers 413 `too_large`.
+- `missing` lists the notes deleted since they were found, which the search leaves out. When none is left, the route answers 410 `note_missing` and opens nothing.
+- Any other failure answers 500 `open_failed`. The window may be open already then, for example when another add-on fails as it opens. Anki busy or closed answers 503 as for the other routes.
+- Add-ons before 1.0.0 answer 404 or 405, so a client shows the action only for 1.0.0 and later.
