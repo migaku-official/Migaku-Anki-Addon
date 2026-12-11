@@ -32,7 +32,7 @@ The server listens on `127.0.0.1` only and answers only this computer and Migaku
 
 The server runs on its own thread. `/anki-decks` and `/anki-reviewed-cards` read the collection on Anki's main thread through `src/migaku_connection/main_thread.py`, so their reads never run alongside the main thread's own collection work. Their queries live in `src/review_data.py`, which takes the collection as a parameter and is tested against real collections from Anki's Python package in `tests/anki/`. The contract clients build against is in `docs/WORD_STATUS_ROUTES.md`. `/anki-add-note` writes a note Migaku rendered on the main thread in the same way, from `src/add_note.py`, and its contract is in `docs/ADD_NOTE_ROUTE.md`.
 
-`/anki-find-notes` and `/anki-fill-note` find the notes a word already has and fill one of them, from `src/existing_notes.py`, through the same fill code as `/anki-add-note`. Their contract is in `docs/EXISTING_NOTE_ROUTES.md`.
+`/anki-find-notes`, `/anki-fill-note` and `/anki-open-note` find the notes a word already has, fill one of them and show one in Anki's Browse window, from `src/existing_notes.py`, through the same fill code as `/anki-add-note`. Their contract is in `docs/EXISTING_NOTE_ROUTES.md`.
 
 Ephemeral media and conversion files are stored in a process-scoped directory under the operating system's temporary location, not inside the installed add-on directory. This keeps active audio files from preventing Anki from replacing the add-on during an update. Each media conversion uses an isolated operation workspace so concurrent submissions cannot overwrite or delete one another's files. The temporary-storage boundary recreates its process directory if the operating system removes it while Anki is still running.
 
