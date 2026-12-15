@@ -20,6 +20,7 @@ from .review_data_handlers import DecksHandler, ReviewedCardsHandler
 from .add_note_handler import AddNoteHandler
 from .existing_notes_handlers import FindNotesHandler, FillNoteHandler
 from . import sync_status
+from . import card_creator_mode
 from .srs_import import (
     SrsCheckHandler,
     SrsImportInfoHandler,
@@ -172,6 +173,12 @@ class MigakuConnection(QObject):
         self.msg_id = 0
         self.msg_handlers = {}
 
+        self.card_creator_mode = card_creator_mode.CardCreatorMode(
+            read=lambda: config.get(card_creator_mode.CONFIG_KEY),
+            write=lambda mode: config.set(card_creator_mode.CONFIG_KEY, mode, do_write=True),
+            start_timer=lambda ms, callback: QTimer.singleShot(ms, callback),
+        )
+
         try:
             logger.info("Starting Tornado web server thread...")
             self.server = tornado.web.Application(
@@ -197,6 +204,7 @@ class MigakuConnection(QObject):
         self.connector_lock.lock()
         self.connector = connector
         logger.info("Browser extension WebSocket connected")
+        aqt.mw.taskman.run_on_main(self.card_creator_mode.on_connected)
         self.connected.emit()
         self.connector_lock.unlock()
 
@@ -226,6 +234,11 @@ class MigakuConnection(QObject):
             self.connector_lock.unlock()
 
     def _recv_data(self, data):
+        if data.get("msg") == card_creator_mode.MESSAGE:
+            report = data.get("data")
+            aqt.mw.taskman.run_on_main(lambda: self.card_creator_mode.on_report(report))
+            return
+
         if "id" in data and "msg" in data:
             msg_id = data["id"]
             msg = data["msg"]
@@ -241,6 +254,13 @@ class MigakuConnection(QObject):
                 elif msg == "Migaku-Deliver-Definitions":
                     card_data = data.get("data", {})
                     msg_handler.done(card_data)
+
+    def card_creator_uses_migaku_settings(self) -> bool:
+        """
+        Whether the browser extension last connected uses Migaku's own Anki settings, so this add-on's settings for
+        where and how its cards go do nothing. False before any extension reported, and for an older one.
+        """
+        return self.card_creator_mode.uses_migaku_settings()
 
     def is_connected(self) -> bool:
         self.connector_lock.lock()
