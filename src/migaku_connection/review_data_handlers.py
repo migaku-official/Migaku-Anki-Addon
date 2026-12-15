@@ -2,13 +2,14 @@ from .. import anki_decks, config, review_data
 from ..default_choice import default_choice
 from ..request_error import RequestError
 from .collection_handler import CollectionHandler, announce_changes
+from . import field_settings
 
 
 class DecksHandler(CollectionHandler):
     """
     GET lists the decks, their note types and the note types' fields, for the user to pick where their words are, and
     with `all=true` every deck and note type a new card can go to. It also names the deck and note type the add-on
-    would put the next Migaku card in, by default_choice.
+    would put the next Migaku card in, by default_choice, and this add-on's Field Settings, by field_settings.
     POST finds or creates the deck a Migaku deck is sent to.
     """
 
@@ -22,6 +23,7 @@ class DecksHandler(CollectionHandler):
             lambda col: {
                 **review_data.list_decks(col, include_empty=include_empty == "true"),
                 **default_choice(col, config.get("migakuDeckId"), config.get("migakuNotetypeId")),
+                **field_settings.listed(config.get),
             }
         )
 
