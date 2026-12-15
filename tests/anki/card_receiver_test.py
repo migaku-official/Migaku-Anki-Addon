@@ -80,7 +80,7 @@ async def check():
     code, body = await post({"targetWord": "", "sentence": " ", "translation": "", "images": []})
     assert code == 400 and body == {"success": False, "error": "The card is empty."}, (code, body)
     assert col.note_count() == 0
-    assert tooltips == ["Could not create Migaku Card: The card is empty."], tooltips
+    assert tooltips == ["Couldn't add the card. It's empty."], tooltips
 
     # Markup that shows nothing, such as a line break, leaves the card as empty.
     code, body = await post({"targetWord": "<br>", "sentence": "<div> </div>"})

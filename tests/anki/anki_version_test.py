@@ -44,8 +44,8 @@ assert anki_version.message_for("26.11b1") == (
 ), anki_version.message_for("26.11b1")
 
 assert anki_version.message_for("dev") == (
-    "The Migaku add-on could not tell which Anki version you are using. "
-    "It is tested with Anki 23.12.1 to 26.09.5.\n\n"
+    "Couldn't tell which Anki version this is. "
+    "Migaku is tested with Anki 23.12.1 to 26.09.5.\n\n"
     "Hide this message?"
 )
 

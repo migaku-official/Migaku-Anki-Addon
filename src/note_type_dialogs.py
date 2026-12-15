@@ -7,6 +7,7 @@ from aqt.qt import *
 from . import util
 from .languages import Languages
 from . import note_type_mgr
+from . import user_text
 
 
 class ManageNoteDialog(QDialog):
@@ -233,7 +234,7 @@ class AddNoteDialog(QDialog):
     def __init__(self, mw: aqt.AnkiQt, parent=None):
         super().__init__(parent)
 
-        self.setWindowTitle("Add Migaku Note Type")
+        self.setWindowTitle(user_text.NOTE_TYPE_TITLE)
         self.setWindowIcon(util.default_icon())
 
         lyt = QVBoxLayout()
@@ -269,8 +270,8 @@ class AddNoteDialog(QDialog):
         if not selected_item:
             QMessageBox.information(
                 self,
-                "Error",
-                "Please select a language for which you want to add the Migaku card type.",
+                user_text.NOTE_TYPE_TITLE,
+                user_text.NOTE_TYPE_NO_LANGUAGE,
             )
             return
 

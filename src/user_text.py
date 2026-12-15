@@ -47,8 +47,8 @@ ANKI_VERSION_NEWER_TEXT = (
     "Hide this message for Anki {version}?"
 )
 ANKI_VERSION_UNREADABLE_TEXT = (
-    "The Migaku add-on could not tell which Anki version you are using. "
-    f"It is tested with Anki {TESTED_RANGE}.\n\n"
+    "Couldn't tell which Anki version this is. "
+    f"Migaku is tested with Anki {TESTED_RANGE}.\n\n"
     "Hide this message?"
 )
 
@@ -57,7 +57,15 @@ HOTKEYS_UNAVAILABLE_TEXT = "Global hotkeys could not start on this computer. The
 
 # A card sent to Anki with nothing in any field. The error goes back to the app that sent the card.
 CARD_EMPTY_ERROR = "The card is empty."
-CARD_EMPTY_TOOLTIP = f"Could not create Migaku Card: {CARD_EMPTY_ERROR}"
+CARD_EMPTY_TOOLTIP = "Couldn't add the card. It's empty."
+
+# The status line on setup pages and dialogs that need the browser extension.
+EXTENSION_CONNECTED = "● Connected to the Migaku extension"
+EXTENSION_NOT_CONNECTED = "● Not connected. Open your browser with the Migaku extension signed in."
+
+# Add Migaku Note Type, when no language is chosen.
+NOTE_TYPE_TITLE = "Add Migaku Note Type"
+NOTE_TYPE_NO_LANGUAGE = "Choose a language first."
 
 # The message at start-up when the add-on can use none of its ports, so nothing can connect to Anki.
 PORTS_TAKEN_TITLE = "Browser Extension Not Connected"
