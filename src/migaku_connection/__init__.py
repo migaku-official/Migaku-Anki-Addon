@@ -9,6 +9,7 @@ import anki.buildinfo
 from aqt.qt import *
 
 from ..util import DEFAULT_PORT
+from .. import user_text
 
 from .migaku_connector import MigakuConnector
 from . import request_guard
@@ -363,9 +364,9 @@ class ConnectionStatusLabel(QLabel):
             self.set_disconnected()
 
     def set_connected(self):
-        self.setText("● Browser Extension Connected")
+        self.setText(user_text.EXTENSION_CONNECTED)
         self.setStyleSheet("color: green")
 
     def set_disconnected(self):
-        self.setText("● Browser Extension Not Connected")
+        self.setText(user_text.EXTENSION_NOT_CONNECTED)
         self.setStyleSheet("color: red")
