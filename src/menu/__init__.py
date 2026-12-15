@@ -57,10 +57,18 @@ def setup_menu():
     menu.addAction(vacation_window.action)
     menu.addAction(dayoff_window.action)
 
-    menu.addSeparator()
+    card_settings_separator = menu.addSeparator()
     menu.addAction(titleItem)
     menu.addAction(typeItem)
     menu.addAction(deckItem)
+
+    def show_card_settings_for_older_extensions():
+        # With an extension that uses Migaku's own settings, these decide nothing about where its cards go
+        shown = not aqt.mw.migaku_connection.card_creator_uses_migaku_settings()
+        for item in (card_settings_separator, titleItem, typeItem, deckItem):
+            item.setVisible(shown)
+
+    menu.aboutToShow.connect(show_card_settings_for_older_extensions)
 
     aqt.mw.form.menubar.insertMenu(aqt.mw.form.menuHelp.menuAction(), menu)
 
