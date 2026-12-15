@@ -11,8 +11,7 @@ from . import config, util, note_type_mgr
 
 
 class WelcomeWidget(SettingsWidget):
-    TITLE = "Welcome!"
-    SUBTITLE = "This is the first time you are using the Migaku Anki add-on."
+    TITLE = "Welcome to Migaku"
 
     def init_ui(self):
         logo_lbl = QLabel()
@@ -20,10 +19,9 @@ class WelcomeWidget(SettingsWidget):
         self.lyt.addWidget(logo_lbl)
 
         welcome_lbl = QLabel(
-            "Migaku Anki provides all features you need to optimally learn languages with Anki and Migaku.<br><br>"
-            "This setup will give you a quick overview over the feature-set and explain how to use it.<br><br>"
-            "Let's go!<br><br>"
-            "You can always later see this guide and the settings by clicking <i>Migaku > Settings/Help</i>."
+            "This setup adds a Migaku note type for each language you learn and connects Anki to the Migaku browser "
+            "extension.<br><br>"
+            "You can open it again from <i>Migaku &gt; Settings/Help</i>."
         )
         welcome_lbl.setWordWrap(True)
         self.lyt.addWidget(welcome_lbl)
@@ -33,22 +31,13 @@ class LanguageWidget(SettingsWidget):
     TITLE = "Language Selection"
 
     def init_ui(self):
-        lbl1 = QLabel(
-            "Migaku allows you to learn all of the following languages. Please select all the ones you want to learn:"
-        )
+        lbl1 = QLabel("Choose the languages you learn. Migaku adds a note type for each.")
         lbl1.setWordWrap(True)
         self.lyt.addWidget(lbl1)
 
         self.lang_list = QListWidget()
         self.lang_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.lyt.addWidget(self.lang_list)
-
-        lbl2 = QLabel(
-            "Note: This will create a note type for every selected language. "
-            "If you want to uninstall a language, remove the correspending note type with <i>Tools &gt; Manage Note Types</i>."
-        )
-        lbl2.setWordWrap(True)
-        self.lyt.addWidget(lbl2)
 
         self.setup_langs()
 
@@ -91,9 +80,8 @@ class ExtensionWidget(SettingsWidget):
 
     def init_ui(self, parent=None):
         lbl1 = QLabel(
-            "Migaku Anki uses the Migaku Browser Extension as a dictionary, to add syntax to your cards and several other features.<br><br>"
-            f'Make sure to install the extension for your browser to use this functionality. See <a href="{self.EXTENSION_URL}">here</a> for instructions.<br><br>'
-            "If the browser extension is installed and running, the status below will reflect so."
+            f'Install the <a href="{self.EXTENSION_URL}">Migaku browser extension</a> and sign in. '
+            "The status below turns green when it connects."
         )
         lbl1.setWordWrap(True)
         lbl1.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
@@ -103,7 +91,8 @@ class ExtensionWidget(SettingsWidget):
         # Information on changing port
         self.custom_port_hr = self.add_label("<hr>")
         self.custom_port_info = self.add_label(
-            "In some cases, you might want to have Anki and the browser extension communicate on a custom port, because another application is already using the default port. <b>You need to set the same port in the browser extension settings!</b> You need to restart Anki after changing the port. "
+            "If another app already uses the port Anki and the extension talk on, choose another port here and set the "
+            "same port in the extension's settings. Restart Anki after you change it."
         )
 
         self.custom_port = QLineEdit(config.get("port", ""))
@@ -142,8 +131,8 @@ class GlobalHotkeysWidget(SettingsWidget):
         if not hotkey_handler.is_available():
             self.add_label(
                 "For Migaku global hotkeys to work, you must allow Anki to monitor keyboard inputs.\n\n"
-                'To do this, go to System Preferences > Security & Privacy > Privacy. Then for both "<b>Accessibility</b>" and "<b>Input Monitoring</b>" check the box for "Anki".\n\n'
-                "These permissions are required to detect when the specified shortcuts are pressend and are required to copy the selected text. "
+                'To do this, go to System Settings > Privacy & Security. Then for both "<b>Accessibility</b>" and "<b>Input Monitoring</b>" turn on "Anki".\n\n'
+                "These permissions let Migaku notice when you press a hotkey and copy the selected text. "
                 "Finally restart Anki."
             )
             return
@@ -161,7 +150,7 @@ class GlobalHotkeysWidget(SettingsWidget):
         )
         self.add_label("<hr>")
         self.add_label(
-            "If you are using the new extension, hotkeys require the Migaku App window to be open."
+            "Hotkeys work while the Migaku App window of the browser extension is open."
         )
 
         self.lyt.addStretch()
@@ -308,6 +297,16 @@ class ReviewWidget(SettingsWidget):
         config.write()
 
 
+class FirstCardWidget(SettingsWidget):
+    TITLE = "Your first card"
+
+    def init_ui(self):
+        self.add_label(
+            "In the Migaku browser extension, open the card creator and choose a deck and note type. "
+            "Your new cards go there."
+        )
+
+
 TUTORIAL_WIDGETS = [
     WelcomeWidget,
     LanguageWidget,
@@ -317,4 +316,5 @@ TUTORIAL_WIDGETS = [
     SyntaxAddRemoveWidget,
     InplaceEditorWidget,
     ReviewWidget,
+    FirstCardWidget,
 ]
