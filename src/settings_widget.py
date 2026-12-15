@@ -32,6 +32,9 @@ class SettingsWidget(QWidget):
     SUBTITLE = None
     PIXMAP = None
     BOTTOM_STRETCH = True
+    # The page sets how this add-on builds cards sent the older way. An extension that uses Migaku's own Anki settings
+    # never sends cards that way, so the settings window leaves the page out for it.
+    FOR_OLDER_EXTENSIONS_ONLY = False
 
     def __init__(self, parent=None, is_tutorial=False):
         super().__init__(parent)

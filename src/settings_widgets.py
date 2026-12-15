@@ -477,6 +477,7 @@ class PromotionWidget(SettingsWidget):
 
 class MediaFileWidget(SettingsWidget):
     TITLE = "Media Files"
+    FOR_OLDER_EXTENSIONS_ONLY = True
 
     def init_ui(self):
         self.add_label(
@@ -512,6 +513,7 @@ class MediaFileWidget(SettingsWidget):
 
 class FieldSettingsWidget(SettingsWidget):
     TITLE = "Field Settings"
+    FOR_OLDER_EXTENSIONS_ONLY = True
 
     def init_ui(self):
         self.regex_del_buttons = []

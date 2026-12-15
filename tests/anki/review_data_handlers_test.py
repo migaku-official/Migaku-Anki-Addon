@@ -95,6 +95,8 @@ async def check():
     assert code == 200 and [deck["name"] for deck in body["decks"]] == ["Default", "Mining", "Words"], body["decks"]
     code, body = await fetch("/anki-decks?all=false")
     assert code == 200 and [deck["name"] for deck in body["decks"]] == ["Words"], body["decks"]
+    # The add-on's Field Settings come along, for an extension to carry them over
+    assert body["fieldSettings"]["sentenceLineBreaks"] == {"remove": False, "replacement": ""}, body["fieldSettings"]
     code, body = await fetch("/anki-decks?all=yes")
     assert code == 400 and body == {"error": "invalid_request", "part": "all"}, (code, body)
 
