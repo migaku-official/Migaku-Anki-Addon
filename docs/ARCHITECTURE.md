@@ -34,6 +34,10 @@ The server runs on its own thread. `/anki-decks`, `/anki-reviewed-cards` and `/a
 
 `/anki-find-notes`, `/anki-fill-note` and `/anki-open-notes` find the notes a word already has, fill one of them and show them in Anki's Browse window. `src/existing_notes.py` finds and fills them, through the same fill code as `/anki-add-note`, and `src/migaku_connection/existing_notes_handlers.py` opens the window. Their contract is in `docs/EXISTING_NOTE_ROUTES.md`.
 
+`/anki-note-types` installs a language's Migaku note type on request for a client's first card, from `src/anki_note_types.py`, and its contract is in `docs/NOTE_TYPE_ROUTE.md`.
+
+Over the WebSocket, the extension reports whether its card creator uses Migaku's own Anki settings with a `Migaku-Card-Creator-Mode` message, `{"msg": "Migaku-Card-Creator-Mode", "data": {"usesMigakuSettings": true}}`, when it connects and whenever the mode changes. The add-on keeps the last report in its config as `last_card_creator_mode`, and an extension that sends none within 10 seconds of connecting counts as an older one. `src/migaku_connection/card_creator_mode.py` holds the rule, and the Migaku menu reads it.
+
 Ephemeral media and conversion files are stored in a process-scoped directory under the operating system's temporary location, not inside the installed add-on directory. This keeps active audio files from preventing Anki from replacing the add-on during an update. Each media conversion uses an isolated operation workspace so concurrent submissions cannot overwrite or delete one another's files. The temporary-storage boundary recreates its process directory if the operating system removes it while Anki is still running.
 
 ## Note-type asset pipeline

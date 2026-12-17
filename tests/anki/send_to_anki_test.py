@@ -170,6 +170,25 @@ async def check():
     code, body = await post("/anki-decks", {"name": "Japanese::Explicit", "create": True})
     assert code == 200 and body["created"] is True, (code, body)
 
+    # A language's note type is installed once, and Anki's open screens are told about it only then.
+    notices = []
+    aqt.gui_hooks.operation_did_execute.append(lambda changes, handler: notices.append(changes))
+    code, body = await post("/anki-note-types", {"language": "ko"})
+    assert code == 200 and body["name"] == "Migaku Korean" and body["created"] is True, (code, body)
+    assert col.models.get(body["noteTypeId"])["name"] == "Migaku Korean"
+    assert [changes.notetype for changes in notices] == [True], notices
+    code, again = await post("/anki-note-types", {"language": "ko"})
+    assert code == 200 and again == {**body, "created": False}, (code, again)
+    assert len(notices) == 1, notices
+    code, body = await post("/anki-note-types", {"language": "xx"})
+    assert code == 400 and body == {"error": "invalid_request", "part": "language"}, (code, body)
+    # While Anki syncs, nothing is installed.
+    aqt.gui_hooks.sync_will_start()
+    code, body = await post("/anki-note-types", {"language": "ja"})
+    assert code == 503 and body == {"error": "anki_busy"}, (code, body)
+    aqt.gui_hooks.sync_did_finish()
+    assert col.models.by_name("Migaku Japanese") is None
+
     # A batch is written note by note, each note answered in order, and one note's problem stops none of the others.
     batch = [entry(1, schedule=REVIEW, deck_id=sent), entry(2, schedule=NEW, deck_id=sent), entry(3, deck_id=999), entry(4)]
     code, body = await post("/anki-add-note", {"notes": batch})
@@ -327,7 +346,11 @@ async def check():
 async def main():
     global port
     application = tornado.web.Application(
-        [("/anki-add-note", add_note_handler.AddNoteHandler), ("/anki-decks", review_data_handlers.DecksHandler)],
+        [
+            ("/anki-add-note", add_note_handler.AddNoteHandler),
+            ("/anki-decks", review_data_handlers.DecksHandler),
+            ("/anki-note-types", review_data_handlers.NoteTypesHandler),
+        ],
         connection=None,
     )
     server = application.listen(0, address="127.0.0.1")
