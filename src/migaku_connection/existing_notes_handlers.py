@@ -1,5 +1,8 @@
 import logging
 
+import aqt
+from anki.errors import NotFoundError
+
 from .. import existing_notes
 from ..request_error import RequestError
 from .collection_handler import announce_changes
@@ -57,6 +60,41 @@ class FillNoteHandler(LimitedBodyHandler):
             logger.exception("Failed to fill a note")
             self.set_status(500)
             self.finish({"error": self.failure_code})
+
+
+class OpenNoteHandler(LimitedBodyHandler):
+    """
+    Shows a note the user already has in Anki's Browse window, where they can read and edit it.
+    """
+
+    failure_code = "open_failed"
+
+    async def post(self):
+        body = self.body_within_limit()
+        if body is None:
+            return
+        try:
+            note_id = existing_notes.parse_open_request(body)
+            await self.use_collection(lambda col: open_in_browser(col, note_id))
+        except RequestError as error:
+            self.set_status(error.status)
+            self.finish(error.answer())
+        except Exception:
+            logger.exception("Failed to open a note")
+            self.set_status(500)
+            self.finish({"error": self.failure_code})
+
+
+def open_in_browser(col, note_id):
+    """
+    Opens Anki's Browse window searched to the note `note_id` alone, or raises a 410 when Anki no longer has it.
+    """
+    try:
+        col.get_note(note_id)
+    except NotFoundError:
+        raise RequestError(410, "note_missing")
+    aqt.dialogs.open("Browser", aqt.mw, search=(f"nid:{note_id}",))
+    return {"opened": True}
 
 
 def fill_and_announce(col, request):

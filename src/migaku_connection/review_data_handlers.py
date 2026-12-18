@@ -1,4 +1,4 @@
-from .. import anki_decks, config, review_data
+from .. import anki_decks, anki_note_types, config, review_data
 from ..default_choice import default_choice
 from ..request_error import RequestError
 from .collection_handler import CollectionHandler, announce_changes
@@ -39,6 +39,20 @@ def find_or_create(col, name):
     if changes is not None:
         announce_changes(changes)
     return result
+
+
+class NoteTypesHandler(CollectionHandler):
+    """
+    POST finds or installs the Migaku note type of a language, for the first card a new user sends.
+    """
+
+    async def post(self):
+        try:
+            lang = anki_note_types.parse_note_type_request(self.request.body)
+            await self.use_collection(lambda col: anki_note_types.note_type_for_language(col, lang))
+        except RequestError as error:
+            self.set_status(error.status)
+            self.finish(error.answer())
 
 
 class ReviewedCardsHandler(CollectionHandler):
