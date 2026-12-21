@@ -107,7 +107,7 @@ The restart relies on a full upload setting a new schema time, which current Ank
 
 ## Days studied in Anki
 
-`POST /anki-review-days` answers which days the user studied the cards in their picks, for Migaku's calendar. It finds reviews with the same two cursors as the reviewed-cards route. A client keeps a set of cursors for each route, so a run of one that fails or meets a newer sync never moves the other's:
+`POST /anki-review-days` answers when the user studied the cards in their picks, for Migaku's calendar. It finds reviews with the same two cursors as the reviewed-cards route. A client keeps a set of cursors for each route, so a run of one that fails or meets a newer sync never moves the other's:
 
 ```json
 {
@@ -119,13 +119,13 @@ The restart relies on a full upload setting a new schema time, which current Ank
 ```
 
 ```json
-{ "days": ["2026-12-19", "2026-12-21"], "untilUsn": 131, "schemaModified": 1764000000000, "missingPicks": [] }
+{ "quarterHours": [1765936800000, 1765937700000], "untilUsn": 131, "schemaModified": 1764000000000, "missingPicks": [] }
 ```
 
-- A day counts when Anki logged a review of a card whose home deck and note type are one of the picks: one made on this computer with `since < review time <= until`, in milliseconds, or one synced in from another device with `afterUsn <= usn < untilUsn`. `afterUsn` defaults to 0, and `untilUsn` to the collection's sync number, which the answer returns. A run uses the cursors as described under [How the window works](#how-the-window-works), and starts again when `schemaModified` changes. A pick's `fieldNames`, if sent, is ignored.
+- A review counts when Anki logged it for a card whose home deck and note type are one of the picks: one made on this computer with `since < review time <= until`, in milliseconds, or one synced in from another device with `afterUsn <= usn < untilUsn`. `afterUsn` defaults to 0, and `untilUsn` to the collection's sync number, which the answer returns. A run uses the cursors as described under [How the window works](#how-the-window-works), and starts again when `schemaModified` changes. A pick's `fieldNames`, if sent, is ignored.
 - Answers while learning, reviewing, relearning and in filtered decks count, and so does Grade Now in Anki's browser, which writes ordinary answers. Set Due Date, Forget and rescheduling do not.
-- Days are Migaku's dates, oldest first: a day starts 4 hours after midnight in this computer's time zone, so a review at 1am belongs to the day before. The time zone is the one the computer has when asked, so a client reading the same reviews again after the user moved time zones can get neighbouring dates.
-- A card counts under the deck and note type it has now. Anki keeps the reviews of a deleted card, but the route no longer counts them, so a later answer leaves out a day whose only reviews were of cards since deleted. A client keeps the days it already recorded.
+- `quarterHours` holds, oldest first, the start of each quarter hour of real time with at least one such review, in milliseconds. The add-on answers times rather than dates so Migaku turns them into its own days with its own time zone rules, in one place. Every UTC offset in use since 2000 is a whole number of quarter hours, so a quarter hour falls on one date in any time zone, apart from a few past clock changes at one minute after midnight.
+- A card counts under the deck and note type it has now. Anki keeps the reviews of a deleted card, but the route no longer counts them, so a later answer leaves out the quarter hours whose only reviews were of cards since deleted. A client keeps the days it already recorded.
 - A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks` as in the reviewed-cards route.
 - A request that cannot be read answers 400 with `{"error": "invalid_request", "part": "<the part>"}`, such as `picks` or `picks[0].deckId`. While Anki syncs or has no collection open, it answers 503 like the other routes here.
 - Reading every review of a large collection, `since` 0 on years of reviews, holds Anki for about a second and a half; later runs read only the reviews in their window.

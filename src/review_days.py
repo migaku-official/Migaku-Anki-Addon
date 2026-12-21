@@ -1,22 +1,19 @@
 """
-Finds the days the user studied in Anki, for Migaku's calendar.
+Finds when the user studied in Anki, for Migaku's calendar.
 
-A day counts when Anki logged a review of a card in one of the user's picks: an answer while learning, reviewing,
+A review counts when Anki logged it for a card in one of the user's picks: an answer while learning, reviewing,
 relearning or in a filtered deck, Grade Now in Anki's browser included, since it writes ordinary answers. Set Due Date,
 Forget and rescheduling are left out, since nobody studied then.
-Days are Migaku's dates, which start 4 hours after midnight, so a review just after midnight belongs to the day before.
+The answer is the quarter hours with a review, not dates, so Migaku turns them into its own days in one place.
 """
-
-from datetime import datetime, timezone
 
 from anki.collection import Collection
 
-from .migaku_day import migaku_day
 from .request_error import invalid, json_object
 from .review_data import HOME_DECK_SQL, MAX_PICKS, MAX_SQLITE_INTEGER
 
-# UTC offsets are whole quarter hours, so a quarter hour of real time falls on one Migaku date. Since 2000 the only
-# exceptions in the time zone database are a few past clock changes at one minute after midnight.
+# UTC offsets are whole quarter hours, so a quarter hour of real time falls on one local date in any time zone. Since
+# 2000 the only exceptions in the time zone database are a few past clock changes at one minute after midnight.
 QUARTER_HOUR_MS = 15 * 60 * 1000
 
 # Anki's review log kinds: learning, review, relearning and filtered. Manual (4) and rescheduled (5) are not studying.
@@ -25,10 +22,10 @@ STUDY_KINDS = (0, 1, 2, 3)
 
 def review_days(col: Collection, since, until, after_usn, until_usn, picks):
     """
-    The Migaku dates, oldest first as "YYYY-MM-DD", with a review of a card whose home deck and note type are one of
-    `picks`, found the way the reviewed-cards route finds reviews: one made on this computer by its review time,
-    `since < time <= until` in milliseconds, and one synced in from another device by the sync that brought it,
-    `after_usn <= usn < until_usn`. `until_usn` defaults to the collection's sync number, and the answer returns the
+    The start of each quarter hour, in milliseconds and oldest first, with a review of a card whose home deck and note
+    type are one of `picks`, found the way the reviewed-cards route finds reviews: one made on this computer by its
+    review time, `since < time <= until` in milliseconds, and one synced in from another device by the sync that brought
+    it, `after_usn <= usn < until_usn`. `until_usn` defaults to the collection's sync number, and the answer returns the
     value used, for the next run's `after_usn`. A pick whose deck is gone or filtered, or whose note type is gone, is
     reported in missingPicks.
     """
@@ -49,7 +46,7 @@ def review_days(col: Collection, since, until, after_usn, until_usn, picks):
             keys.append(key)
 
     result = {
-        "days": [],
+        "quarterHours": [],
         "untilUsn": until_usn,
         "schemaModified": col.db.scalar("SELECT scm FROM col"),
         "missingPicks": missing_picks,
@@ -78,10 +75,7 @@ def review_days(col: Collection, since, until, after_usn, until_usn, picks):
         after_usn,
         until_usn,
     )
-    days = {
-        migaku_day(datetime.fromtimestamp(quarter * QUARTER_HOUR_MS / 1000, timezone.utc)) for quarter in quarter_hours
-    }
-    result["days"] = [day.isoformat() for day in sorted(days)]
+    result["quarterHours"] = sorted(quarter * QUARTER_HOUR_MS for quarter in quarter_hours)
     return result
 
 

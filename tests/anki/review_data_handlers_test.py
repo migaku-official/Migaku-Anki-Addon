@@ -129,7 +129,7 @@ async def check():
     # Days studied: answered from the collection, and a request it cannot read is refused with why.
     days_request = {"since": 0, "until": 2**53, "picks": [{"deckId": col.decks.id("Words"), "noteTypeId": basic["id"]}]}
     code, body = await fetch("/anki-review-days", "POST", json.dumps(days_request))
-    assert code == 200 and body["days"] == [] and body["missingPicks"] == [], (code, body)
+    assert code == 200 and body["quarterHours"] == [] and body["missingPicks"] == [], (code, body)
     assert body["untilUsn"] == col.db.scalar("SELECT usn FROM col"), body
     code, body = await fetch("/anki-review-days", "POST", json.dumps({**days_request, "picks": []}))
     assert code == 400 and body == {"error": "invalid_request", "part": "picks"}, (code, body)

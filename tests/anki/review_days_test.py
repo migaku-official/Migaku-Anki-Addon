@@ -1,5 +1,5 @@
 """
-Checks which days count as studied in Anki, against a real collection, in Tokyo time.
+Checks which reviews count as studying in Anki, and the quarter hours they are answered as, against a real collection.
 Needs Anki's Python package: run it with a Python that has `anki` installed, for example
 `pip install anki==26.9.5`, then `python tests/anki/review_days_test.py`.
 """
@@ -8,16 +8,11 @@ import importlib
 import os
 import sys
 import tempfile
-import time
 import types
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-# Migaku's day starts at 4am local time, so the test fixes the local time zone.
-os.environ["TZ"] = "Asia/Tokyo"
-time.tzset()
-
-from anki.collection import Collection  # noqa: E402
+from anki.collection import Collection
 
 addon = types.ModuleType("addon")
 addon.__path__ = [str(Path(__file__).parents[2] / "src")]
@@ -66,10 +61,13 @@ col.db.execute("UPDATE col SET usn = 7")
 
 word = add(basic, words, Front="学ぶ", Back="to learn")
 log(word, ms(2026, 12, 20, 10))
-# Before 4am, so still Migaku's 20 December.
 log(word, ms(2026, 12, 21, 1))
 log(word, ms(2026, 12, 21, 5), kind=0)
-# A day whose only review is at 1am is the day before.
+# A review seven minutes into a quarter hour is answered as the quarter hour's start, and two reviews in one quarter
+# hour as one.
+log(word, ms(2026, 12, 22, 10, 7))
+log(word, ms(2026, 12, 22, 10, 14))
+log(word, ms(2026, 12, 22, 10, 20))
 log(add(basic, words, Front="夜", Back="night"), ms(2026, 12, 13, 1))
 # Changed by hand and rescheduled: nobody studied.
 log(word, ms(2026, 12, 18, 10), kind=4)
@@ -102,22 +100,22 @@ gone = {"deckId": 999, "noteTypeId": basic["id"]}
 # A filtered deck cannot be picked: its cards count toward their home decks.
 filtered = {"deckId": col.decks.id_for_name("Cram"), "noteTypeId": basic["id"]}
 answer = review_days.review_days(col, ms(2026, 12, 11, 4), ms(2026, 12, 23, 10), 5, None, [pick, gone, filtered, gone])
-assert answer["days"] == ["2026-11-02", "2026-12-12", "2026-12-15", "2026-12-20", "2026-12-21", "2026-12-23"], answer
+assert answer["quarterHours"] == [
+    ms(2026, 11, 2, 10),
+    ms(2026, 12, 13, 1),
+    ms(2026, 12, 15, 10),
+    ms(2026, 12, 20, 10),
+    ms(2026, 12, 21, 1),
+    ms(2026, 12, 21, 5),
+    ms(2026, 12, 22, 10),
+    ms(2026, 12, 22, 10, 15),
+    ms(2026, 12, 23, 10),
+], answer
 assert answer["missingPicks"] == [gone, filtered], answer
 assert answer["untilUsn"] == 7 and answer["schemaModified"] == col.db.scalar("SELECT scm FROM col"), answer
 
-# No pick left to read answers no days, without querying.
-assert review_days.review_days(col, 0, ms(2027, 1, 1, 0), 0, None, [gone])["days"] == []
-
-# In Kathmandu, 5 hours 45 minutes ahead of UTC, Migaku's day starts at 4am there, between two whole hours of UTC.
-os.environ["TZ"] = "Asia/Kathmandu"
-time.tzset()
-kathmandu = timezone(timedelta(hours=5, minutes=45))
-late_night = add(basic, words, Front="遅", Back="late")
-log(late_night, int(datetime(2026, 12, 25, 3, 59, tzinfo=kathmandu).timestamp() * 1000))
-log(late_night, int(datetime(2026, 12, 27, 4, 10, tzinfo=kathmandu).timestamp() * 1000))
-answer = review_days.review_days(col, ms(2026, 12, 24, 0), ms(2026, 12, 28, 0), 7, 7, [pick])
-assert answer["days"] == ["2026-12-24", "2026-12-27"], answer
+# No pick left to read answers nothing, without querying.
+assert review_days.review_days(col, 0, ms(2027, 1, 1, 0), 0, None, [gone])["quarterHours"] == []
 
 
 def refused(body):
