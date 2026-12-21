@@ -16,7 +16,7 @@ from .server_thread import MigakuServerThread
 from .card_creator import CardCreator
 from .card_receiver import CardReceiver
 from .program_manager import ProgramManager
-from .review_data_handlers import DecksHandler, ReviewedCardsHandler
+from .review_data_handlers import DecksHandler, ReviewDaysHandler, ReviewedCardsHandler
 from .add_note_handler import AddNoteHandler
 from .existing_notes_handlers import FindNotesHandler, FillNoteHandler
 from . import sync_status
@@ -141,6 +141,7 @@ class MigakuConnection(QObject):
         ("/srs-import", SrsImportHandler),
         ("/anki-decks", DecksHandler),
         ("/anki-reviewed-cards", ReviewedCardsHandler),
+        ("/anki-review-days", ReviewDaysHandler),
         ("/anki-add-note", AddNoteHandler),
         ("/anki-find-notes", FindNotesHandler),
         ("/anki-fill-note", FillNoteHandler),

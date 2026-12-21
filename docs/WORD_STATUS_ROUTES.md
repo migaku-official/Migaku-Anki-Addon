@@ -1,6 +1,6 @@
 # Routes for word status from Anki reviews
 
-Migaku marks words as learning or known from the user's Anki reviews. The add-on returns the data, and the rule that sets word status lives in migaku-core. These two routes are what the browser extension and Migaku Memory call on desktop. They read the collection on Anki's main thread, and older add-ons answer them with 404, which a client reports as "update the add-on". Every add-on response carries the add-on's version in the `X-Migaku-Addon-Version` header, exposed to browser clients through `Access-Control-Expose-Headers`, so a client can tell which add-on it is talking to. Beside it, `X-Migaku-Anki-Version` carries the version of Anki, `X-Migaku-Anki-Tested` whether the add-on is tested with that version, and `X-Migaku-Anki-Tested-From` and `X-Migaku-Anki-Tested-Until` the first and last versions it is tested with, as Anki names its releases, such as `26.09.5`, so a client can name the range in the user's language. The version is a header rather than a body key because older clients decode the bodies of the existing routes strictly and fail on a key they do not know.
+Migaku marks words as learning or known from the user's Anki reviews. The add-on returns the data, and the rule that sets word status lives in migaku-core. These routes are what the browser extension and Migaku Memory call on desktop. They read the collection on Anki's main thread, and older add-ons answer them with 404, which a client reports as "update the add-on". Every add-on response carries the add-on's version in the `X-Migaku-Addon-Version` header, exposed to browser clients through `Access-Control-Expose-Headers`, so a client can tell which add-on it is talking to. Beside it, `X-Migaku-Anki-Version` carries the version of Anki, `X-Migaku-Anki-Tested` whether the add-on is tested with that version, and `X-Migaku-Anki-Tested-From` and `X-Migaku-Anki-Tested-Until` the first and last versions it is tested with, as Anki names its releases, such as `26.09.5`, so a client can name the range in the user's language. The version is a header rather than a body key because older clients decode the bodies of the existing routes strictly and fail on a key they do not know.
 
 ## Listing decks, note types and fields
 
@@ -86,7 +86,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 - A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks`. A picked field the note type no longer has is listed in `missingFields`. Each is listed once.
 - Pages are ordered by card id. `nextAfterCardId` is the last card id when the page is full, otherwise null; send it as `afterCardId` for the next page.
 - Bad input gets a 400 with a one-line `error`.
-- Neither route waits on Anki. While Anki syncs with AnkiWeb, both answer at once with 503, `{"error": "anki_busy"}` and `Retry-After: 10`, because a read during a sync would freeze Anki until the sync ends. With no collection open, or its database closed during a full sync, they answer 503 with `{"error": "collection_closed"}` and the same header. The client words the code for the user if it lasts, and tries again after the given seconds.
+- None of these routes waits on Anki. While Anki syncs with AnkiWeb, each answers at once with 503, `{"error": "anki_busy"}` and `Retry-After: 10`, because a read during a sync would freeze Anki until the sync ends. With no collection open, or its database closed during a full sync, they answer 503 with `{"error": "collection_closed"}` and the same header. The client words the code for the user if it lasts, and tries again after the given seconds.
 
 ## How the window works
 
@@ -104,3 +104,29 @@ A run uses them like this:
 5. `schemaModified` is the collection's schema time. A full sync changes it: an upload renumbers unsynced reviews to 0, and a download replaces the collection. When it changes, start again from `since` 0 and `afterUsn` 0. The rule that sets word status lives in migaku-core and only ever raises it, so reading cards a second time does no harm.
 
 The restart relies on a full upload setting a new schema time, which current Anki does. For Anki 2.1.49 and older this was not confirmed.
+
+## Days studied in Anki
+
+`POST /anki-review-days` answers which days the user studied the cards in their picks, for Migaku's calendar. It finds reviews with the same two cursors as the reviewed-cards route. A client keeps a set of cursors for each route, so a run of one that fails or meets a newer sync never moves the other's:
+
+```json
+{
+  "since": 1765000000000,
+  "until": 1766000000000,
+  "afterUsn": 120,
+  "picks": [{ "deckId": 1700000000001, "noteTypeId": 1700000000100 }]
+}
+```
+
+```json
+{ "days": ["2026-12-19", "2026-12-21"], "untilUsn": 131, "schemaModified": 1764000000000, "missingPicks": [] }
+```
+
+- A day counts when Anki logged a review of a card whose home deck and note type are one of the picks: one made on this computer with `since < review time <= until`, in milliseconds, or one synced in from another device with `afterUsn <= usn < untilUsn`. `afterUsn` defaults to 0, and `untilUsn` to the collection's sync number, which the answer returns. A run uses the cursors as described under [How the window works](#how-the-window-works), and starts again when `schemaModified` changes. A pick's `fieldNames`, if sent, is ignored.
+- Answers while learning, reviewing, relearning and in filtered decks count, and so does Grade Now in Anki's browser, which writes ordinary answers. Set Due Date, Forget and rescheduling do not.
+- Days are Migaku's dates, oldest first: a day starts 4 hours after midnight in this computer's time zone, so a review at 1am belongs to the day before. The time zone is the one the computer has when asked, so a client reading the same reviews again after the user moved time zones can get neighbouring dates.
+- A card counts under the deck and note type it has now. Anki keeps the reviews of a deleted card, but the route no longer counts them, so a later answer leaves out a day whose only reviews were of cards since deleted. A client keeps the days it already recorded.
+- A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks` as in the reviewed-cards route.
+- A request that cannot be read answers 400 with `{"error": "invalid_request", "part": "<the part>"}`, such as `picks` or `picks[0].deckId`. While Anki syncs or has no collection open, it answers 503 like the other routes here.
+- Reading every review of a large collection, `since` 0 on years of reviews, holds Anki for about a second and a half; later runs read only the reviews in their window.
+- Reviews an import brings in on this computer, as Anki's "Import any learning progress" does, keep their old review times and are found once they sync.
