@@ -101,6 +101,9 @@ jobs:
       - name: Import the hotkeys' keyboard library
         run: python -I tests/macos_keyboard_import_check.py
 
+      - name: Keep macOS's input source API off the hotkeys' listener thread
+        run: python -I tests/macos_keyboard_thread_check.py
+
       - name: Report the failure
         if: failure()
         env:
@@ -108,5 +111,5 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           .github/scripts/report-weekly-failure.sh newest-anki-macos-hotkeys \
-            "The global hotkeys do not load on the newest Anki's Python on macOS" \
-            "The weekly macOS check could not import the hotkeys' keyboard library"
+            "The global hotkeys fail the weekly macOS check on the newest Anki's Python" \
+            "The weekly macOS check could not import the hotkeys' keyboard library, or its listener thread called macOS's input source API"
