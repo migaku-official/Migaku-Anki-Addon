@@ -1,4 +1,4 @@
-from .. import anki_decks, config, review_data
+from .. import anki_decks, config, review_data, review_days
 from ..default_choice import default_choice
 from ..request_error import RequestError
 from .collection_handler import CollectionHandler, announce_changes
@@ -54,3 +54,18 @@ class ReviewedCardsHandler(CollectionHandler):
             self.finish({"error": str(error)})
             return
         await self.use_collection(lambda col: review_data.reviewed_cards(col, **request))
+
+
+class ReviewDaysHandler(CollectionHandler):
+    """
+    Returns the days the user studied cards in their picks within a time range.
+    """
+
+    async def post(self):
+        try:
+            request = review_days.parse_review_days_request(self.request.body)
+        except RequestError as error:
+            self.set_status(error.status)
+            self.finish(error.answer())
+            return
+        await self.use_collection(lambda col: review_days.review_days(col, **request))

@@ -126,11 +126,23 @@ async def check():
     assert code == 400, (code, body)
     assert body == {"error": "since must be a whole number."}, body
 
+    # Days studied: answered from the collection, and a request it cannot read is refused with why.
+    days_request = {"since": 0, "until": 2**53, "picks": [{"deckId": col.decks.id("Words"), "noteTypeId": basic["id"]}]}
+    code, body = await fetch("/anki-review-days", "POST", json.dumps(days_request))
+    assert code == 200 and body["days"] == [] and body["missingPicks"] == [], (code, body)
+    assert body["untilUsn"] == col.db.scalar("SELECT usn FROM col"), body
+    code, body = await fetch("/anki-review-days", "POST", json.dumps({**days_request, "picks": []}))
+    assert code == 400 and body == {"error": "invalid_request", "part": "picks"}, (code, body)
+
     # While Anki syncs, a read is refused at once and never queued on the main thread.
     sync_status.register_hooks()
     aqt.gui_hooks.sync_will_start()
     main_thread_calls.clear()
-    for path, method, payload in (("/anki-decks", "GET", None), ("/anki-reviewed-cards", "POST", json.dumps(request))):
+    for path, method, payload in (
+        ("/anki-decks", "GET", None),
+        ("/anki-reviewed-cards", "POST", json.dumps(request)),
+        ("/anki-review-days", "POST", json.dumps(days_request)),
+    ):
         code, body, headers = await fetch(path, method, payload, headers=True)
         assert code == 503 and body == {"error": "anki_busy"}, (code, body)
         assert headers["Retry-After"] == "10", headers
@@ -162,6 +174,7 @@ async def main():
         [
             ("/anki-decks", handlers.DecksHandler),
             ("/anki-reviewed-cards", handlers.ReviewedCardsHandler),
+            ("/anki-review-days", handlers.ReviewDaysHandler),
         ],
         connection=None,
     )
