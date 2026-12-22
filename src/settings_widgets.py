@@ -477,6 +477,7 @@ class PromotionWidget(SettingsWidget):
 
 class MediaFileWidget(SettingsWidget):
     TITLE = "Media Files"
+    FOR_OLDER_EXTENSIONS_ONLY = True
 
     def init_ui(self):
         self.add_label(

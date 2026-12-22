@@ -28,7 +28,10 @@ class SettingsWindow(QDialog):
 
         self.widgets = []
 
+        uses_migaku_settings = aqt.mw.migaku_connection.card_creator_uses_migaku_settings()
         for wcls in SETTINGS_WIDGETS:
+            if wcls.FOR_OLDER_EXTENSIONS_ONLY and uses_migaku_settings:
+                continue
             w = wcls()
             w.settings_window = self
             self.widgets.append(w)

@@ -32,6 +32,8 @@ class SettingsWidget(QWidget):
     SUBTITLE = None
     PIXMAP = None
     BOTTOM_STRETCH = True
+    # Whether the page changes nothing for an extension whose card creator uses Migaku's own Anki settings.
+    FOR_OLDER_EXTENSIONS_ONLY = False
 
     def __init__(self, parent=None, is_tutorial=False):
         super().__init__(parent)
