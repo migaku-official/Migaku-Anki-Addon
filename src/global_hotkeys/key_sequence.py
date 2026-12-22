@@ -8,9 +8,15 @@ class KeySequence:
     Ctrl = 1 << 2
     Meta = 1 << 3
 
-    def __init__(self, key: Optional[str] = None, modifiers: int = 0):
+    def __init__(self, key: Optional[str] = None, modifiers: int = 0, name: Optional[str] = None):
+        """
+        The key is what the pressed key types while the modifiers are held, such as "@" for Shift+2, and decides which
+        sequences are the same.
+        The name is only shown to the user, and is the key when there is none.
+        """
         self.key = key
         self.modifiers = modifiers
+        self.name = name
 
     def __hash__(self):
         return hash((self.key, self.modifiers))
@@ -47,8 +53,13 @@ class KeySequence:
             if self.modifiers & self.Meta:
                 key_strings.append("Win" if is_win else "Meta")
 
-        key_segs = [seg.capitalize() for seg in self.key.split("_")]
-        key_strings.append(" ".join(key_segs))
+        name = self.name or self.key
+        if len(name) == 1:
+            # The upper case of "ß" is "SS", which no key types.
+            upper = name.upper()
+            key_strings.append(upper if len(upper) == 1 else name)
+        else:
+            key_strings.append(" ".join(seg.capitalize() for seg in name.split("_")))
 
         return join_char.join(key_strings)
 

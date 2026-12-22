@@ -63,10 +63,13 @@ class KeyCode(_base.KeyCode):
     _PLATFORM_EXTENSIONS = (
         # The symbol name for this key
         "_symbol",
+        # The character this key types when no modifier is held
+        "_base_char",
     )
 
     # Be explicit about fields
     _symbol = None
+    _base_char = None
 
     @classmethod
     def _from_symbol(cls, symbol, **kwargs):
@@ -638,10 +641,30 @@ class Listener(ListenerMixin, _base.Listener):
         name = KEYSYMS.get(keysym, None)
         if name is not None and name in SYMBOLS:
             char = SYMBOLS[name][1].upper() if index & 1 else SYMBOLS[name][1]
+            base_char = self._keycode_to_base_char(display, keycode)
             if char in DEAD_KEYS:
-                return KeyCode.from_dead(DEAD_KEYS[char], vk=keysym)
+                return KeyCode.from_dead(DEAD_KEYS[char], vk=keysym, _base_char=base_char)
             else:
-                return KeyCode.from_char(char, vk=keysym)
+                return KeyCode.from_char(char, vk=keysym, _base_char=base_char)
 
         # ...and fall back on a virtual key code
         return KeyCode.from_vk(keysym)
+
+    def _keycode_to_base_char(self, display, keycode):
+        """Finds the character a key types when no modifier is held.
+
+        :param display: The current *X* display.
+
+        :param keycode: The keycode.
+
+        :return: maybe a character
+        :rtype: str or None
+        """
+        name = KEYSYMS.get(self._keycode_to_keysym(display, keycode, 0), None)
+        if name not in SYMBOLS:
+            return None
+        char = SYMBOLS[name][1]
+        return DEAD_KEYS.get(char, char)
+
+    def base_char(self, key):
+        return key._base_char

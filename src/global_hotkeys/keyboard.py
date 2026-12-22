@@ -15,7 +15,8 @@ modifier_map = {
 
 
 class KeyboardHandler(QObject):
-    key_pressed = pyqtSignal(KeySequence)
+    # The sequence, and the key as the listener reported it
+    key_pressed = pyqtSignal(KeySequence, object)
     key_released = pyqtSignal(KeySequence)
 
     action_fired = pyqtSignal(str)
@@ -42,15 +43,15 @@ class KeyboardHandler(QObject):
             return False
         return True
 
-    def on_press(self, raw_key):
-        raw_key = self.listener.canonical(raw_key)
+    def on_press(self, pressed_key):
+        raw_key = self.listener.canonical(pressed_key)
 
         if raw_key in modifier_map:
             self.modifiers |= modifier_map[raw_key]
         else:
             key = self.parse_raw_key(raw_key)
             sequence = KeySequence(key, self.modifiers)
-            self.key_pressed.emit(sequence)
+            self.key_pressed.emit(sequence, pressed_key)
             if not self.block_actions and sequence in self.actions[False]:
                 self.action_fired.emit(self.actions[False][sequence])
 
@@ -65,6 +66,18 @@ class KeyboardHandler(QObject):
             self.key_released.emit(sequence)
             if not self.block_actions and sequence in self.actions[True]:
                 self.action_fired.emit(self.actions[True][sequence])
+
+    def key_name(self, pressed_key):
+        """
+        Returns the name of a key itself, whatever it types while modifiers are held, or None if it is not known.
+
+        Call it on the main thread, because it may read the keyboard layout.
+        """
+        if isinstance(pressed_key, Key):
+            return self.parse_raw_key(pressed_key)
+        if pressed_key is None:
+            return None
+        return self.listener.base_char(pressed_key)
 
     def add_action(
         self,

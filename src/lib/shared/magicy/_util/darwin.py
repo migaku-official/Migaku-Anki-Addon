@@ -172,6 +172,16 @@ def get_unicode_to_keycode_map():
         return {keycode_to_string(context, keycode): keycode for keycode in range(128)}
 
 
+def get_keycode_to_unicode_map():
+    """Returns a mapping from virtual key codes to the strings they type when
+    no modifier is held.
+
+    :return: a dict mapping key codes to strings
+    """
+    with keycode_context() as context:
+        return {keycode: keycode_to_string(context, keycode) for keycode in range(128)}
+
+
 class ListenerMixin(object):
     """A mixin for *Quartz* event listeners.
 
