@@ -6,12 +6,23 @@ from collections import defaultdict
 import asyncio
 
 import aqt
+from anki.decks import DEFAULT_DECK_ID
 
 from .migaku_http_handler import MigakuHTTPHandler
 from .. import util
+from ..review_picks import HOME_DECK_SQL
 
 from . import srs_util
 from .srs_util import handle_card, nt_migaku_lang
+
+
+def cards_of_deck(col, deck_id):
+    """
+    The cards that belong to a deck, also those a filtered deck holds at the moment, always in the same order.
+
+    Memory asks for a deck in parts and stops at the card count `/srs-import-info` gave, so both count by home deck.
+    """
+    return col.db.list(f"SELECT c.id FROM cards AS c WHERE {HOME_DECK_SQL} = ? ORDER BY c.id", deck_id)
 
 
 class SrsCheckHandler(MigakuHTTPHandler):
@@ -35,35 +46,40 @@ class SrsImportInfoHandler(MigakuHTTPHandler):
 
         decks = []
 
-        # [[deckId, noteTypeId, cardTypeIdx]]
+        # [[deckId, noteTypeId, cardTypeIdx, card count]]
         raw_deck_card_types = col.db.all(
-            """
-            SELECT DISTINCT
-                cards.did, notes.mid, cards.ord
+            f"""
+            SELECT
+                {HOME_DECK_SQL} AS home_deck, notes.mid, c.ord, count()
             FROM
-                cards
+                cards AS c
             LEFT OUTER JOIN
                 notes
             ON
-                cards.nid = notes.id
+                c.nid = notes.id
+            GROUP BY
+                home_deck, notes.mid, c.ord
         """
         )
 
         deck_note_types = defaultdict(set)
         deck_card_ords = defaultdict(set)
+        deck_card_counts = defaultdict(int)
 
-        for deckId, noteTypeId, cardTypeOrd in raw_deck_card_types:
+        for deckId, noteTypeId, cardTypeOrd, count in raw_deck_card_types:
+            deck_card_counts[deckId] += count
             deck_note_types[deckId].add(noteTypeId)
             deck_card_ords[(deckId, noteTypeId)].add(cardTypeOrd)
 
         for deck_info in col.decks.all_names_and_ids(
-            skip_empty_default=True, include_filtered=False
+            skip_empty_default=False, include_filtered=False
         ):
             deck_id = deck_info.id
             deck_name = deck_info.name
 
-            cids = col.decks.cids(deck_id, children=False)
-            card_count = len(cids)
+            # Anki's own check takes the Default deck for empty while a filtered deck holds its cards
+            if deck_id == DEFAULT_DECK_ID and not deck_card_counts[deck_id]:
+                continue
 
             card_types = []
 
@@ -91,7 +107,7 @@ class SrsImportInfoHandler(MigakuHTTPHandler):
                 {
                     "id": deck_id,
                     "name": deck_name.replace("::", " ➜ "),
-                    "cardCount": card_count,
+                    "cardCount": deck_card_counts[deck_id],
                     "cardTypes": card_types,
                 }
             )
@@ -284,7 +300,7 @@ class SrsImportHandler(MigakuHTTPHandler):
         free_trial_remaining_cards = data.get("freeTrialRemainingCards", 999999999)
         debug = data.get("debug", False)
 
-        card_ids = aqt.mw.col.findCards(f"did:{deck_id}")
+        card_ids = cards_of_deck(aqt.mw.col, deck_id)
 
         if is_free_trial:
             # If total cards are 50 or less, import them all
