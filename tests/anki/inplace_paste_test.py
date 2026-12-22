@@ -73,4 +73,16 @@ mime = QMimeData()
 mime.setUrls([QUrl("file:///a.mp3")])
 assert pasted() == ("[sound:a.mp3]", "")
 
+# Nothing to paste, as with an empty clipboard or data only another program understands
+evaluated = []
+editor.paste_handler = handler
+reviewer = object.__new__(editor.Reviewer)
+reviewer.web = types.SimpleNamespace(eval=evaluated.append)
+mime = QMimeData()
+editor.handle_js_message((False, None), "inplace-paste", reviewer)
+assert evaluated == [], evaluated
+mime.setText("a")
+editor.handle_js_message((False, None), "inplace-paste", reviewer)
+assert evaluated == ['inplace_pasteHTML("a", true, true, "a");'], evaluated
+
 print("in-place paste tests passed")

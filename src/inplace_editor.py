@@ -189,8 +189,9 @@ def handle_js_message(
         return (True, None)
 
     elif message == "inplace-paste":
-        js = "inplace_" + paste_handler.onPaste()
-        reviewer.web.eval(js)
+        paste = paste_handler.onPaste()
+        if paste:
+            reviewer.web.eval("inplace_" + paste)
         return (True, None)
 
     return handled
@@ -246,7 +247,7 @@ class PasteHandler:
         self.mw = mw
 
     def onPaste(self) -> None:
-        return self._onPaste(QClipboard.Clipboard)
+        return self._onPaste(QClipboard.Mode.Clipboard)
 
     def _wantsExtendedPaste(self) -> bool:
         strip_html = self.mw.col.get_config_bool(Config.Bool.PASTE_STRIPS_FORMATTING)
