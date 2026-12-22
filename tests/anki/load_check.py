@@ -45,8 +45,11 @@ def check():
         except Exception as error:
             result = {"error": repr(error)}
             time.sleep(0.5)
-    with open(os.environ["MIGAKU_LOAD_CHECK_RESULT"], "w") as file:
+    # The file appears under its real name only once it is complete, because whoever waits for it reads it straight away.
+    result_path = os.environ["MIGAKU_LOAD_CHECK_RESULT"]
+    with open(result_path + ".part", "w") as file:
         json.dump(result, file)
+    os.replace(result_path + ".part", result_path)
     sys.stdout.flush()
     sys.stderr.flush()
     os._exit(0)
