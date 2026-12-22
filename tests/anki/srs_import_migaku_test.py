@@ -89,24 +89,36 @@ def check_imported(col, case):
     assert import_info_says_migaku(case), f"{case}: /srs-import-info calls it not Migaku"
 
 
-def import_info_says_migaku(case):
+def ask_import(path, request=None):
     """
-    Asks /srs-import-info for the decks, as Memory's import does, and returns whether it marks the card type Migaku.
+    Sends a request to one of the routes Memory's import uses, and returns the answer.
     """
 
     async def ask():
-        application = tornado.web.Application([("/srs-import-info", srs_import.SrsImportInfoHandler)], connection=None)
+        application = tornado.web.Application(
+            [("/srs-import-info", srs_import.SrsImportInfoHandler), ("/srs-import", srs_import.SrsImportHandler)],
+            connection=None,
+        )
         server = application.listen(0, address="127.0.0.1")
         (sock,) = server._sockets.values()
         try:
             response = await tornado.httpclient.AsyncHTTPClient().fetch(
-                f"http://127.0.0.1:{sock.getsockname()[1]}/srs-import-info"
+                f"http://127.0.0.1:{sock.getsockname()[1]}{path}",
+                method="GET" if request is None else "POST",
+                body=None if request is None else json.dumps(request),
             )
         finally:
             server.stop()
         return json.loads(response.body)
 
-    decks = {deck["name"]: deck for deck in asyncio.run(ask())["decks"]}
+    return asyncio.run(ask())
+
+
+def import_info_says_migaku(case):
+    """
+    Returns whether /srs-import-info marks the card type Migaku.
+    """
+    decks = {deck["name"]: deck for deck in ask_import("/srs-import-info")["decks"]}
     [card_type] = decks["Japanese"]["cardTypes"]
     assert card_type["name"].startswith("Migaku Japanese"), (case, card_type)
     return card_type["isMigaku"]
@@ -239,6 +251,58 @@ for due_in, steps, relearning_steps, expected in (
     names = [step.__name__ for step in steps]
     assert days_until_due(due_in, steps, relearning_steps) == expected, (due_in, names, relearning_steps, expected)
 migaku_day._now = real_now
+
+
+# A deck is offered and imported with all its cards, also those a filtered deck holds at the moment.
+def import_deck(deck, offset=0, limit=100):
+    request = {
+        "deckId": deck["id"],
+        "offset": offset,
+        "limit": limit,
+        "lang": "ja",
+        "mappings": [],
+        "cardTypes": [SENTENCE_CARD],
+        "userToken": "",
+        "srsToday": 1000,
+    }
+    return ask_import("/srs-import", request)
+
+
+# Nothing is uploaded or parsed here
+aqt.mw.migaku_connection = types.SimpleNamespace(is_connected=lambda: False)
+[offered] = ask_import("/srs-import-info")["decks"]
+assert (offered["name"], offered["cardCount"]) == ("Japanese", col.card_count()), offered
+assert [card_type["isMigaku"] for card_type in offered["cardTypes"]] == [True], offered
+whole = import_deck(offered)
+assert whole["count"] == len(whole["cards"]) == col.card_count(), whole["count"]
+in_parts = import_deck(offered, 0, 7)["cards"] + import_deck(offered, 7)["cards"]
+assert in_parts == whole["cards"], "a deck imported in parts has every card once"
+
+# It is offered the same way when a filtered deck holds all its cards
+for deck in col.decks.all_names_and_ids():
+    if col.decks.is_filtered(deck.id):
+        col.sched.empty_filtered_deck(deck.id)
+# Unburied first, since Anki would leave the buried cards out of the new filtered deck
+col.sched.unbury_deck(offered["id"])
+everything = col.sched.get_or_create_filtered_deck(0)
+everything.name = "Everything"
+everything.config.search_terms[0].search = "deck:Japanese"
+everything.config.search_terms[0].limit = 1000
+col.sched.add_or_update_filtered_deck(everything)
+assert col.db.scalar("SELECT count() FROM cards WHERE did = ?", offered["id"]) == 0
+assert ask_import("/srs-import-info")["decks"] == [offered]
+
+# Anki takes the Default deck for empty then. Without any card it is not offered, as above.
+col.sched.empty_filtered_deck(col.decks.id_for_name("Everything"))
+col.set_deck(col.find_cards("deck:Japanese")[:2], 1)
+everything = col.sched.get_or_create_filtered_deck(col.decks.id_for_name("Everything"))
+everything.config.search_terms[0].search = "deck:Default"
+col.sched.add_or_update_filtered_deck(everything)
+assert col.db.scalar("SELECT count() FROM cards WHERE did = 1") == 0
+assert {deck["name"]: deck["cardCount"] for deck in ask_import("/srs-import-info")["decks"]} == {
+    "Default": 2,
+    "Japanese": offered["cardCount"] - 2,
+}
 
 # Anything else after the language's fields is not a Migaku note type, as before.
 note_type = col.models.by_name("Migaku Japanese")
