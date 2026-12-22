@@ -260,15 +260,15 @@ class PasteHandler:
         html, internal = self._processMime(mime, extended)
         if not html:
             return
-        return self.doPaste(html, internal, extended)
+        return self.doPaste(html, internal, extended, mime.text() if mime.hasFormat("text/plain") else "")
 
-    def doPaste(self, html: str, internal: bool, extended: bool = False) -> None:
+    def doPaste(self, html: str, internal: bool, extended: bool = False, text: str = "") -> None:
         html = self._pastePreFilter(html, internal)
         if extended:
             ext = "true"
         else:
             ext = "false"
-        return f"pasteHTML({json.dumps(html)}, {json.dumps(internal)}, {ext});"
+        return f"pasteHTML({json.dumps(html)}, {json.dumps(internal)}, {ext}, {json.dumps(text)});"
 
     # returns (html, isInternal)
     def _processMime(self, mime: QMimeData, extended: bool = False) -> Tuple[str, bool]:
