@@ -2,6 +2,7 @@ from anki.buildinfo import version
 from aqt.qt import *
 from .util import show_msg_box
 from . import config
+from .supported_versions import TESTED_FROM, TESTED_UNTIL, display, parse
 from enum import Enum
 
 # This can be used when older versions continue to be supported
@@ -13,10 +14,7 @@ recommended_version = ".".join(str(x) for x in recommended_version_tuple)
 recommended_version_lower = ".".join(str(x) for x in recommended_version_lower_tuple)
 
 # Current recommended version using Anki's year.month.patch versioning scheme
-new_recommended_version_tuple = (26, 8, 1)
-new_recommended_version = (
-    f"{new_recommended_version_tuple[0]}.{new_recommended_version_tuple[1]:02d}.{new_recommended_version_tuple[2]}"
-)
+new_recommended_version = display(TESTED_UNTIL)
 
 
 class VersionState(Enum):
@@ -27,31 +25,22 @@ class VersionState(Enum):
 
 
 def get_state() -> VersionState:
-    try:
-        version_tuple = tuple(int(x) for x in version.split("."))
-    except ValueError:
+    version_tuple = parse(version)
+    if version_tuple is None:
         return VersionState.UNKNOWN
 
-    major, minor, *rest = version_tuple
-
-    if major <= 2:
+    if version_tuple[0] <= 2:
         # Old versioning scheme
         # Major, minor, patch are all breaking
-        if version_tuple < recommended_version_lower_tuple:
-            return VersionState.LOWER
-
-        if version_tuple > recommended_version_tuple:
-            return VersionState.HIGHER
+        lowest, highest = recommended_version_lower_tuple, recommended_version_tuple
     else:
-        # New versioning scheme
-        patch = rest[0] if rest else 0
-        new_version_tuple = (major, minor, patch)
+        lowest, highest = TESTED_FROM, TESTED_UNTIL
 
-        if new_version_tuple < new_recommended_version_tuple:
-            return VersionState.LOWER
+    if version_tuple < lowest:
+        return VersionState.LOWER
 
-        if new_version_tuple > new_recommended_version_tuple:
-            return VersionState.HIGHER
+    if version_tuple > highest:
+        return VersionState.HIGHER
 
     return VersionState.OK
 
