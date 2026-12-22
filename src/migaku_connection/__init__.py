@@ -80,12 +80,19 @@ def with_connector_msg_callback(func):
 
         kwargs["msg_id"] = msg_id
 
-        if self.connector:
+        connected = self.connector is not None
+        if connected:
             func(self, *args, **kwargs)
         else:
-            msg_handler.error("Browser Extension is not connected.")
+            # Answered below, so its timeout must find nothing left to answer a second time.
+            del self.msg_handlers[msg_id]
 
         self.connector_lock.unlock()
+
+        # The caller's error callback can open a message box, which would keep the lock and stall the server thread,
+        # or take the lock again and deadlock, so it runs only once the lock is free.
+        if not connected:
+            msg_handler.error("Browser Extension is not connected.")
 
     return decorated
 
@@ -196,21 +203,28 @@ class MigakuConnection(QObject):
 
     def _unset_connector(self, connector):
         self.connector_lock.lock()
-        if self.connector == connector:
-            self.connector = None
-            logger.info("Browser extension WebSocket disconnected")
-            for msg_handler in self.msg_handlers.values():
-                msg_handler.error("Browser Extension disconnected.")
-            self.disconnected.emit()
-        self.connector_lock.unlock()
+        # A caller's error callback that raises must not leave the lock held, or the next request freezes Anki.
+        try:
+            if self.connector == connector:
+                self.connector = None
+                logger.info("Browser extension WebSocket disconnected")
+                for msg_handler in self.msg_handlers.values():
+                    msg_handler.error("Browser Extension disconnected.")
+                # Each request has had its answer, so its timeout must not answer it a second time.
+                self.msg_handlers.clear()
+                self.disconnected.emit()
+        finally:
+            self.connector_lock.unlock()
 
     def _msg_request_timed_out(self, msg_id):
         self.connector_lock.lock()
-        if msg_id in self.msg_handlers:
-            msg_handler = self.msg_handlers[msg_id]
-            del self.msg_handlers[msg_id]
-            msg_handler.timeout("Request timed out.")
-        self.connector_lock.unlock()
+        try:
+            if msg_id in self.msg_handlers:
+                msg_handler = self.msg_handlers[msg_id]
+                del self.msg_handlers[msg_id]
+                msg_handler.timeout("Request timed out.")
+        finally:
+            self.connector_lock.unlock()
 
     def _recv_data(self, data):
         if "id" in data and "msg" in data:

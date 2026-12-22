@@ -81,6 +81,15 @@ class CardReceiver(MigakuHTTPHandler):
                 else ""
             )
 
+        if is_blank(note.values()):
+            logger.warning("Card creation refused: the card is empty")
+            aqt.mw.taskman.run_on_main(
+                lambda: aqt.utils.tooltip("Could not create Migaku Card: The card is empty.")
+            )
+            self.set_status(400)
+            self.finish({"success": False, "error": "The card is empty."})
+            return
+
         note.tags = info["tags"]
         note.model()["did"] = int(info["deck_id"])
 
@@ -101,3 +110,10 @@ class CardReceiver(MigakuHTTPHandler):
                 }
             )
         )
+
+
+def is_blank(fields) -> bool:
+    """
+    Whether every field is empty or whitespace, which Anki would still add as a note that shows nothing.
+    """
+    return not any(html.strip() for html in fields)

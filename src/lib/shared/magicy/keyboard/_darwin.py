@@ -30,7 +30,6 @@ import Quartz
 
 from magicy._util.darwin import (
     get_unicode_to_keycode_map,
-    keycode_context,
     ListenerMixin,
 )
 from magicy._util.darwin_vks import SYMBOLS
@@ -209,6 +208,8 @@ class Controller(_base.Controller):
             )
 
 
+# The listener reads no keyboard layout: it takes each key's text from the event, and macOS stops the app when its input
+# source API runs on the listener's own thread.
 class Listener(ListenerMixin, _base.Listener):
     #: The events that we listen to
     _EVENTS = (
@@ -244,16 +245,7 @@ class Listener(ListenerMixin, _base.Listener):
     def __init__(self, *args, **kwargs):
         super(Listener, self).__init__(*args, **kwargs)
         self._flags = 0
-        self._context = None
         self._intercept = self._options.get("intercept", None)
-
-    def _run(self):
-        with keycode_context() as context:
-            self._context = context
-            try:
-                super(Listener, self)._run()
-            finally:
-                self._context = None
 
     def _handle_event(self, _proxy, event_type, event, _refcon):
         # Convert the event to a KeyCode; this may fail, and in that case we
