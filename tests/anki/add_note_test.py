@@ -140,6 +140,22 @@ async def check_write_failure():
     assert code == 500 and body == {"error": "write_failed"}, (code, body)
 
 
+async def check_deck_read_failure():
+    # Reading the decks comes after the note is saved and Anki's screens are told, so a failure there costs neither.
+    home_decks = handler.home_decks
+    handler.home_decks = lambda *args: (_ for _ in ()).throw(RuntimeError("database locked"))
+    notices.clear()
+    try:
+        code, body = await post(request(guid="guid-decks", tags=[]))
+    finally:
+        handler.home_decks = home_decks
+    assert code == 200 and body == {"error": "write_failed"}, (code, body)
+    assert notes_with_guid("guid-decks") == 1 and len(notices) == 1 and notices[0].study_queues, notices
+    # Sending the note again finds it.
+    code, body = await post(request(guid="guid-decks", tags=[]))
+    assert code == 200 and body["created"] is False and body["decks"] == [{"id": words, "name": "Words"}], (code, body)
+
+
 async def check_guard():
     # The route answers only this computer and Migaku's clients, and writes nothing for anyone else.
     notes_before = col.note_count()
@@ -159,6 +175,7 @@ async def check():
     code, body = await post(request())
     assert code == 200, (code, body)
     assert body["created"] is True and body["filledFields"] == ["Front", "Back"], body
+    assert body["decks"] == [{"id": words, "name": "Words"}], body
     note = note_by_guid("guid-1")
     assert note.id == body["noteId"], body
     assert note["Front"] == '学ぶ<img src="word_1.png">' and note["Back"] == "[sound:word_1.mp3]", note.fields
@@ -178,7 +195,13 @@ async def check():
     notices.clear()
     code, body = await post(request())
     assert code == 200, (code, body)
-    assert body == {"noteId": note.id, "created": False, "changed": True, "filledFields": ["Back"]}, body
+    assert body == {
+        "noteId": note.id,
+        "created": False,
+        "changed": True,
+        "filledFields": ["Back"],
+        "decks": [{"id": words, "name": "Words"}],
+    }, body
     note = note_by_guid("guid-1")
     assert note["Front"] == "edited by the user" and note["Back"] == "[sound:word_1.mp3]", note.fields
     assert sorted(note.tags) == ["Migaku::card::42", "mine"], note.tags
@@ -238,7 +261,13 @@ async def check():
     col.add_note(from_phone, words)
     code, body = await post(request(guid="guid-77", tags=["Migaku::card::77"], fields={"Front": "other", "Back": "ねこ"}, media=[]))
     assert code == 200, (code, body)
-    assert body == {"noteId": from_phone.id, "created": False, "changed": True, "filledFields": ["Back"]}, body
+    assert body == {
+        "noteId": from_phone.id,
+        "created": False,
+        "changed": True,
+        "filledFields": ["Back"],
+        "decks": [{"id": words, "name": "Words"}],
+    }, body
     assert notes_with_guid("guid-77") == 0
     assert col.get_note(from_phone.id).tags == ["migaku::card::77"], col.get_note(from_phone.id).tags
     # The tag is matched whole, so card 7 is not card 77.
@@ -260,6 +289,8 @@ async def check():
     )
     assert code == 200, (code, body)
     assert body["created"] is False and body["filledFields"] == ["Back Extra"], body
+    # The answer names the deck the note is in, not the one the request asked for.
+    assert body["decks"] == [{"id": sentences, "name": "Sentences"}], body
     existing = note_by_guid("guid-2")
     assert existing.note_type()["id"] == cloze["id"], existing.note_type()["name"]
     assert {card.did for card in existing.cards()} == {sentences}, existing.cards()
@@ -423,6 +454,7 @@ async def main():
         await check()
         await check_guard()
         await check_write_failure()
+        await check_deck_read_failure()
     finally:
         server.stop()
 

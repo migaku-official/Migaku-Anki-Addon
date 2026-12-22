@@ -151,6 +151,21 @@ async def check():
         assert code == 400 and body == {"error": "invalid_request", "part": "name"}, (name, code, body)
     assert col.decks.id_for_name("blank") is None and col.decks.id_for_name("Japanese::blank") is None
 
+    # Asking without creating answers the deck Anki matches to the name, and a missing one as null, writing nothing.
+    decks_before = len(col.decks.all_names_and_ids())
+    code, body = await post("/anki-decks", {"name": "japanese::sent", "create": False})
+    assert code == 200 and body == {"deckId": sent, "name": "Japanese::Sent", "created": False}, (code, body)
+    code, body = await post("/anki-decks", {"name": "Japanese::Missing", "create": False})
+    assert code == 200 and body == {"deckId": None}, (code, body)
+    code, body = await post("/anki-decks", {"name": "Filtered", "create": False})
+    assert code == 400 and body == {"error": "deck_filtered"}, (code, body)
+    for create in (None, 0, "false"):
+        code, body = await post("/anki-decks", {"name": "Japanese::Missing", "create": create})
+        assert code == 400 and body == {"error": "invalid_request", "part": "create"}, (create, code, body)
+    assert len(col.decks.all_names_and_ids()) == decks_before
+    code, body = await post("/anki-decks", {"name": "Japanese::Explicit", "create": True})
+    assert code == 200 and body["created"] is True, (code, body)
+
     # A batch is written note by note, each note answered in order, and one note's problem stops none of the others.
     batch = [entry(1, schedule=REVIEW, deck_id=sent), entry(2, schedule=NEW, deck_id=sent), entry(3, deck_id=999), entry(4)]
     code, body = await post("/anki-add-note", {"notes": batch})

@@ -1,6 +1,6 @@
 import logging
 
-from .. import existing_notes
+from .. import card_notes, existing_notes
 from ..request_error import RequestError
 from .collection_handler import announce_changes
 from .limited_body import LimitedBodyHandler
@@ -10,6 +10,9 @@ logger = logging.getLogger("migaku.connection.existing_notes")
 
 # A search request holds a search and a limit, so anything larger is not one.
 MAX_SEARCH_BYTES = 64 * 1024
+
+# The GUIDs and tags of the most notes one request may ask for fit in this many times over.
+MAX_CARD_NOTES_BYTES = 1024 * 1024
 
 
 class FindNotesHandler(LimitedBodyHandler):
@@ -34,6 +37,32 @@ class FindNotesHandler(LimitedBodyHandler):
             self.finish(error.answer())
         except Exception:
             logger.exception("Failed to find notes")
+            self.set_status(500)
+            self.finish({"error": self.failure_code})
+
+
+class CardNotesHandler(LimitedBodyHandler):
+    """
+    Answers which Migaku cards already have a note, and the decks those notes are in, without writing anything.
+    """
+
+    failure_code = "read_failed"
+
+    def max_bytes(self):
+        return MAX_CARD_NOTES_BYTES
+
+    async def post(self):
+        body = self.body_within_limit()
+        if body is None:
+            return
+        try:
+            notes = card_notes.parse_card_notes_request(body)
+            await self.use_collection(lambda col: card_notes.find_card_notes(col, notes))
+        except RequestError as error:
+            self.set_status(error.status)
+            self.finish(error.answer())
+        except Exception:
+            logger.exception("Failed to find the notes of cards")
             self.set_status(500)
             self.finish({"error": self.failure_code})
 
