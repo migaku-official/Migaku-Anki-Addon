@@ -6,6 +6,7 @@ from collections import defaultdict
 import asyncio
 
 import aqt
+from anki.consts import QUEUE_TYPE_SUSPENDED
 from anki.decks import DEFAULT_DECK_ID
 
 from .migaku_http_handler import MigakuHTTPHandler
@@ -44,13 +45,16 @@ class SrsImportInfoHandler(MigakuHTTPHandler):
             self.finish("Collection not loaded")
             return
 
+        # Only on request, since released versions of Migaku fail on a field they do not know
+        with_suspended_counts = self.get_query_argument("withSuspendedCounts", "") == "1"
+
         decks = []
 
-        # [[deckId, noteTypeId, cardTypeIdx, card count]]
+        # [[deckId, noteTypeId, cardTypeIdx, card count, suspended card count]]
         raw_deck_card_types = col.db.all(
             f"""
             SELECT
-                {HOME_DECK_SQL} AS home_deck, notes.mid, c.ord, count()
+                {HOME_DECK_SQL} AS home_deck, notes.mid, c.ord, count(), sum(c.queue = {QUEUE_TYPE_SUSPENDED})
             FROM
                 cards AS c
             LEFT OUTER JOIN
@@ -65,9 +69,11 @@ class SrsImportInfoHandler(MigakuHTTPHandler):
         deck_note_types = defaultdict(set)
         deck_card_ords = defaultdict(set)
         deck_card_counts = defaultdict(int)
+        deck_suspended_counts = defaultdict(int)
 
-        for deckId, noteTypeId, cardTypeOrd, count in raw_deck_card_types:
+        for deckId, noteTypeId, cardTypeOrd, count, suspended_count in raw_deck_card_types:
             deck_card_counts[deckId] += count
+            deck_suspended_counts[deckId] += suspended_count
             deck_note_types[deckId].add(noteTypeId)
             deck_card_ords[(deckId, noteTypeId)].add(cardTypeOrd)
 
@@ -103,14 +109,15 @@ class SrsImportInfoHandler(MigakuHTTPHandler):
                         )
                         break
 
-            decks.append(
-                {
-                    "id": deck_id,
-                    "name": deck_name.replace("::", " ➜ "),
-                    "cardCount": deck_card_counts[deck_id],
-                    "cardTypes": card_types,
-                }
-            )
+            deck = {
+                "id": deck_id,
+                "name": deck_name.replace("::", " ➜ "),
+                "cardCount": deck_card_counts[deck_id],
+                "cardTypes": card_types,
+            }
+            if with_suspended_counts:
+                deck["suspendedCardCount"] = deck_suspended_counts[deck_id]
+            decks.append(deck)
 
         self.write({"decks": decks})
 
@@ -297,12 +304,17 @@ class SrsImportHandler(MigakuHTTPHandler):
         user_token = data["userToken"]
         srs_today = data["srsToday"]
         is_free_trial = data.get("isFreeTrial", False)
-        free_trial_remaining_cards = data.get("freeTrialRemainingCards", 999999999)
+        # Below 0 once a batch went past the end of the trial
+        free_trial_remaining_cards = max(0, data.get("freeTrialRemainingCards", 999999999))
         debug = data.get("debug", False)
 
         card_ids = cards_of_deck(aqt.mw.col, deck_id)
 
         if is_free_trial:
+            # Suspended cards are not imported, so they would use up the trial's cards for nothing
+            suspended = set(aqt.mw.col.db.list(f"SELECT id FROM cards WHERE queue = {QUEUE_TYPE_SUSPENDED}"))
+            card_ids = [card_id for card_id in card_ids if card_id not in suspended]
+
             # If total cards are 50 or less, import them all
             if len(card_ids) <= 50:
                 limit = min(len(card_ids), free_trial_remaining_cards)
@@ -322,15 +334,9 @@ class SrsImportHandler(MigakuHTTPHandler):
 
                 total_cards = sum(len(cards) for cards in cards_by_type.values())
                 total_slots = min(50, free_trial_remaining_cards)
-                cards_to_import = {}
+                cards_to_import = {ctype: 0 for ctype in cards_by_type}
 
-                # First, guarantee at least one slot for each card type
-                for ctype in cards_by_type:
-                    if len(cards_by_type[ctype]) > 0:
-                        cards_to_import[ctype] = 1
-                        total_slots -= 1
-
-                # Distribute remaining slots among card types
+                # Give each card type one slot per round, the largest first, until none are left
                 while total_slots > 0:
                     for ctype in sorted(
                         cards_to_import,
@@ -412,9 +418,11 @@ class SrsImportHandler(MigakuHTTPHandler):
         card_infos = [ci for ci in card_infos if ci]
         t_cards = time.time() - t0
 
-        # Get the deck name
-        deck_name = aqt.mw.col.decks.get(deck_id, default=False)["name"]
-        deck_name = deck_name.replace("::", " ➜ ")
+        # A batch without cards has no name, so Migaku skips it. With a name, Migaku would make an empty deck, and in a
+        # free trial it would fail on adding no cards.
+        deck_name = None
+        if card_infos:
+            deck_name = aqt.mw.col.decks.get(deck_id, default=False)["name"].replace("::", " ➜ ")
 
         response = {
             "count": len(card_ids),
