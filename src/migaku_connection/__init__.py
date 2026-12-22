@@ -8,8 +8,6 @@ import aqt
 import anki.buildinfo
 from aqt.qt import *
 
-from ..util import DEFAULT_PORT
-
 from .migaku_connector import MigakuConnector
 from . import request_guard
 from .server_thread import MigakuServerThread
