@@ -186,8 +186,9 @@
     display: none;
 }
 
+/* Keeps its space while hidden, so the text does not move when it shows. */
 .reading-hover:not(.active) rt {
-    display: none;
+    visibility: hidden;
 }
 
 

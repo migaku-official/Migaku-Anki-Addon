@@ -340,6 +340,7 @@ The card-specific suites are:
 | `tests/card-cosmetics.test.js` | Shared light/dark surface and layout tokens in rendered cards |
 | `tests/card-preview-server.test.js` | Lab shell, preview route, state parameters, and invalid-input responses |
 | `tests/card-hover-layout.test.js` | Browser layout stability, audio-count control behavior, mobile control visibility, native Japanese reading layout, and WebKit fallback markup selection |
+| `tests/card-readings.test.js` | Which text each Japanese reading stands over, and text staying in place when a reading shows on hover |
 
 `run-tests.sh` invokes the same complete npm test command. The pre-push workflow can therefore continue using the repository's shell runner.
 

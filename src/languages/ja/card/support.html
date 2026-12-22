@@ -252,11 +252,17 @@
       let ret = []
 
       // without workarounds for missing spaces: /{([^]*?)}|((\S*)\[(.*?)\](\S*))|([^ {]+)/gm
-      const syntax_re = /{([^]*?)}|(([^\[\]\s\{\}　]*)\[(.*?)\]([^\[\]\s\{\}　]*))|([^ \u00A0{　]+)/gm
+      // Letters of any script, numbers, and signs that are read as part of a word, such as "2022年", "20℃" or "すゝめ".
+      // Kanji radicals (U+2E80 to U+2FD5) are not letters in Unicode.
+      const word_chars = '\\p{L}\\p{M}\\p{N}\\u2E80-\\u2FD5%％℃・･゠'
 
-      const ja_text_re = new RegExp(
-        /[\u3041-\u3096\u30A0-\u30FF\u3400-\u4DB5\u4E00-\u9FCB\uF900-\uFA6A\u2E80-\u2FD5\uFF65-\uFF9F\々]/m
+      const syntax_re = new RegExp(
+        `\\{([^]*?)\\}|(([^\\[\\]\\s\\{\\}]*)\\[(.*?)\\]([${word_chars}]*))|([^\\S \\u00A0\\u3000]|[^\\s\\{]+)`,
+        'gmu'
       )
+
+      // The word right before a bracket, with the separators inside a number such as "3.5%" or "10:30"
+      const word_re = new RegExp(`(?:\\p{N}+[.,:/．，：／](?=\\p{N}))*[${word_chars}]*$`, 'u')
 
       var match
       do {
@@ -282,23 +288,16 @@
             const pitch_accents = pitch_accent_parts.split(',')
 
             const pre_text_match = match[3]
+            const word_start = pre_text_match.search(word_re)
 
-            let i = pre_text_match.length
-            while (i > 0) {
-              if (!ja_text_re.test(pre_text_match[i - 1])) {
-                break
-              }
-              i--
-            }
-
-            if (i > 0) {
+            if (word_start > 0) {
               ret.push({
                 type: 'plain',
-                text: pre_text_match.substring(0, i),
+                text: pre_text_match.substring(0, word_start),
               })
             }
 
-            const pre_text = pre_text_match.substring(i)
+            const pre_text = pre_text_match.substring(word_start)
 
             ret.push({
               type: 'syntax',
