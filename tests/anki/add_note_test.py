@@ -215,6 +215,7 @@ async def check():
 
     # Nothing to fill and no tag missing leaves the note alone and sends no change notice.
     notices.clear()
+    note = col.get_note(note.id)
     modified = (note.mod, note.usn)
     code, body = await post(request())
     assert code == 200 and body["changed"] is False and body["filledFields"] == [], (code, body)
