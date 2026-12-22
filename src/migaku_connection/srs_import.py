@@ -6,6 +6,7 @@ from collections import defaultdict
 import asyncio
 
 import aqt
+from anki.consts import QUEUE_TYPE_SUSPENDED
 from anki.decks import DEFAULT_DECK_ID
 
 from .migaku_http_handler import MigakuHTTPHandler
@@ -44,13 +45,16 @@ class SrsImportInfoHandler(MigakuHTTPHandler):
             self.finish("Collection not loaded")
             return
 
+        # Only on request, since released versions of Migaku fail on a field they do not know
+        with_suspended_counts = self.get_query_argument("withSuspendedCounts", "") == "1"
+
         decks = []
 
-        # [[deckId, noteTypeId, cardTypeIdx, card count]]
+        # [[deckId, noteTypeId, cardTypeIdx, card count, suspended card count]]
         raw_deck_card_types = col.db.all(
             f"""
             SELECT
-                {HOME_DECK_SQL} AS home_deck, notes.mid, c.ord, count()
+                {HOME_DECK_SQL} AS home_deck, notes.mid, c.ord, count(), sum(c.queue = {QUEUE_TYPE_SUSPENDED})
             FROM
                 cards AS c
             LEFT OUTER JOIN
@@ -65,9 +69,11 @@ class SrsImportInfoHandler(MigakuHTTPHandler):
         deck_note_types = defaultdict(set)
         deck_card_ords = defaultdict(set)
         deck_card_counts = defaultdict(int)
+        deck_suspended_counts = defaultdict(int)
 
-        for deckId, noteTypeId, cardTypeOrd, count in raw_deck_card_types:
+        for deckId, noteTypeId, cardTypeOrd, count, suspended_count in raw_deck_card_types:
             deck_card_counts[deckId] += count
+            deck_suspended_counts[deckId] += suspended_count
             deck_note_types[deckId].add(noteTypeId)
             deck_card_ords[(deckId, noteTypeId)].add(cardTypeOrd)
 
@@ -103,14 +109,15 @@ class SrsImportInfoHandler(MigakuHTTPHandler):
                         )
                         break
 
-            decks.append(
-                {
-                    "id": deck_id,
-                    "name": deck_name.replace("::", " ➜ "),
-                    "cardCount": deck_card_counts[deck_id],
-                    "cardTypes": card_types,
-                }
-            )
+            deck = {
+                "id": deck_id,
+                "name": deck_name.replace("::", " ➜ "),
+                "cardCount": deck_card_counts[deck_id],
+                "cardTypes": card_types,
+            }
+            if with_suspended_counts:
+                deck["suspendedCardCount"] = deck_suspended_counts[deck_id]
+            decks.append(deck)
 
         self.write({"decks": decks})
 

@@ -304,6 +304,16 @@ assert {deck["name"]: deck["cardCount"] for deck in ask_import("/srs-import-info
     "Japanese": offered["cardCount"] - 2,
 }
 
+# Suspended cards are left out of an import, and a client that asks is told how many each deck has.
+col.sched.suspend_cards(col.find_cards("deck:Default"))
+counts = {
+    deck["name"]: (deck["cardCount"], deck["suspendedCardCount"])
+    for deck in ask_import("/srs-import-info?withSuspendedCounts=1")["decks"]
+}
+assert counts == {"Default": (2, 2), "Japanese": (offered["cardCount"] - 2, 0)}, counts
+# Versions of Migaku that do not ask refuse an answer with a field they do not know
+assert all("suspendedCardCount" not in deck for deck in ask_import("/srs-import-info")["decks"])
+
 # Anything else after the language's fields is not a Migaku note type, as before.
 note_type = col.models.by_name("Migaku Japanese")
 col.models.add_field(note_type, col.models.new_field("My Notes"))
