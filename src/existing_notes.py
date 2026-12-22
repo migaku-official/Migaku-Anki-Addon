@@ -13,6 +13,7 @@ from anki.collection import Collection
 from anki.errors import InvalidInput, NotFoundError, SearchError
 
 from . import add_note
+from .card_notes import home_decks
 from .request_error import RequestError, invalid, json_object
 
 DEFAULT_FOUND = 20
@@ -44,21 +45,17 @@ def find_notes(col: Collection, search, limit):
         note_ids = col.find_notes(search, order="n.mod desc, n.id desc")
     except (InvalidInput, SearchError) as error:
         raise RequestError(400, "invalid_search", message=str(error))
-    return {"notes": [_found(col, col.get_note(note_id)) for note_id in note_ids[:limit]]}
+    note_ids = note_ids[:limit]
+    decks = home_decks(col, note_ids)
+    return {"notes": [_found(col.get_note(note_id), decks[note_id]) for note_id in note_ids]}
 
 
-def _found(col: Collection, note):
-    deck_ids = []
-    for card in sorted(note.cards(), key=lambda card: card.ord):
-        deck_id = card.odid or card.did
-        if deck_id not in deck_ids:
-            deck_ids.append(deck_id)
-    decks = [(deck_id, col.decks.get(deck_id, default=False)) for deck_id in deck_ids]
+def _found(note, decks):
     return {
         "noteId": note.id,
         "noteTypeId": note.mid,
         "modified": note.mod * 1000,
-        "decks": [{"id": deck_id, "name": deck["name"]} for deck_id, deck in decks if deck],
+        "decks": decks,
         "fields": [{"name": name, "html": html} for name, html in note.items()],
     }
 

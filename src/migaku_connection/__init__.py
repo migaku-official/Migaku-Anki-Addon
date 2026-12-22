@@ -18,7 +18,7 @@ from .card_receiver import CardReceiver
 from .program_manager import ProgramManager
 from .review_data_handlers import DecksHandler, ReviewDaysHandler, ReviewedCardsHandler
 from .add_note_handler import AddNoteHandler
-from .existing_notes_handlers import FindNotesHandler, FillNoteHandler
+from .existing_notes_handlers import CardNotesHandler, FindNotesHandler, FillNoteHandler
 from . import sync_status
 from .srs_import import (
     SrsCheckHandler,
@@ -143,6 +143,7 @@ class MigakuConnection(QObject):
         ("/anki-reviewed-cards", ReviewedCardsHandler),
         ("/anki-review-days", ReviewDaysHandler),
         ("/anki-add-note", AddNoteHandler),
+        ("/anki-card-notes", CardNotesHandler),
         ("/anki-find-notes", FindNotesHandler),
         ("/anki-fill-note", FillNoteHandler),
     ]

@@ -11,6 +11,8 @@ from collections import defaultdict
 
 from anki.collection import Collection
 
+from .card_tag import CARD_TAG_PATTERN
+
 MAX_PICKS = 500
 MAX_PICK_TAGS = 10
 # How many tags the picks of one request can name together, a list several picks share counted once. Each is compared
@@ -24,9 +26,8 @@ NOT_IN_A_TAG = re.compile(r"[\s\0\ud800-\udfff]")
 # A card sitting in a filtered deck belongs to its home deck, because that is the deck the user picked.
 HOME_DECK_SQL = "CASE WHEN c.odid != 0 THEN c.odid ELSE c.did END"
 
-# A note made from a Migaku card carries `Migaku::card::<cardId>`. Anki stores a note's tags between spaces and finds them
-# without case. LIKE does that for the letters a to z, the only ones in Migaku's tags.
-MIGAKU_NOTE_PATTERN = "% Migaku::card::%"
+# Whether note `n` is one of Migaku's own. REGEXP is Anki's, in the syntax of Rust's regex crate.
+MIGAKU_NOTE_SQL = f"n.tags REGEXP '(?i-u) {CARD_TAG_PATTERN} '"
 
 # Stands for every deck among a query's picks. No deck has a negative id.
 ANY_DECK = -1
@@ -65,7 +66,7 @@ class PickLookup:
     JOIN_SQL = f"""
         (
             ({HOME_DECK_SQL}, n.mid, tag_lists.id) IN picks
-            OR ({ANY_DECK}, n.mid, tag_lists.id) IN picks
+            OR (({ANY_DECK}, n.mid, tag_lists.id) IN picks AND {MIGAKU_NOTE_SQL})
         )
         AND NOT EXISTS (
             SELECT 1 FROM list_tags
@@ -77,9 +78,10 @@ class PickLookup:
         lists = {}
         self._places = defaultdict(list)
         for place, pick in found.items():
-            list_id = lists.setdefault(_tag_patterns(pick), len(lists))
+            # Picks in one deck and in every deck never share a list, since only the latter need Migaku's own notes.
+            list_id = lists.setdefault((_deck_key(pick) == ANY_DECK, _tag_patterns(pick["tags"])), len(lists))
             self._places[_deck_key(pick), pick["noteTypeId"], list_id].append(place)
-        tags = [(list_id, pattern) for patterns, list_id in lists.items() for pattern in patterns]
+        tags = [(list_id, pattern) for (_, patterns), list_id in lists.items() for pattern in patterns]
         self.with_sql = f"""
             WITH picks(deck_id, note_type_id, list_id) AS ({_rows_sql(self._places, 3)}),
             tag_lists(id) AS ({_rows_sql(lists, 1)}),
@@ -109,15 +111,15 @@ def tagged_sql(tag):
     Whether note `n` is one of Migaku's own and carries `tag`, as SQL with its parameters: the notes a pick without a
     deck that names the tag covers.
     """
-    patterns = _tag_patterns({"deckId": None, "tags": [tag]})
-    return " AND ".join("n.tags LIKE ? ESCAPE '\\'" for _ in patterns), patterns
+    return f"n.tags LIKE ? ESCAPE '\\' AND {MIGAKU_NOTE_SQL}", _tag_patterns([tag])
 
 
-def _tag_patterns(pick):
-    patterns = {f"% {_escape_like(tag)} %" for tag in pick["tags"]}
-    if pick["deckId"] is None:
-        patterns.add(MIGAKU_NOTE_PATTERN)
-    return tuple(sorted(patterns))
+def _tag_patterns(tags):
+    """
+    The LIKE pattern of each tag. Anki stores a note's tags between spaces and finds them without case. LIKE does that
+    for the letters a to z, the only ones in Migaku's tags.
+    """
+    return tuple(sorted({f"% {_escape_like(tag)} %" for tag in tags}))
 
 
 def _deck_key(pick):

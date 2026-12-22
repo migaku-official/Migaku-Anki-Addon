@@ -19,6 +19,7 @@ from anki.cards import FSRSMemoryState
 from anki.collection import Collection
 from anki.notes import Note
 
+from .card_notes import existing_note_ids, parse_guid_and_tags
 from .empty_field import is_empty_field
 from .migaku_day import due_in_anki
 from .request_error import RequestError, invalid, json_object
@@ -28,9 +29,6 @@ MAX_NOTES = 100
 
 # Core names a file after the last part of its Migaku media id: letters, digits, "-" and "_", then the extension.
 MEDIA_FILE_NAME = re.compile(r"[\w-]{1,60}\.[a-z0-9]{2,5}")
-
-# Every Migaku note carries the card's tag, which finds the note when another app added it with a GUID of its own.
-CARD_TAG = re.compile(r"Migaku::card::\d+")
 
 # The largest id Anki stores.
 MAX_ID = 2**63 - 1
@@ -66,12 +64,7 @@ def _parse_note(entry, prefix) -> dict:
     note = entry.get("note")
     if not isinstance(note, dict):
         raise invalid(prefix + "note")
-    guid = note.get("guid")
-    if not isinstance(guid, str) or not guid:
-        raise invalid(prefix + "note.guid")
-    tags = note.get("tags", [])
-    if not isinstance(tags, list) or not all(isinstance(tag, str) and tag and not re.search(r"\s", tag) for tag in tags):
-        raise invalid(prefix + "note.tags")
+    guid, tags = parse_guid_and_tags(note, prefix + "note.")
     return {
         "deck_id": deck_id,
         "note_type_id": note_type_id,
@@ -163,8 +156,8 @@ def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media, 
     Adds the note, or fills the note the card already has, and writes the media files the written fields use.
     Returns the answer and Anki's record of what changed, which is None when nothing did.
 
-    A card's note is the one with its GUID, or else the one with its card tag. That note keeps its deck, note type
-    and the schedule of its cards, gets the given fields that are empty, and gains any tags it lacks.
+    A card's existing note keeps its deck, note type and the schedule of its cards, gets the given fields that are
+    empty, and gains any tags it lacks.
 
     A new note's cards take `schedule` when there is one, and adding the note and its schedule is one step in Anki's
     Undo.
@@ -293,12 +286,7 @@ def _answer(note, created, changed, filled):
 
 
 def _existing_note(col: Collection, guid, tags):
-    note_id = col.db.scalar("SELECT id FROM notes WHERE guid = ?", guid)
-    if note_id is None:
-        card_tag = next((tag for tag in tags if CARD_TAG.fullmatch(tag)), None)
-        if card_tag is not None:
-            # Anki stores a note's tags between spaces and compares tags without case, as LIKE does.
-            note_id = col.db.scalar("SELECT id FROM notes WHERE tags LIKE ? ORDER BY id LIMIT 1", f"% {card_tag} %")
+    note_id = existing_note_ids(col, [(guid, tags)])[0]
     return None if note_id is None else col.get_note(note_id)
 
 

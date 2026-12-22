@@ -81,7 +81,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 ```
 
 - A pick with a `deckId` matches cards by deck (or home deck) and note type. Subdecks are not included.
-- A pick without a `deckId` matches Migaku's own notes of its note type in every deck, those with a `Migaku::card::<cardId>` tag. Notes made by add-ons before 1.0, and notes the user already had that Migaku only filled, carry no such tag.
+- A pick without a `deckId` matches Migaku's own notes of its note type in every deck, those with a `Migaku::card::<cardId>` tag whose id is all digits. Notes made by add-ons before 1.0, and notes the user already had that Migaku only filled, carry no such tag.
 - A pick can name up to 10 `tags`, such as `"tags": ["Migaku::language::ja"]`, and then matches only notes that carry all of them. They are whole tags of up to 200 characters, without spaces. The letters a to z match in either case, and every other character has to be the same. The picks of one request can name up to 20 tags together, where a list that several picks share counts once.
 - A card that belongs to several picks is returned once, with the picked fields of all of them. `picks` holds the places of those picks in the request's list, counted from 0.
 - `deckId` is the card's deck, or its home deck while it sits in a filtered one.

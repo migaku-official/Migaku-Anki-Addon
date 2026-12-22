@@ -341,11 +341,14 @@ crammed = add_tagged(basic, other, ["Migaku::card::4"], 50004, Front="鳥", Back
 col.db.execute("UPDATE cards SET odid = did, did = ? WHERE id = ?", filtered_deck_id, crammed)
 add_tagged(cloze, words, ["Migaku::card::5", "Migaku::ja"], 50005, Text="{{c1::魚}}")
 language_only = add_tagged(basic, words, ["Migaku::ja"], 50006, Front="馬", Back="horse")
-add_tagged(basic, other, ["my::Migaku::card::7"], 50007, Front="牛", Back="cow")
+# Only a whole tag that ends in the card's id makes a note Migaku's own.
+no_card_tags = ("my::Migaku::card::7", "Migaku::card::7x", "Migaku::card::7::x", "Migaku::card::", "Migaku::card::\u0667")
+for review_time, tag in enumerate(no_card_tags, start=50007):
+    add_tagged(basic, other, [tag, "Migaku::ja"], review_time, Front="牛", Back="cow")
 
 
 def read_tagged(picks, **page):
-    return read(50000, 50010, picks, until_usn=SYNCED_USN, **page)
+    return read(50000, 50020, picks, until_usn=SYNCED_USN, **page)
 
 
 anywhere = pick_of(None, basic, "Front")

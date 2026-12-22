@@ -40,7 +40,7 @@ Migaku core renders a card into an Anki note: every field's HTML, the name of ea
 ## Answer
 
 ```json
-{ "results": [{ "noteId": 1700000000999, "created": true, "changed": true, "filledFields": ["Sentence", "Sentence Audio"] }] }
+{ "results": [{ "noteId": 1700000000999, "created": true, "changed": true, "filledFields": ["Sentence", "Sentence Audio"], "decks": [{ "id": 1700000000001, "name": "Japanese::Mined" }] }] }
 ```
 
 There is one result for each note, in order: the note's answer, or an error for that note alone.
@@ -48,6 +48,7 @@ There is one result for each note, in order: the note's answer, or an error for 
 - A card's note is the one with its GUID, or else the one tagged `Migaku::card::<cardId>`, since a note AnkiDroid or AnkiMobile added has the tag but a GUID of its own. Sending a card again never makes a second note.
 - Without one, a new note goes into `deckId` with the note type `noteTypeId`, and gets every given field that is not empty by the rule below, and the tags.
 - With one, the card was sent before. That note keeps its deck, its note type and the schedule of its cards. It gets the given fields that are empty and exist in its note type, and any of the tags it lacks, so nothing the user wrote in Anki is overwritten, and a field Migaku fills in later still arrives. `created` is `false`, and `changed` says whether anything was written.
+- `decks` lists the decks the note's cards are in now, in the order of its cards, each once, so a note the user moved, or whose deck they renamed, shows where it is. A card in a filtered deck counts toward its home deck, and a deck the collection no longer has is left out.
 - A field is empty only when it consists entirely of what an editor leaves in a field the user cleared: ASCII whitespace, U+00A0 and U+3000, the references `&nbsp;`, `&#160;` and `&#xA0;`, with leading zeros and hex digits in either case, and attribute-less `br`, `div`, `p`, `span`, `b`, `i`, `strong`, `em`, `font`, `sub` and `sup` tags. Anything else counts as content, and so does a field over 4,096 characters.
 - Only the media files the written fields use are saved. A file already in the media folder under the same name, compared without case as macOS and Windows do, is used only when its bytes are the same.
 - Everything about a note is checked before its first file is written. When saving the note still fails, the files written for it are removed.
@@ -76,11 +77,11 @@ A note created with a `schedule` gives its cards Migaku's scheduling, so a deck 
 | `note_empty` | | Every field of a new note is empty, by the rule for an empty field above. |
 | `media_missing` | `files` | A field names a file the note does not carry and the media folder does not have. |
 | `media_name_taken` | `fileName` | The media folder has a different file under that name. |
-| `write_failed` | | Anki failed to save the note. |
+| `write_failed` | | Anki failed to save the note, or saved it and then failed as described below the table. |
 | `anki_busy` | | A sync started during the request. Nothing from this note on was written, so the client sends these notes again after 10 seconds. |
 | `collection_closed` | | The collection closed during the request, with the same meaning. |
 
-Nothing is left written for a note with an error, apart from two cases a crash causes. If Anki stops between adding a new note and saving its schedule, the note stays as a new card, and sending it again only fills its empty fields. If telling Anki's screens about a saved note fails, the note is written but answers `write_failed`.
+Nothing is left written for a note with an error, apart from two cases. If Anki stops between adding a new note and saving its schedule, the note stays as a new card, and sending it again only fills its empty fields. If telling Anki's screens about a saved note or reading its decks for the answer fails, the note is written but answers `write_failed`, and sending it again finds it.
 
 ## Errors for the whole request
 
@@ -99,6 +100,25 @@ Every error answers `{"error": "<code>"}` with the details below, and the client
 
 - The deck is the one Anki matches to the name, in any case and with `::` for subdecks, or else a new normal deck. Sending the same name again answers the same deck.
 - `name` in the answer is the name as Anki stores it.
-- A name matching a filtered deck, or naming a deck under one, answers 400 `deck_filtered`, since a filtered deck holds no notes or decks of its own.
+- A name matching a filtered deck, or a new deck under one, answers 400 `deck_filtered`, since a filtered deck holds no notes or decks of its own.
 - An empty name, or an empty part between `::`, answers 400 `invalid_request` with `part` `name`, because Anki would call it "blank".
+- With `"create": false`, a name Anki has no deck for answers `{"deckId": null}` and nothing is created, also when the deck would be under a filtered one and creating it would be refused. A deck that is there answers as above. `create` is `true` when left out, and anything but `true` or `false` answers 400 `invalid_request` with `part` `create`.
 - While Anki syncs or no collection is open, it answers 503 as `/anki-add-note` does.
+
+## Finding the notes cards already have
+
+`POST /anki-card-notes` tells which cards already have a note, and which decks those notes are in, so a client can send new cards of a Migaku deck to the deck its earlier cards are in. It writes nothing.
+
+```json
+{ "notes": [{ "guid": "c9Hf1x0Q2a", "tags": ["Migaku::card::12345"] }, { "guid": "d1Kq8z5R7b", "tags": ["Migaku::card::12346"] }] }
+```
+
+```json
+{ "notes": [{ "noteId": 1700000000999, "decks": [{ "id": 1700000000001, "name": "Japanese::Mined" }] }, null] }
+```
+
+- `guid` and `tags` are those of core's `AnkiNote`, and `tags` may be left out. The note is the one `/anki-add-note` would find for them.
+- There is one entry for each requested note, in order, and `null` for a card with no note.
+- `decks` follows the rule of `/anki-add-note` above. It is empty when none of the note's decks are left in the collection.
+- A request holds 1 to 1,000 notes and at most 1 MB. More answers 413 `too_large` with `maxNotes` or `maxBytes`.
+- A request that cannot be read answers 400 `invalid_request` with `part` naming the piece, such as `notes[3].guid`. Any other failure to read the collection answers 500 `read_failed`, and Anki busy or closed answers 503 as for the other routes.

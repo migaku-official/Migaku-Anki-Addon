@@ -1,6 +1,7 @@
 import logging
 
 from .. import add_note
+from ..card_notes import home_decks
 from ..request_error import RequestError
 from .collection_handler import CLOSED, SYNCING, announce_changes
 from .limited_body import LimitedBodyHandler
@@ -55,4 +56,6 @@ def add_and_announce(col, note):
     result, changes = add_note.add_note(col, **note)
     if changes is not None:
         announce_changes(changes)
-    return result
+    # Read last, so Anki's screens show the saved note even when this fails.
+    note_id = result["noteId"]
+    return {**result, "decks": home_decks(col, [note_id])[note_id]}
