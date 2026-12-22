@@ -90,7 +90,9 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 
 ## How the window works
 
-A card is returned when it has a review log entry inside the run's window. Review time alone is not enough: a phone review made at 10:00 that syncs into the desktop at 12:00 would be missed by a run at 11:00 and by every run after it. So the window has two cursors:
+A card is returned when the user answered it inside the run's window: Anki's review log has a learning, review, relearning or filtered entry for it. Set Due Date, Forget and FSRS rescheduling also write to that log, and a card with only those entries in the window is left out, because its new interval can be long without the user having studied the word. A card answered in the window is returned as it is now, so an interval the user set after the answer counts.
+
+Review time alone is not enough: a phone review made at 10:00 that syncs into the desktop at 12:00 would be missed by a run at 11:00 and by every run after it. So the window has two cursors:
 
 - **Reviews made on this computer** are found by review time: `since < review time <= until`, in milliseconds. Until they sync they carry a sync number of -1.
 - **Reviews from other devices** arrive through AnkiWeb with any review time, but keep the sync number (usn) of the sync that uploaded them, which is at or above this computer's at that point. They are found by `afterUsn <= usn < untilUsn`.
