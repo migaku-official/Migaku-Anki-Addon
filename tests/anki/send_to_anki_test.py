@@ -189,6 +189,27 @@ async def check():
         migaku_day._now = real_now
     assert code == 200 and schedule_of(card_of(14))[2] == 41, (code, body, schedule_of(card_of(14)))
 
+    # A page that arrives after Migaku's day changed still counts from the day the request names, for the due day and
+    # the last review alike, whatever day it arrives on. A day still ahead never puts the last review in the future.
+    for card_id, days_ahead in ((21, 0), (22, -1), (23, -3), (24, 1)):
+        counted_from = migaku_day.migaku_day(datetime.now(timezone.utc)) + timedelta(days=days_ahead)
+        code, body = await post(
+            "/anki-add-note",
+            {"migakuDay": counted_from.isoformat(), "notes": [entry(card_id, schedule={**REVIEW, "lastReview": 0})]},
+        )
+        assert code == 200 and body["results"][0]["created"] is True, (code, body)
+        card = card_of(card_id)
+        expected = 40 + (counted_from - anki_today).days
+        assert card.due - col.sched.today == expected, (days_ahead, card.due - col.sched.today, expected)
+        if hasattr(card, "last_review_time"):
+            reviewed_at = time.time() + min(days_ahead, 0) * 86400
+            assert abs(card.last_review_time - reviewed_at) < 600, (days_ahead, card.last_review_time - reviewed_at)
+    notes_before = col.note_count()
+    for day in (None, "", 20261222, "20261222", "2026-12-22T04:00", "2026-02-30", "2026-W52-2", "２０２６-12-22"):
+        code, body = await post("/anki-add-note", {"migakuDay": day, "notes": [entry(25, schedule=REVIEW)]})
+        assert code == 400 and body == {"error": "invalid_request", "part": "migakuDay"}, (day, code, body)
+    assert col.note_count() == notes_before
+
     # Suspension is kept for review and new cards alike.
     code, body = await post(
         "/anki-add-note",
