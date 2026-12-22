@@ -300,7 +300,7 @@ Then restart Anki.
 After QA approval:
 
 1. Go to https://ankiweb.net
-2. Sign in with our AnkiWeb account `organization@migaku.com` (at time of writing, at least Saxon and Christo have access)
+2. Sign in with the Migaku AnkiWeb account
 3. Go to our addon's page: https://ankiweb.net/shared/info/1846879528
 4. Scroll down until you see the **Update** button (it's above Reviews. If you are logged in with an account with access you should see it)
 5. Click **Update** 
