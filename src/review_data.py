@@ -15,6 +15,24 @@ FIELD_SEPARATOR = "\x1f"
 
 CARD_TYPES = {0: "NEW", 1: "LEARNING", 2: "REVIEW", 3: "RELEARNING"}
 
+# Anki's review log kinds that are answers: learning, review, relearning and filtered, Grade Now in Anki's browser
+# included. Manual (4) is Set Due Date and Forget, and rescheduled (5) is FSRS changing intervals, which Anki versions
+# before 5 existed log as 4. Nobody studied then.
+STUDY_KINDS = (0, 1, 2, 3)
+
+# A review log row `r` that is an answer inside a run's window. Its parameters are since, until, after_usn and until_usn.
+#
+# Two cursors, because review time alone misses reviews that sync in late.
+# A row made here has usn -1 until it syncs, and its id is its review time, so the time window finds it once.
+# A row pulled from AnkiWeb can carry any review time, but it keeps the usn of the sync that uploaded it,
+# which is at or above this computer's usn at the time, so the usn window finds it once.
+# A full sync breaks both: an upload turns -1 rows into 0, and a download replaces the collection.
+# It also changes scm, which the client watches to start again.
+STUDIED_IN_WINDOW_SQL = f"""
+    r.type IN ({", ".join(str(kind) for kind in STUDY_KINDS)})
+    AND ((r.usn = -1 AND r.id > ? AND r.id <= ?) OR (r.usn >= ? AND r.usn < ?))
+"""
+
 HOME_DECK_SQL = "CASE WHEN c.odid != 0 THEN c.odid ELSE c.did END"
 
 MAX_PICKS = 500
@@ -83,7 +101,9 @@ def list_decks(col: Collection, include_empty=False):
 
 def reviewed_cards(col: Collection, since, until, after_usn, until_usn, picks, after_card_id, limit):
     """
-    Returns one page of the cards in the given picks that gained a review log row within a run's window.
+    Returns one page of the cards in the given picks that the user answered within a run's window, each as it is now.
+    A card whose schedule only changed, by Set Due Date, Forget or rescheduling, is left out: its interval can be long
+    without the user knowing the word.
 
     since and until bound the review time of rows made on this computer. after_usn and until_usn bound the sync
     that brought rows from other devices. until_usn defaults to the collection's sync number, and the response returns the
@@ -129,12 +149,6 @@ def reviewed_cards(col: Collection, since, until, after_usn, until_usn, picks, a
     if not field_ords:
         return result
 
-    # Two cursors, because review time alone misses reviews that sync in late.
-    # A row made here has usn -1 until it syncs, and its id is its review time, so the time window finds it once.
-    # A row pulled from AnkiWeb can carry any review time, but it keeps the usn of the sync that uploaded it,
-    # which is at or above this computer's usn at the time, so the usn window finds it once.
-    # A full sync breaks both: an upload turns -1 rows into 0, and a download replaces the collection.
-    # It also changes scm, which the client watches to start again.
     pick_values = ", ".join("(?, ?)" for _ in field_ords)
     rows = col.db.all(
         f"""
@@ -146,8 +160,7 @@ def reviewed_cards(col: Collection, since, until, after_usn, until_usn, picks, a
         WHERE c.id > ?
           AND EXISTS (
             SELECT 1 FROM revlog AS r
-            WHERE r.cid = c.id
-              AND ((r.usn = -1 AND r.id > ? AND r.id <= ?) OR (r.usn >= ? AND r.usn < ?))
+            WHERE r.cid = c.id AND {STUDIED_IN_WINDOW_SQL}
           )
         ORDER BY c.id
         LIMIT ?

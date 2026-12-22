@@ -260,6 +260,58 @@ col.set_config("fsrs", False)
 assert fsrs_off["stability"] is None, fsrs_off
 
 
+# Only studying counts: a card whose schedule was changed without an answer is not returned, however long its interval is
+# now, in either window.
+def log(card_id, review_time, kind, usn=-1):
+    ease = 0 if kind in (4, 5) else 3
+    col.db.execute(
+        "INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) VALUES (?, ?, ?, ?, 30, 0, 2500, 5000, ?)",
+        review_time,
+        card_id,
+        usn,
+        ease,
+        kind,
+    )
+
+
+def newest_log():
+    return col.db.scalar("SELECT max(id) FROM revlog")
+
+
+due_date_set = add(basic, words, Front="決", Back="due date set, never studied")
+before_change = newest_log()
+col.sched.set_due_date([due_date_set], "30")
+assert col.get_card(due_date_set).ivl == 30
+assert card_ids(read(before_change, newest_log(), [pick], until_usn=SYNCED_USN)) == []
+
+NOT_STUDYING = {"manual": 4, "rescheduled": 5}
+STUDYING = {"learning": 0, "review": 1, "relearning": 2, "filtered": 3}
+for index, (name, kind) in enumerate({**NOT_STUDYING, **STUDYING}.items()):
+    local = add(basic, words, Front=f"{name} here", Back="")
+    log(local, 20000 + index, kind)
+    synced = add(basic, words, Front=f"{name} synced", Back="")
+    log(synced, 30000 + index, kind, usn=SYNCED_USN + 10 + index)
+    expected = kind in STUDYING.values()
+    in_time = read(20000 + index - 1, 20000 + index, [pick], until_usn=SYNCED_USN)
+    assert card_ids(in_time) == ([local] if expected else []), name
+    in_sync = read(0, 0, [pick], after_usn=SYNCED_USN + 10 + index, until_usn=SYNCED_USN + 11 + index)
+    assert card_ids(in_sync) == ([synced] if expected else []), name
+
+# A studied card whose due date is set later is returned by the run that finds the answer, with its interval as it is
+# now, and not again by the run that finds only the change.
+studied = add(basic, words, Front="両", Back="studied, then due date set")
+answer(studied, 4, 40000)
+before_change = newest_log()
+col.sched.set_due_date([studied], "30!")
+after_change = newest_log()
+assert card_ids(read(before_change, after_change, [pick], until_usn=SYNCED_USN)) == []
+[both_changes] = read(39999, 40000, [pick], until_usn=SYNCED_USN)["cards"]
+assert (both_changes["cardId"], both_changes["intervalDays"]) == (studied, 30)
+
+# Forgetting a card is no answer either: only the run that finds its earlier answers returns it.
+assert card_ids(read(1003, 1004, [pick], until_usn=SYNCED_USN)) == []
+
+
 # Request parsing
 
 valid = {"since": 0, "until": 10, "afterUsn": 0, "picks": [{"deckId": 1, "noteTypeId": 2, "fieldNames": ["Front"]}]}

@@ -10,14 +10,11 @@ The answer is the quarter hours with a review, not dates, so Migaku turns them i
 from anki.collection import Collection
 
 from .request_error import invalid, json_object
-from .review_data import HOME_DECK_SQL, MAX_PICKS, MAX_SQLITE_INTEGER
+from .review_data import HOME_DECK_SQL, MAX_PICKS, MAX_SQLITE_INTEGER, STUDIED_IN_WINDOW_SQL
 
 # UTC offsets are whole quarter hours, so a quarter hour of real time falls on one local date in any time zone. Since
 # 2000 the only exceptions in the time zone database are a few past clock changes at one minute after midnight.
 QUARTER_HOUR_MS = 15 * 60 * 1000
-
-# Anki's review log kinds: learning, review, relearning and filtered. Manual (4) and rescheduled (5) are not studying.
-STUDY_KINDS = (0, 1, 2, 3)
 
 
 def review_days(col: Collection, since, until, after_usn, until_usn, picks):
@@ -55,7 +52,6 @@ def review_days(col: Collection, since, until, after_usn, until_usn, picks):
         return result
 
     pick_values = ", ".join("(?, ?)" for _ in keys)
-    kinds = ", ".join(str(kind) for kind in STUDY_KINDS)
     # CROSS JOIN keeps SQLite reading the review log first, through its usn index for the two windows, so a run reads
     # only the reviews in its window rather than every review of every picked card.
     quarter_hours = col.db.list(
@@ -66,8 +62,7 @@ def review_days(col: Collection, since, until, after_usn, until_usn, picks):
         CROSS JOIN cards AS c ON c.id = r.cid
         CROSS JOIN notes AS n ON n.id = c.nid
         JOIN picks ON picks.deck_id = {HOME_DECK_SQL} AND picks.note_type_id = n.mid
-        WHERE r.type IN ({kinds})
-          AND ((r.usn = -1 AND r.id > ? AND r.id <= ?) OR (r.usn >= ? AND r.usn < ?))
+        WHERE {STUDIED_IN_WINDOW_SQL}
         """,
         *[value for key in keys for value in key],
         since,
