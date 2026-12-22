@@ -1,3 +1,15 @@
+## 0.7.2
+
+### Patch Changes
+
+- 14e5228: Anki no longer freezes or shows two errors when the Migaku browser extension isn't connected.
+- de5fa6d: On Macs with Apple silicon, Anki no longer downloads ffmpeg again and shows "Downloading ffmpeg failed" every time it starts.
+- 2a25666: Importing from Anki into Migaku now gives the right due day to cards in a filtered deck and to cards you got wrong in Anki that day. Before, the cards you got wrong never came up in Migaku.
+- 6b8056b: Importing a deck from Anki into Migaku now also brings the cards that are in a filtered deck at that moment.
+- a87feb8: Anki no longer quits while starting on newer versions of macOS.
+- 1f93887: Creating a card while the card creator is empty no longer adds an empty card to Anki.
+- e697948: On Anki 23.12.1 to 26.09.5, the add-on no longer shows a message at start that your Anki version is older or newer than the recommended one.
+
 ## 0.7.1
 
 ### Patch Changes
