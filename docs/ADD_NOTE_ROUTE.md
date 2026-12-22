@@ -103,7 +103,7 @@ Every error answers `{"error": "<code>"}` with the details below, and the client
 - The deck is the one Anki matches to the name, in any case and with `::` for subdecks, or else a new normal deck. Sending the same name again answers the same deck.
 - `name` in the answer is the name as Anki stores it.
 - A name matching a filtered deck, or a new deck under one, answers 400 `deck_filtered`, since a filtered deck holds no notes or decks of its own.
-- An empty name, or an empty part between `::`, answers 400 `invalid_request` with `part` `name`, because Anki would call it "blank".
+- An empty name, or a part between `::` with nothing but spaces and `:`, as in `Japanese:::`, answers 400 `invalid_request` with `part` `name`, because Anki would call it "blank".
 - With `"create": false`, a name Anki has no deck for answers `{"deckId": null}` and nothing is created, also when the deck would be under a filtered one and creating it would be refused. A deck that is there answers as above. `create` is `true` when left out, and anything but `true` or `false` answers 400 `invalid_request` with `part` `create`.
 - While Anki syncs or no collection is open, it answers 503 as `/anki-add-note` does.
 

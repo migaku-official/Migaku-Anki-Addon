@@ -21,12 +21,19 @@ def parse_deck_request(body: bytes) -> dict:
     except ValueError:
         raise invalid("body")
     name = request.get("name") if isinstance(request, dict) else None
-    if not isinstance(name, str) or not all(part.strip() for part in name.split("::")):
+    if not isinstance(name, str) or any(_is_blank(part) for part in name.split("::")):
         raise invalid("name")
     create = request.get("create", True)
     if not isinstance(create, bool):
         raise invalid("create")
     return {"name": name, "create": create}
+
+
+def _is_blank(part: str) -> bool:
+    """
+    Whether a part of a deck name has nothing but spaces and `:`, which Anki trims from its ends.
+    """
+    return not part.replace(":", "").strip()
 
 
 def deck_for_name(col: Collection, name, create=True):

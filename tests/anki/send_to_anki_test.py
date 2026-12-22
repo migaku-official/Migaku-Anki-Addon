@@ -146,10 +146,14 @@ async def check():
     # A deck under a filtered deck cannot be made, since a filtered deck holds no decks of its own.
     code, body = await post("/anki-decks", {"name": "Filtered::Child"})
     assert code == 400 and body == {"error": "deck_filtered"}, (code, body)
-    for name in ("", "   ", "Japanese::::Sent", "Japanese:: ", 7):
+    for name in ("", "   ", "Japanese::::Sent", "Japanese:: ", "Japanese:: ::Sent", "Japanese:::", "Japanese:: : ", ":", 7):
         code, body = await post("/anki-decks", {"name": name})
         assert code == 400 and body == {"error": "invalid_request", "part": "name"}, (name, code, body)
     assert col.decks.id_for_name("blank") is None and col.decks.id_for_name("Japanese::blank") is None
+    # A part that only has a `:` at one end is not blank, and Anki leaves the `:` out.
+    for name, created in ((":Kana", "Kana"), ("Kana:::Quiz", "Kana::Quiz")):
+        code, body = await post("/anki-decks", {"name": name})
+        assert code == 200 and body["name"] == created, (name, code, body)
 
     # Asking without creating answers the deck Anki matches to the name, and a missing one as null, writing nothing.
     decks_before = len(col.decks.all_names_and_ids())
