@@ -5,6 +5,7 @@ Needs Anki's Python package: run it with a Python that has `anki` installed, for
 """
 
 import importlib
+import json
 import os
 import sys
 import tempfile
@@ -95,10 +96,20 @@ log(word, ms(2026, 11, 4, 10), usn=7)
 # A synced review is found only by its usn, never by its review time, even when that falls inside the time window.
 log(word, ms(2026, 12, 19, 10), usn=8)
 
-pick = {"deckId": words, "noteTypeId": basic["id"]}
-gone = {"deckId": 999, "noteTypeId": basic["id"]}
+
+
+def pick_of(deck_id, *tags):
+    return {"deckId": deck_id, "noteTypeId": basic["id"], "tags": list(tags)}
+
+
+def identity(pick):
+    return {"deckId": pick["deckId"], "noteTypeId": pick["noteTypeId"]}
+
+
+pick = pick_of(words)
+gone = pick_of(999)
 # A filtered deck cannot be picked: its cards count toward their home decks.
-filtered = {"deckId": col.decks.id_for_name("Cram"), "noteTypeId": basic["id"]}
+filtered = pick_of(col.decks.id_for_name("Cram"))
 answer = review_days.review_days(col, ms(2026, 12, 11, 4), ms(2026, 12, 23, 10), 5, None, [pick, gone, filtered, gone])
 assert answer["quarterHours"] == [
     ms(2026, 11, 2, 10),
@@ -111,11 +122,34 @@ assert answer["quarterHours"] == [
     ms(2026, 12, 22, 10, 15),
     ms(2026, 12, 23, 10),
 ], answer
-assert answer["missingPicks"] == [gone, filtered], answer
+assert answer["missingPicks"] == [identity(gone), identity(filtered)], answer
 assert answer["untilUsn"] == 7 and answer["schemaModified"] == col.db.scalar("SELECT scm FROM col"), answer
 
 # No pick left to read answers nothing, without querying.
 assert review_days.review_days(col, 0, ms(2027, 1, 1, 0), 0, None, [gone])["quarterHours"] == []
+
+# A pick without a deck finds the days of Migaku's own notes in every deck, and tags narrow a pick.
+for hour, deck_id, tags in (
+    (1, words, ["Migaku::card::1", "Migaku::ja"]),
+    (2, other, ["Migaku::card::2", "Migaku::es"]),
+    (3, other, ["Migaku::ja"]),
+):
+    card_id = add(basic, deck_id, Front=str(hour), Back="")
+    note = col.get_card(card_id).note()
+    note.tags = tags
+    col.update_note(note)
+    log(card_id, ms(2027, 1, 5, hour))
+
+
+def hours(*picks):
+    times = review_days.review_days(col, ms(2027, 1, 5, 0), ms(2027, 1, 6, 0), 100, 100, list(picks))["quarterHours"]
+    return [datetime.fromtimestamp(time / 1000, TOKYO).hour for time in times]
+
+
+assert hours(pick_of(None)) == [1, 2]
+assert hours(pick_of(None, "Migaku::ja")) == [1]
+assert hours(pick_of(other, "Migaku::ja")) == [3]
+assert hours(pick, pick_of(None)) == [1, 2]
 
 
 def refused(body):
@@ -129,7 +163,9 @@ def refused(body):
 request = review_days.parse_review_days_request(
     b'{"since": 1, "until": 2, "picks": [{"deckId": 3, "noteTypeId": 4, "fieldNames": ["Front"]}]}'
 )
-assert request == {"since": 1, "until": 2, "after_usn": 0, "until_usn": None, "picks": [{"deckId": 3, "noteTypeId": 4}]}, request
+assert request == {"since": 1, "until": 2, "after_usn": 0, "until_usn": None, "picks": [{"deckId": 3, "noteTypeId": 4, "tags": []}]}, request
+request = review_days.parse_review_days_request(b'{"since": 1, "until": 2, "picks": [{"noteTypeId": 4, "tags": ["Migaku::ja"]}]}')
+assert request["picks"] == [{"deckId": None, "noteTypeId": 4, "tags": ["Migaku::ja"]}], request
 for body, part in (
     (b"no", "body"),
     (b'{"since": 2, "until": 1, "picks": [{"deckId": 3, "noteTypeId": 4}]}', "until"),
@@ -137,6 +173,9 @@ for body, part in (
     (b'{"since": 1, "until": 2, "picks": []}', "picks"),
     (b'{"since": 1, "until": 2, "picks": [3]}', "picks[0]"),
     (b'{"since": 1, "until": 2, "picks": [{"deckId": true, "noteTypeId": 4}]}', "picks[0].deckId"),
+    (b'{"since": 1, "until": 2, "picks": [{"deckId": 3}]}', "picks[0].noteTypeId"),
+    (b'{"since": 1, "until": 2, "picks": [{"noteTypeId": 4, "tags": ["two words"]}]}', "picks[0].tags"),
+    (json.dumps({"since": 1, "until": 2, "picks": [{"noteTypeId": 4, "tags": [str(tag)]} for tag in range(21)]}).encode(), "picks"),
 ):
     assert refused(body) == (400, {"error": "invalid_request", "part": part}), (body, refused(body))
 

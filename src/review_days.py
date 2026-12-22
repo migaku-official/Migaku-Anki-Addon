@@ -10,7 +10,8 @@ The answer is the quarter hours with a review, not dates, so Migaku turns them i
 from anki.collection import Collection
 
 from .request_error import invalid, json_object
-from .review_data import HOME_DECK_SQL, MAX_PICKS, MAX_SQLITE_INTEGER, STUDIED_IN_WINDOW_SQL
+from .review_data import MAX_SQLITE_INTEGER, STUDIED_IN_WINDOW_SQL
+from .review_picks import MAX_PICKS, PickLookup, are_pick_tags, find_picks, have_too_many_tags
 
 # UTC offsets are whole quarter hours, so a quarter hour of real time falls on one local date in any time zone. Since
 # 2000 the only exceptions in the time zone database are a few past clock changes at one minute after midnight.
@@ -19,8 +20,8 @@ QUARTER_HOUR_MS = 15 * 60 * 1000
 
 def review_days(col: Collection, since, until, after_usn, until_usn, picks):
     """
-    The start of each quarter hour, in milliseconds and oldest first, with a review of a card whose home deck and note
-    type are one of `picks`, found the way the reviewed-cards route finds reviews: one made on this computer by its
+    The start of each quarter hour, in milliseconds and oldest first, with a review of a card in one of `picks`, as
+    review_picks describes them, found the way the reviewed-cards route finds reviews: one made on this computer by its
     review time, `since < time <= until` in milliseconds, and one synced in from another device by the sync that brought
     it, `after_usn <= usn < until_usn`. `until_usn` defaults to the collection's sync number, and the answer returns the
     value used, for the next run's `after_usn`. A pick whose deck is gone or filtered, or whose note type is gone, is
@@ -30,45 +31,38 @@ def review_days(col: Collection, since, until, after_usn, until_usn, picks):
         # Collection.usn() answers -1 on every client, so the synced usn is read from the col table.
         until_usn = col.db.scalar("SELECT usn FROM col")
 
-    missing_picks = []
-    keys = []
-    for pick in picks:
-        key = (pick["deckId"], pick["noteTypeId"])
-        deck = col.decks.get(key[0], default=False)
-        if not deck or deck["dyn"] or col.models.get(key[1]) is None:
-            missing = {"deckId": key[0], "noteTypeId": key[1]}
-            if missing not in missing_picks:
-                missing_picks.append(missing)
-        else:
-            keys.append(key)
-
+    found, missing_picks = find_picks(col, picks)
     result = {
         "quarterHours": [],
         "untilUsn": until_usn,
         "schemaModified": col.db.scalar("SELECT scm FROM col"),
         "missingPicks": missing_picks,
     }
-    if not keys:
+    if not found:
         return result
 
-    pick_values = ", ".join("(?, ?)" for _ in keys)
-    # CROSS JOIN keeps SQLite reading the review log first, through its usn index for the two windows, so a run reads
-    # only the reviews in its window rather than every review of every picked card.
+    lookup = PickLookup(found)
+    window = [since, until, after_usn, until_usn]
+    # CROSS JOIN keeps SQLite starting from the cards in the window, which the review log's usn index finds, so a later
+    # run reads only those. Each card is looked up once rather than once per review, which a first run would feel.
     quarter_hours = col.db.list(
         f"""
-        WITH picks(deck_id, note_type_id) AS (VALUES {pick_values})
+        {lookup.with_sql},
+        studied(card_id) AS (SELECT DISTINCT r.cid FROM revlog AS r WHERE {STUDIED_IN_WINDOW_SQL})
         SELECT DISTINCT r.id / {QUARTER_HOUR_MS}
         FROM revlog AS r
-        CROSS JOIN cards AS c ON c.id = r.cid
-        CROSS JOIN notes AS n ON n.id = c.nid
-        JOIN picks ON picks.deck_id = {HOME_DECK_SQL} AND picks.note_type_id = n.mid
         WHERE {STUDIED_IN_WINDOW_SQL}
+          AND r.cid IN (
+            SELECT c.id
+            FROM studied
+            CROSS JOIN cards AS c ON c.id = studied.card_id
+            CROSS JOIN notes AS n ON n.id = c.nid
+            CROSS JOIN tag_lists ON {lookup.JOIN_SQL}
+          )
         """,
-        *[value for key in keys for value in key],
-        since,
-        until,
-        after_usn,
-        until_usn,
+        *lookup.parameters,
+        *window,
+        *window,
     )
     result["quarterHours"] = sorted(quarter * QUARTER_HOUR_MS for quarter in quarter_hours)
     return result
@@ -96,19 +90,26 @@ def parse_review_days_request(body):
     for index, pick in enumerate(picks):
         if not isinstance(pick, dict):
             raise invalid(f"picks[{index}]")
+        if not are_pick_tags(pick.get("tags", [])):
+            raise invalid(f"picks[{index}].tags")
+
+    picks = [
+        {
+            "deckId": None if pick.get("deckId") is None else whole_number(pick["deckId"], f"picks[{index}].deckId"),
+            "noteTypeId": whole_number(pick.get("noteTypeId"), f"picks[{index}].noteTypeId"),
+            "tags": pick.get("tags", []),
+        }
+        for index, pick in enumerate(picks)
+    ]
+    if have_too_many_tags(picks):
+        raise invalid("picks")
 
     return {
         "since": since,
         "until": until,
         "after_usn": after_usn,
         "until_usn": until_usn,
-        "picks": [
-            {
-                "deckId": whole_number(pick.get("deckId"), f"picks[{index}].deckId"),
-                "noteTypeId": whole_number(pick.get("noteTypeId"), f"picks[{index}].noteTypeId"),
-            }
-            for index, pick in enumerate(picks)
-        ],
+        "picks": picks,
     }
 
 

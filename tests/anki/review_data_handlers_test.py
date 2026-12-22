@@ -98,6 +98,13 @@ async def check():
     code, body = await fetch("/anki-decks?all=yes")
     assert code == 400 and body == {"error": "invalid_request", "part": "all"}, (code, body)
 
+    # With a tag, each deck also counts Migaku's own cards with it.
+    code, body = await fetch("/anki-decks?tag=Migaku::language::ja")
+    assert code == 200 and [deck["taggedCardCount"] for deck in body["decks"]] == [0], body["decks"]
+    for tag in ("", "two%20words", "%20ja"):
+        code, body = await fetch(f"/anki-decks?tag={tag}")
+        assert code == 400 and body == {"error": "invalid_request", "part": "tag"}, (tag, code, body)
+
     # The deck and note type the add-on would put the next Migaku card in, from its config, for Migaku to start there.
     code, body = await fetch("/anki-decks?all=true")
     assert (body["defaultDeckId"], body["defaultNoteTypeId"]) == (None, None), body
