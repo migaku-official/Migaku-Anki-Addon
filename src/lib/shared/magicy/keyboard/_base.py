@@ -717,6 +717,18 @@ class Listener(AbstractListener):
 
     # pylint: enable=W0223
 
+    def base_char(self, key):
+        """Finds the character a key types when no modifier is held.
+
+        This may read the keyboard layout, so call it on the main thread.
+
+        :param KeyCode key: The key, as passed to the listener's callbacks.
+
+        :return: the character, or ``None`` if it is not known
+        :rtype: str or None
+        """
+        return None
+
     def canonical(self, key):
         """Performs normalisation of a key.
 

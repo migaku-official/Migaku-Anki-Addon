@@ -62,7 +62,7 @@ class HotkeyConfigWidget(QWidget):
 
         sequence_tuple = config.get("hotkey_" + hotkey[0])
         if sequence_tuple:
-            return KeySequence(*sequence_tuple)
+            return KeySequence(*sequence_tuple, name=config.get(f"hotkey_{hotkey[0]}_name"))
         return hotkey[1]
 
     def on_button_pressed(self):
@@ -82,9 +82,11 @@ class HotkeyConfigWidget(QWidget):
         else:
             self.on_key_pressed(KeySequence(None))
 
-    def on_key_pressed(self, sequence):
+    def on_key_pressed(self, sequence, pressed_key=None):
         if self.current_idx is None:
             return
+
+        sequence.name = self.hotkey_handler.keyboard_handler.key_name(pressed_key)
 
         self.hotkey_handler.keyboard_handler.block_actions = False
 
@@ -93,6 +95,7 @@ class HotkeyConfigWidget(QWidget):
 
         hotkey = self.hotkey_handler.hotkeys[self.current_idx]
         config.set("hotkey_" + hotkey[0], [sequence.key, sequence.modifiers])
+        config.set(f"hotkey_{hotkey[0]}_name", sequence.name)
         self.hotkey_handler.keyboard_handler.add_action(
             hotkey[0], sequence, remove_existing=True
         )
