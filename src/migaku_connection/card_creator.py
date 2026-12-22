@@ -172,8 +172,8 @@ class CardCreator(MigakuHTTPHandler):
 
             if "reviewer" in info:
                 # NOTE: cannot use aqt.operations.update_note as it invalidates mw
-                note.flush()
-                aqt.mw.col.save()
+                aqt.mw.col.update_note(note)
+                aqt.mw.update_undo_actions()
                 reviewer_reshow(info["reviewer"], mute=True)
 
         aqt.mw.taskman.run_on_main(update)

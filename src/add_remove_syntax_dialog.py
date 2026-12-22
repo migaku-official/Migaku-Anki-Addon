@@ -1,4 +1,5 @@
 import aqt
+from aqt.operations import CollectionOp
 from aqt.qt import *
 
 from .languages import Language
@@ -6,34 +7,13 @@ from . import config
 from . import note_type_mgr
 from . import util
 from .migaku_connection import ConnectionStatusLabel
+from .single_undo_entry import SingleUndoEntry
 
 
 class AddRemoveSyntaxDialog(QDialog):
     BATCH_SIZE = 100
 
     INITIAL_SIZE = (430, 370)
-
-    class RemoveThread(QThread):
-        finished = pyqtSignal()
-        progress = pyqtSignal(int)
-
-        def __init__(self, lang: Language, note_ids, field_names, parent=None):
-            super().__init__(parent)
-            self.lang = lang
-            self.note_ids = note_ids
-            self.field_names = field_names
-
-        def run(self):
-            for i, note_id in enumerate(self.note_ids):
-                note = aqt.mw.col.get_note(note_id)
-                if note:
-                    for field_name in self.field_names:
-                        text = self.lang.remove_syntax(note[field_name])
-                        note[field_name] = text
-                    note.flush()
-                if i % AddRemoveSyntaxDialog.BATCH_SIZE == 0:
-                    self.progress.emit(i)
-            self.finished.emit()
 
     def __init__(self, lang: Language, is_remove: bool, note_ids, parent=None):
         super().__init__(parent)
@@ -48,6 +28,7 @@ class AddRemoveSyntaxDialog(QDialog):
         self.checked_fields = set()
         self.current_idx = 0
         self.current_batch_notes = []
+        self.undo_entry = None
 
         window_title = (
             f"Remove {lang.name_en} Language Syntax"
@@ -118,21 +99,41 @@ class AddRemoveSyntaxDialog(QDialog):
             if field_checked:
                 self.checked_fields.add(field_name)
 
+        self.undo_entry = SingleUndoEntry(self.windowTitle())
         aqt.mw.progress.start(
             min=0, max=self.note_count, label=self.progress_string, parent=self
         )
 
         if self.is_remove:
-            self.remove_thread = self.RemoveThread(
-                self.lang, self.note_ids, self.checked_fields
-            )
-            self.remove_thread.finished.connect(self.on_finished)
-            self.remove_thread.progress.connect(self.on_progress)
-            self.remove_thread.start()
+            CollectionOp(self, self.remove_syntax).success(
+                lambda _changes: self.on_finished()
+            ).failure(self.on_write_error).run_in_background()
 
         else:
             self.current_idx = 0
             self.request_next_batch()
+
+    def remove_syntax(self, col):
+        return self.write_fields(
+            col,
+            (
+                (note, {field: self.lang.remove_syntax(note[field]) for field in self.checked_fields})
+                for note in map(col.get_note, self.note_ids)
+            ),
+        )
+
+    def write_fields(self, col, notes_with_fields):
+        """
+        Saves only the notes whose text changes.
+        """
+        changed_notes = []
+        for note, fields in notes_with_fields:
+            if any(note[name] != text for name, text in fields.items()):
+                for name, text in fields.items():
+                    note[name] = text
+                changed_notes.append(note)
+
+        return self.undo_entry.update_notes(col, changed_notes)
 
     def on_progress(self, progress):
         aqt.mw.progress.update(
@@ -174,16 +175,16 @@ class AddRemoveSyntaxDialog(QDialog):
         )
 
     def on_batch_delivery(self, batch):
-        current_batch_size = len(self.current_batch_notes)
+        assert len(batch) == len(self.current_batch_notes)
 
-        assert len(batch) == current_batch_size
+        CollectionOp(
+            self, lambda col: self.write_fields(col, zip(self.current_batch_notes, batch))
+        ).success(lambda _changes: self.on_batch_written()).failure(
+            self.on_write_error
+        ).run_in_background()
 
-        for note, note_data in zip(self.current_batch_notes, batch):
-            for field_name, field_text in note_data.items():
-                note[field_name] = field_text
-                note.flush()
-
-        self.current_idx += current_batch_size
+    def on_batch_written(self):
+        self.current_idx += len(self.current_batch_notes)
 
         if self.current_idx < self.note_count:
             self.on_progress(self.current_idx)
@@ -194,6 +195,9 @@ class AddRemoveSyntaxDialog(QDialog):
     def on_batch_error(self, msg):
         aqt.mw.progress.clear()
         util.show_critical(msg)
+
+    def on_write_error(self, error):
+        self.on_batch_error(str(error))
 
     @classmethod
     def show_modal(cls, note_ids, is_remove, parent=None):
