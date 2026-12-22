@@ -92,6 +92,7 @@ def test_a_failed_syntax_request_ends_with_no_syntax():
     aqt.mw.migaku_connection = failing
     try:
         assert asyncio.run(asyncio.wait_for(srs_util.get_syntax("ja", "猫"), 10)) is None
+        assert asyncio.run(asyncio.wait_for(srs_util.build_syntax_cache({("ja", "猫")}), 10)) == {}
     finally:
         aqt.mw.migaku_connection = connection
 
