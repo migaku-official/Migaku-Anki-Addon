@@ -132,8 +132,14 @@ def load_card_types():
     connection.__path__ = [str(root / "src" / "migaku_connection")]
     sys.modules["card_types_test_addon.migaku_connection"] = connection
 
-    # card_types imports these for asset publishing, which reading extraction
-    # never touches.
+    # card_types imports these for asset publishing and for removing syntax,
+    # which reading extraction never touches.
+    fake_languages = types.ModuleType("card_types_test_addon.languages")
+    fake_languages.Languages = None
+    sys.modules["card_types_test_addon.languages"] = fake_languages
+    fake_japanese = types.ModuleType("card_types_test_addon.languages.ja")
+    fake_japanese.is_syntax = None
+    sys.modules["card_types_test_addon.languages.ja"] = fake_japanese
     fake_handle_files = types.ModuleType(
         "card_types_test_addon.migaku_connection.handle_files"
     )

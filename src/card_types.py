@@ -1,9 +1,12 @@
 from base64 import b64decode
+from collections import Counter
 from dataclasses import dataclass, field
 import re
 from typing import Optional
 import requests
 
+from .languages import Languages
+from .languages.ja import is_syntax as is_japanese_syntax
 from .migaku_connection.handle_files import handle_audio_file, move_file_to_media_dir
 
 @dataclass
@@ -68,10 +71,13 @@ def process_audio_asset(audio: AudioAsset):
 
     return f"[sound:{name}]"
 
-REMOVE_RE_EURO_BRACES = re.compile(r"\{([^}]*)\}")
 REMOVE_RE_BRACKETS = re.compile(r"(?:\(([^)]*)\))?(\[(?!sound:).*?\])(?![^{]*})")
-REMOVE_RE_CJ = re.compile(r"( +|\[(?!sound:).*?\])(?![^{]*})")
 REMOVE_RE_K = re.compile(r"(\[(?!sound:).*?\])(?![^{]*})")
+CJK_RE = re.compile(r"[\u2e80-\u9fff\uac00-\ud7ff]")
+KOREAN_RE = re.compile(r"[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]")
+BRACKET_PIECE_RE = re.compile(r"(?P<closing_tag></[a-zA-Z]+>)|\[(?!sound:)(?P<bracket>[^\[\]]*)\]|[^\[\]<]+|[\[\]<]")
+# A reading with a tone number, such as "cha2;v" or "*zung1 ji3;v"
+CHINESE_SYNTAX_RE = re.compile(r"[!*]?[a-zü]+[1-9][^&]*;(?![ 0-9])", re.IGNORECASE)
 EXTRACT_RE_READINGS = re.compile(r"\[(?!sound:)(.*?)\]")
 STRIP_RE_PITCH = re.compile(r";[a-zA-Z0-9,]+\s*$")
 
@@ -91,9 +97,52 @@ def extract_readings_euro(text: str) -> str:
             parts.append(ipa)
     return " ".join(parts)
 
-def remove_syntax_cj(text: str):
-    text = REMOVE_RE_EURO_BRACES.sub(r"\1", text)
-    return REMOVE_RE_CJ.sub("", text)
+def syntax_remover(target_word: str, sentence: str):
+    """
+    Returns the function that takes Migaku's syntax out of a card's fields. A card does not name its language, so the
+    language is that of the syntax on it: the word's, or the sentence's when the word has none.
+
+    Other text on the card says nothing about it, as any sentence can quote another language. Only a card without
+    syntax goes by the characters of its word.
+    """
+    for text in (target_word, sentence):
+        removers = Counter(filter(None, (remover_for_bracket(*bracket) for bracket in find_brackets(text))))
+        if removers:
+            return removers.most_common(1)[0][0]
+    if KOREAN_RE.search(target_word):
+        return remove_syntax_k
+    if CJK_RE.search(target_word):
+        return Languages.Japanese.remove_syntax
+    return remove_syntax_euro
+
+def find_brackets(text: str):
+    """
+    Yields the text right before each bracket and the bracket's content. Formatting that ends in between is left out.
+    """
+    text_before = ""
+    for piece in BRACKET_PIECE_RE.finditer(text):
+        if piece["bracket"] is not None:
+            yield text_before, piece["bracket"]
+            text_before = ""
+        elif piece["closing_tag"] is None:
+            text_before = "" if piece[0] in "[]" else piece[0]
+
+def remover_for_bracket(text_before: str, content: str):
+    """
+    Returns the function that removes syntax of this bracket's language, or None if the bracket is not Migaku's.
+    """
+    if CHINESE_SYNTAX_RE.match(content):
+        # Mandarin and Cantonese write their syntax the same way.
+        return Languages.ChineseSimplified.remove_syntax
+    if is_japanese_syntax(f"[{content}]", text_before):
+        return Languages.Japanese.remove_syntax
+    # "가[가다:v::$:]", also behind a word in Chinese characters
+    if "$:" in content:
+        return remove_syntax_k
+    # "runs[run,VERB,ɹʌnz]" or, in Vietnamese and Italian, "(xin chào)[xin chào,excl]"
+    if "," in content and re.search(r"\S\Z", text_before) and not CJK_RE.match(text_before[-1]):
+        return remove_syntax_euro
+    return None
 
 def remove_syntax_k(text: str):
     return REMOVE_RE_K.sub("", text)
@@ -126,13 +175,12 @@ def card_fields_from_dict(data: dict[str, any]):
     targetWord = data.get("targetWord", "")
     sentence = data.get("sentence", "")
 
-    cjk_found = len(re.findall(r'[\u2e80-\u9fff\uac00-\ud7ff]', targetWord)) > 0
-    k_found = len(re.findall(r'[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]', targetWord)) > 0
+    remove_syntax = syntax_remover(targetWord, sentence)
+    targetWordNoSyntax = remove_syntax(targetWord)
+    sentenceNoSyntax = remove_syntax(sentence)
 
-    targetWordNoSyntax = remove_syntax_k(targetWord) if k_found else remove_syntax_cj(targetWord) if cjk_found else remove_syntax_euro(targetWord)
-    sentenceNoSyntax = remove_syntax_k(sentence) if k_found else remove_syntax_cj(sentence) if cjk_found else remove_syntax_euro(sentence)
-
-    readings = extract_readings_cjk(targetWord) if (cjk_found or k_found) else extract_readings_euro(targetWord)
+    is_cjk_or_korean = CJK_RE.search(targetWord) or KOREAN_RE.search(targetWord)
+    readings = extract_readings_cjk(targetWord) if is_cjk_or_korean else extract_readings_euro(targetWord)
 
     return CardFields(
         targetWord=targetWord,
