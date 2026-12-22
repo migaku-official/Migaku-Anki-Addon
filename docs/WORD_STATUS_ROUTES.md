@@ -4,7 +4,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 
 ## Listing decks, note types and fields
 
-`GET /anki-decks` takes no parameters:
+`GET /anki-decks` answers:
 
 ```json
 {
@@ -39,6 +39,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 - Both ids name a deck and a note type in the `?all=true` listing, the one a card creator asks for. Without it the listing can leave out the deck, if it holds no cards, or the note type, if it has no notes.
 - An id in the add-on's config beyond Anki's 64-bit range, which only editing the config by hand can put there, fails the whole listing.
 - With `?all=true`, for choosing where a new card goes, the listing also has every other deck a note can be added to, with `cardCount` 0 and no `noteTypeCounts`, and every note type. Filtered decks are never listed, since they hold no notes of their own.
+- With `?tag=Migaku::language::ja`, each deck also has `taggedCardCount`: how many of its cards are from Migaku's own notes that carry this tag, 0 included. They are the cards a [pick without a `deckId`](#reading-reviewed-cards) naming the tag covers, for every note type together, a card in a filtered deck counted in its home deck. A tag a pick could not name gets a 400 with `{"error": "invalid_request", "part": "tag"}`. An add-on that does not know the parameter leaves `taggedCardCount` out.
 
 ## Reading reviewed cards
 
@@ -64,6 +65,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
       "noteId": 1700000004000,
       "deckId": 1700000000001,
       "noteTypeId": 1700000000100,
+      "picks": [0],
       "type": "REVIEW",
       "intervalDays": 21,
       "stability": 18.4,
@@ -78,12 +80,16 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 }
 ```
 
-- A pick matches cards by deck (or home deck) and note type. Subdecks are not included.
+- A pick with a `deckId` matches cards by deck (or home deck) and note type. Subdecks are not included.
+- A pick without a `deckId` matches Migaku's own notes of its note type in every deck, those with a `Migaku::card::<cardId>` tag. Notes made by add-ons before 1.0, and notes the user already had that Migaku only filled, carry no such tag.
+- A pick can name up to 10 `tags`, such as `"tags": ["Migaku::language::ja"]`, and then matches only notes that carry all of them. They are whole tags of up to 200 characters, without spaces. The letters a to z match in either case, and every other character has to be the same. The picks of one request can name up to 20 tags together, where a list that several picks share counts once.
+- A card that belongs to several picks is returned once, with the picked fields of all of them. `picks` holds the places of those picks in the request's list, counted from 0.
+- `deckId` is the card's deck, or its home deck while it sits in a filtered one.
 - `type` is the card's own type: `NEW`, `LEARNING`, `REVIEW` or `RELEARNING`. A card reset to new comes back as `NEW`.
 - `intervalDays` is the interval as Anki stores it: 0 while learning, days in review and relearning.
 - `stability` is FSRS stability in days while FSRS is on in the collection. It is null when FSRS is off, even if the card still holds old FSRS data, and on Anki versions without FSRS.
 - `fields` holds the raw field HTML for the picked field names; Migaku does the parsing.
-- A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks`. A picked field the note type no longer has is listed in `missingFields`. Each is listed once.
+- A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks` with the `deckId`, `noteTypeId` and `tags` from the request. A picked field the note type no longer has is listed in `missingFields`. Each is listed once.
 - Pages are ordered by card id. `nextAfterCardId` is the last card id when the page is full, otherwise null; send it as `afterCardId` for the next page.
 - Bad input gets a 400 with a one-line `error`.
 - None of these routes waits on Anki. While Anki syncs with AnkiWeb, each answers at once with 503, `{"error": "anki_busy"}` and `Retry-After: 10`, because a read during a sync would freeze Anki until the sync ends. With no collection open, or its database closed during a full sync, they answer 503 with `{"error": "collection_closed"}` and the same header. The client words the code for the user if it lasts, and tries again after the given seconds.
@@ -124,11 +130,11 @@ The restart relies on a full upload setting a new schema time, which current Ank
 { "quarterHours": [1765936800000, 1765937700000], "untilUsn": 131, "schemaModified": 1764000000000, "missingPicks": [] }
 ```
 
-- A review counts when Anki logged it for a card whose home deck and note type are one of the picks: one made on this computer with `since < review time <= until`, in milliseconds, or one synced in from another device with `afterUsn <= usn < untilUsn`. `afterUsn` defaults to 0, and `untilUsn` to the collection's sync number, which the answer returns. A run uses the cursors as described under [How the window works](#how-the-window-works), and starts again when `schemaModified` changes. A pick's `fieldNames`, if sent, is ignored.
+- A review counts when Anki logged it for a card in one of the picks, which work as in the reviewed-cards route: one made on this computer with `since < review time <= until`, in milliseconds, or one synced in from another device with `afterUsn <= usn < untilUsn`. `afterUsn` defaults to 0, and `untilUsn` to the collection's sync number, which the answer returns. A run uses the cursors as described under [How the window works](#how-the-window-works), and starts again when `schemaModified` changes. A pick's `fieldNames`, if sent, is ignored.
 - Answers while learning, reviewing, relearning and in filtered decks count, and so does Grade Now in Anki's browser, which writes ordinary answers. Set Due Date, Forget and rescheduling do not.
 - `quarterHours` holds, oldest first, the start of each quarter hour of real time with at least one such review, in milliseconds. The add-on answers times rather than dates so Migaku turns them into its own days with its own time zone rules, in one place. Every UTC offset in use since 2000 is a whole number of quarter hours, so a quarter hour falls on one date in any time zone, apart from a few past clock changes at one minute after midnight.
 - A card counts under the deck and note type it has now. Anki keeps the reviews of a deleted card, but the route no longer counts them, so a later answer leaves out the quarter hours whose only reviews were of cards since deleted. A client keeps the days it already recorded.
 - A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks` as in the reviewed-cards route.
 - A request that cannot be read answers 400 with `{"error": "invalid_request", "part": "<the part>"}`, such as `picks` or `picks[0].deckId`. While Anki syncs or has no collection open, it answers 503 like the other routes here.
-- Reading every review of a large collection, `since` 0 on years of reviews, holds Anki for about a second and a half; later runs read only the reviews in their window.
+- Reading every review of a large collection, `since` 0 on years of reviews, holds Anki for about a second when the picks name decks and one tag, measured with 60,000 cards and 800,000 reviews. Several long tags that every note carries can take a few seconds. Later runs read only the reviews in their window.
 - Reviews an import brings in on this computer, as Anki's "Import any learning progress" does, keep their old review times and are found once they sync.

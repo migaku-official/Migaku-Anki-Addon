@@ -1,14 +1,16 @@
 from .. import anki_decks, config, review_data, review_days
 from ..default_choice import default_choice
 from ..request_error import RequestError
+from ..review_picks import are_pick_tags
 from .collection_handler import CollectionHandler, announce_changes
 
 
 class DecksHandler(CollectionHandler):
     """
     GET lists the decks, their note types and the note types' fields, for the user to pick where their words are, and
-    with `all=true` every deck and note type a new card can go to. It also names the deck and note type the add-on
-    would put the next Migaku card in, by default_choice.
+    with `all=true` every deck and note type a new card can go to. With `tag`, it also counts each deck's cards from
+    Migaku's own notes with that tag. It also names the deck and note type the add-on would put the next Migaku card in,
+    by default_choice.
     POST finds or creates the deck a Migaku deck is sent to.
     """
 
@@ -18,9 +20,15 @@ class DecksHandler(CollectionHandler):
             self.set_status(400)
             self.finish({"error": "invalid_request", "part": "all"})
             return
+        # Left as sent, since a tag with a space around it is not one Anki stores
+        tag = self.get_query_argument("tag", None, strip=False)
+        if tag is not None and not are_pick_tags([tag]):
+            self.set_status(400)
+            self.finish({"error": "invalid_request", "part": "tag"})
+            return
         await self.use_collection(
             lambda col: {
-                **review_data.list_decks(col, include_empty=include_empty == "true"),
+                **review_data.list_decks(col, include_empty=include_empty == "true", tag=tag),
                 **default_choice(col, config.get("migakuDeckId"), config.get("migakuNotetypeId")),
             }
         )

@@ -4,19 +4,22 @@ Needs Anki's Python package: run it with a Python that has `anki` installed, for
 `pip install anki==26.9.4`, then `python tests/anki/review_data_test.py`.
 """
 
-import importlib.util
+import importlib
 import json
 import os
+import sys
 import tempfile
+import types
 from pathlib import Path
 
 from anki.collection import Collection
 from anki.errors import DBError
 
-module_path = Path(__file__).parents[2] / "src" / "review_data.py"
-spec = importlib.util.spec_from_file_location("review_data", module_path)
-review_data = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(review_data)
+addon = types.ModuleType("addon")
+addon.__path__ = [str(Path(__file__).parents[2] / "src")]
+sys.modules["addon"] = addon
+review_data = importlib.import_module("addon.review_data")
+review_picks = importlib.import_module("addon.review_picks")
 
 
 col = Collection(os.path.join(tempfile.mkdtemp(), "collection.anki2"))
@@ -105,6 +108,10 @@ answer(short_note, 4, 1009)
 col.db.execute("UPDATE notes SET flds = ? WHERE id = ?", "短", col.get_card(short_note).nid)
 
 
+def pick_of(deck_id, note_type, *field_names, tags=()):
+    return {"deckId": deck_id, "noteTypeId": note_type["id"], "tags": list(tags), "fieldNames": list(field_names)}
+
+
 def read(since, until, picks, after_usn=SYNCED_USN, until_usn=SYNCED_USN + 1, after_card_id=None, limit=100):
     return review_data.reviewed_cards(col, since, until, after_usn, until_usn, picks, after_card_id, limit)
 
@@ -155,7 +162,7 @@ assert [deck["name"] for deck in review_data.list_decks(col)["decks"]] == ["Othe
 
 # Reviewed cards
 
-pick = {"deckId": words, "noteTypeId": basic["id"], "fieldNames": ["Front", "Gone"]}
+pick = pick_of(words, basic, "Front", "Gone")
 result = read(999, 2000, [pick])
 cards = {card["cardId"]: card for card in result["cards"]}
 
@@ -172,6 +179,7 @@ assert cards[learning]["intervalDays"] == 0
 assert cards[learning]["fields"] == {"Front": "学ぶ"}
 assert cards[learning]["deckId"] == words
 assert cards[learning]["noteTypeId"] == basic["id"]
+assert cards[learning]["picks"] == [0]
 assert cards[learning]["noteId"] == col.get_card(learning).nid
 
 assert cards[relearning]["type"] == "RELEARNING"
@@ -203,7 +211,7 @@ first_run = read(0, 5000, [pick], after_usn=0, until_usn=SYNCED_USN + 3)
 assert set(card_ids(first_run)) == set(cards) | {before_window, after_window, synced_before, synced_after_snapshot}
 
 # A pick covers its own note type in its own deck only.
-cloze_pick = {"deckId": words, "noteTypeId": cloze["id"], "fieldNames": ["Text"]}
+cloze_pick = pick_of(words, cloze, "Text")
 assert card_ids(read(0, 5000, [cloze_pick])) == [cloze_card]
 both = read(0, 5000, [pick, cloze_pick])
 assert set(card_ids(both)) == {
@@ -222,10 +230,12 @@ gone = read(
     0,
     5000,
     [
-        {"deckId": 1, "noteTypeId": 12345, "fieldNames": []},
-        {"deckId": 999, "noteTypeId": basic["id"], "fieldNames": []},
-        {"deckId": filtered_deck_id, "noteTypeId": basic["id"], "fieldNames": []},
-        {"deckId": 999, "noteTypeId": basic["id"], "fieldNames": []},
+        pick_of(1, {"id": 12345}),
+        pick_of(999, basic),
+        pick_of(filtered_deck_id, basic),
+        pick_of(999, basic),
+        pick_of(None, {"id": 12345}, tags=["Migaku::ja"]),
+        pick_of(None, {"id": 12345}),
     ],
 )
 assert gone["cards"] == []
@@ -233,6 +243,8 @@ assert gone["missingPicks"] == [
     {"deckId": 1, "noteTypeId": 12345},
     {"deckId": 999, "noteTypeId": basic["id"]},
     {"deckId": filtered_deck_id, "noteTypeId": basic["id"]},
+    {"noteTypeId": 12345, "tags": ["Migaku::ja"]},
+    {"noteTypeId": 12345},
 ], gone["missingPicks"]
 
 # A field gone from a note type is reported once, however many picks name it.
@@ -312,6 +324,101 @@ assert (both_changes["cardId"], both_changes["intervalDays"]) == (studied, 30)
 assert card_ids(read(1003, 1004, [pick], until_usn=SYNCED_USN)) == []
 
 
+# A pick without a deck covers Migaku's own notes of its note type in every deck, a filtered one included, and no others.
+def add_tagged(model, deck_id, tags, review_time, **fields):
+    card_id = add(model, deck_id, **fields)
+    note = col.get_card(card_id).note()
+    note.tags = tags
+    col.update_note(note)
+    answer(card_id, 4, review_time)
+    return card_id
+
+
+japanese = add_tagged(basic, words, ["leech", "core_2k", "a\\b", "Migaku::card::1", "Migaku::ja"], 50001, Front="猫", Back="cat")
+elsewhere = add_tagged(basic, other, ["Migaku::card::2", "Migaku::ja"], 50002, Front="犬", Back="dog")
+spanish = add_tagged(basic, words_sub, ["migaku::CARD::3", "Migaku::es"], 50003, Front="gato", Back="cat")
+crammed = add_tagged(basic, other, ["Migaku::card::4"], 50004, Front="鳥", Back="bird")
+col.db.execute("UPDATE cards SET odid = did, did = ? WHERE id = ?", filtered_deck_id, crammed)
+add_tagged(cloze, words, ["Migaku::card::5", "Migaku::ja"], 50005, Text="{{c1::魚}}")
+language_only = add_tagged(basic, words, ["Migaku::ja"], 50006, Front="馬", Back="horse")
+add_tagged(basic, other, ["my::Migaku::card::7"], 50007, Front="牛", Back="cow")
+
+
+def read_tagged(picks, **page):
+    return read(50000, 50010, picks, until_usn=SYNCED_USN, **page)
+
+
+anywhere = pick_of(None, basic, "Front")
+own = read_tagged([anywhere])
+assert card_ids(own) == [japanese, elsewhere, spanish, crammed], own
+assert [card["deckId"] for card in own["cards"]] == [words, other, words_sub, other], own
+
+# The deck list counts the cards that pick covers, in their home decks, and says nothing about tags unless asked.
+def tagged_counts(tag, **options):
+    return {deck["id"]: deck["taggedCardCount"] for deck in review_data.list_decks(col, tag=tag, **options)["decks"]}
+
+
+assert tagged_counts("migaku::JA") == {words: 2, words_sub: 0, other: 1}, tagged_counts("migaku::JA")
+assert tagged_counts("Migaku::es") == {words: 0, words_sub: 1, other: 0}
+assert set(tagged_counts("Migaku::_a").values()) == {0}
+assert tagged_counts("Migaku::ja", include_empty=True)[empty] == 0
+assert tagged_counts("core_2k")[words] == 1 and tagged_counts("a\\b")[words] == 1
+assert all("taggedCardCount" not in deck for deck in review_data.list_decks(col)["decks"])
+# A card whose note type is gone is in no pick, and not among the deck's cards either.
+col.db.execute("UPDATE notes SET mid = 12345 WHERE id = (SELECT nid FROM cards WHERE id = ?)", elsewhere)
+assert tagged_counts("Migaku::ja")[other] == 0
+col.db.execute("UPDATE notes SET mid = ? WHERE id = (SELECT nid FROM cards WHERE id = ?)", basic["id"], elsewhere)
+
+# A pick's tags are whole tags, all of them needed, compared without case, in one deck or in every deck.
+assert card_ids(read_tagged([pick_of(None, basic, tags=["migaku::JA"])])) == [japanese, elsewhere]
+assert card_ids(read_tagged([pick_of(None, basic, tags=["Migaku::ja", "leech"])])) == [japanese]
+assert card_ids(read_tagged([pick_of(None, basic, tags=["core_2k"])])) == [japanese]
+assert card_ids(read_tagged([pick_of(None, basic, tags=["a\\b"])])) == [japanese]
+for part in ("Migaku::j", "ja", "gaku::ja"):
+    assert card_ids(read_tagged([pick_of(None, basic, tags=[part])])) == [], part
+    assert tagged_counts(part)[words] == 0, part
+assert card_ids(read_tagged([pick_of(None, basic, tags=["Migaku::_a"])])) == []
+assert card_ids(read_tagged([pick_of(None, basic, tags=["Migaku::%"])])) == []
+assert card_ids(read_tagged([pick_of(words, basic, tags=["Migaku::ja"])])) == [japanese, language_only]
+
+# A card in several picks comes back once, with the fields of those it belongs to only, on every page.
+overlapping = [
+    pick_of(999, basic),
+    pick_of(words, basic, "Back"),
+    anywhere,
+    pick_of(words, basic, tags=["Migaku::es"]),
+    pick_of(words, basic, "Back"),
+]
+together = read_tagged(overlapping)
+assert {card["cardId"]: (card["picks"], card["fields"]) for card in together["cards"]} == {
+    japanese: ([1, 2, 4], {"Front": "猫", "Back": "cat"}),
+    elsewhere: ([2], {"Front": "犬"}),
+    spanish: ([2], {"Front": "gato"}),
+    crammed: ([2], {"Front": "鳥"}),
+    language_only: ([1, 4], {"Back": "horse"}),
+}, together
+paged = []
+after = None
+while True:
+    page = read_tagged(overlapping, after_card_id=after, limit=1)
+    paged += page["cards"]
+    after = page["nextAfterCardId"]
+    if after is None:
+        break
+assert paged == together["cards"], paged
+
+# The largest request SQLite has to take.
+full = [
+    pick_of(None, basic, tags=["x" * (review_picks.MAX_TAG_LENGTH - 2) + f"{index:02}"])
+    for index in range(review_picks.MAX_REQUEST_TAGS)
+]
+full += [pick_of(col.decks.id(f"Many::{index}"), basic) for index in range(review_picks.MAX_PICKS - len(full) - 1)]
+assert not review_picks.have_too_many_tags([*full, anywhere])
+together = read_tagged([*full, anywhere])
+assert card_ids(together) == [japanese, elsewhere, spanish, crammed] and not together["missingPicks"], together
+assert {tuple(card["picks"]) for card in together["cards"]} == {(review_picks.MAX_PICKS - 1,)}, together
+
+
 # Request parsing
 
 valid = {"since": 0, "until": 10, "afterUsn": 0, "picks": [{"deckId": 1, "noteTypeId": 2, "fieldNames": ["Front"]}]}
@@ -320,12 +427,19 @@ assert review_data.parse_reviewed_cards_request(json.dumps(valid)) == {
     "until": 10,
     "after_usn": 0,
     "until_usn": None,
-    "picks": [{"deckId": 1, "noteTypeId": 2, "fieldNames": ["Front"]}],
+    "picks": [{"deckId": 1, "noteTypeId": 2, "tags": [], "fieldNames": ["Front"]}],
     "after_card_id": None,
     "limit": review_data.DEFAULT_PAGE_SIZE,
 }
 assert review_data.parse_reviewed_cards_request(json.dumps({**valid, "limit": None}))["limit"] == review_data.DEFAULT_PAGE_SIZE
 assert review_data.parse_reviewed_cards_request(json.dumps({**valid, "untilUsn": 3}))["until_usn"] == 3
+
+
+for deckless in ({}, {"deckId": None}):
+    [parsed] = review_data.parse_reviewed_cards_request(
+        json.dumps({**valid, "picks": [{**deckless, "noteTypeId": 2, "tags": ["Migaku::ja"], "fieldNames": []}]})
+    )["picks"]
+    assert parsed == {"deckId": None, "noteTypeId": 2, "tags": ["Migaku::ja"], "fieldNames": []}, parsed
 
 
 def refused(**changes):
@@ -353,9 +467,45 @@ assert refused(picks=[{"deckId": 1, "noteTypeId": 2}])
 assert refused(picks=[{"deckId": 1, "noteTypeId": 2, "fieldNames": [3]}])
 assert refused(picks=[{"deckId": "1", "noteTypeId": 2, "fieldNames": []}])
 assert refused(picks=[{"deckId": 2**63, "noteTypeId": 2, "fieldNames": []}])
+assert not refused(picks=[{**valid["picks"][0], "tags": ["a" * review_picks.MAX_TAG_LENGTH] * review_picks.MAX_PICK_TAGS}])
+for tags in (None, "Migaku::ja", [1], [""], ["two words"], [" ja"], ["ja"] * (review_picks.MAX_PICK_TAGS + 1)):
+    assert refused(picks=[{**valid["picks"][0], "tags": tags}]), tags
+# SQLite ends a pattern at a NUL, cannot take half of a character pair, and refuses a very long pattern.
+for tag in ("\0", "\ud800", "a" * (review_picks.MAX_TAG_LENGTH + 1)):
+    assert refused(picks=[{**valid["picks"][0], "tags": [tag]}]), ascii(tag[:10])
+different = [{**valid["picks"][0], "tags": [str(index)]} for index in range(review_picks.MAX_REQUEST_TAGS + 1)]
+assert refused(picks=different) and not refused(picks=different[1:] * 2)
+# Picks that share a list of tags count it once, in a deck or without one, and in any order.
+shared = [{**pick, "deckId": deck, "tags": tags} for pick in different[1:3] for deck in (1, None) for tags in (list("abcdefghij"), list("jihgfedcba"))]
+assert not refused(picks=[*shared, {**pick, "tags": list("klmnopqrst")}])
+
+# A card a damaged collection keeps in deck 0 is in a pick without a deck once.
+home = col.db.scalar("SELECT did FROM cards WHERE id = ?", japanese)
+col.db.execute("UPDATE cards SET did = 0 WHERE id = ?", japanese)
+in_deck_0 = {card["cardId"]: card["picks"] for card in read_tagged([pick_of(None, basic, tags=["Migaku::ja"])])["cards"]}
+assert in_deck_0[japanese] == [0], in_deck_0
+col.db.execute("UPDATE cards SET did = ? WHERE id = ?", home, japanese)
+
+# Statistics Anki gathered while the collection was small must not make SQLite read a run's whole window for each card.
+queries = []
+db_all = col.db.all
+col.db.all = lambda sql, *args: queries.append((sql, args)) or db_all(sql, *args)
+try:
+    read_tagged([pick_of(None, basic, tags=["Migaku::ja"])])
+finally:
+    del col.db.all
+(query,) = [(sql, args) for sql, args in queries if "revlog" in sql]
+col.db.execute("ANALYZE")
+col.db.execute("UPDATE sqlite_stat1 SET stat = '1000 1000' WHERE idx = 'ix_revlog_cid'")
+col.db.execute("UPDATE sqlite_stat1 SET stat = '1000 1' WHERE idx = 'ix_revlog_usn'")
+col.db.execute("ANALYZE sqlite_schema")
+plan = [row[-1] for row in col.db.all(f"EXPLAIN QUERY PLAN {query[0]}", *query[1])]
+review_steps = [step for step in plan if " r " in step]
+assert review_steps and all("ix_revlog_cid" in step for step in review_steps), plan
+assert refused(picks=[{"fieldNames": []}])
 assert refused(picks=[1])
-assert refused(picks=[valid["picks"][0]] * (review_data.MAX_PICKS + 1))
-for body in ("not json", "[]"):
+assert refused(picks=[valid["picks"][0]] * (review_picks.MAX_PICKS + 1))
+for body in ("not json", "[]", "[" * 100_000):
     try:
         review_data.parse_reviewed_cards_request(body)
         raise AssertionError(body)
