@@ -125,4 +125,5 @@ def raise_window(window: QWidget):
     window.activateWindow()
 
 
-DEFAULT_PORT = 44432
+# The ports the add-on can listen on, in the order it tries them. The Migaku apps have to look for Anki on the same ones.
+PORTS = (44432, 34432, 24432)

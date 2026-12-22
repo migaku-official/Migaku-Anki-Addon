@@ -58,3 +58,12 @@ HOTKEYS_UNAVAILABLE_TEXT = "Global hotkeys could not start on this computer. The
 # A card sent to Anki with nothing in any field. The error goes back to the app that sent the card.
 CARD_EMPTY_ERROR = "The card is empty."
 CARD_EMPTY_TOOLTIP = f"Could not create Migaku Card: {CARD_EMPTY_ERROR}"
+
+# The message at start-up when the add-on can use none of its ports, so nothing can connect to Anki.
+PORTS_TAKEN_TITLE = "Browser Extension Not Connected"
+PORTS_TAKEN_TEXT = (
+    "Couldn't connect the Migaku extension to Anki. Other programs are using the ports this connection needs, "
+    "or something on this computer is blocking them.\n\n"
+    "If Anki is open more than once, close every Anki window and open Anki again. "
+    "If you still see this message, restart your computer."
+)

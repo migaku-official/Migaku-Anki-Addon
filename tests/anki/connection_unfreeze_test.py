@@ -35,17 +35,20 @@ aqt.mw.taskman = types.SimpleNamespace(run_on_main=lambda task: task())
 addon = types.ModuleType("addon")
 addon.__path__ = [str(root / "src")]
 config = types.ModuleType("addon.config")
-config.get = lambda key, default=None: port if key == "port" else default
+config.get = lambda key, default=None: default
 config.set = lambda key, value, do_write=False: None
 sys.modules.update({"addon": addon, "addon.config": config})
+# The connection module starts to listen when it is imported, and the add-on's own ports can belong to a running Anki.
+importlib.import_module("addon.util").PORTS = (port,)
 connection_module = importlib.import_module("addon.migaku_connection")
 srs_util = importlib.import_module("addon.migaku_connection.srs_util")
 
 connection = aqt.mw.migaku_connection
 for _ in range(50):
-    if connection.thread.loop is not None:
+    if connection.thread.actual_port is not None:
         break
     time.sleep(0.1)
+assert connection.thread.actual_port == port, connection.thread.actual_port
 
 
 @connection_module.with_connector_msg_callback
