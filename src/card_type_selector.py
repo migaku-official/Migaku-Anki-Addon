@@ -33,7 +33,9 @@ def handle_cmd(cmd, note: anki.collection.Note, no_refresh: bool = False):
         note.add_tag(tag)
 
     if no_refresh:
-        note.flush()
+        # Saved without an operation, whose refresh would redraw the card under review.
+        aqt.mw.col.update_note(note)
+        aqt.mw.update_undo_actions()
     else:
         update_note(parent=aqt.mw, note=note).run_in_background()
 
