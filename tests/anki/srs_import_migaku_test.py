@@ -254,7 +254,7 @@ migaku_day._now = real_now
 
 
 # A deck is offered and imported with all its cards, also those a filtered deck holds at the moment.
-def import_deck(deck, offset=0, limit=100):
+def import_deck(deck, offset=0, limit=100, **trial):
     request = {
         "deckId": deck["id"],
         "offset": offset,
@@ -264,6 +264,7 @@ def import_deck(deck, offset=0, limit=100):
         "cardTypes": [SENTENCE_CARD],
         "userToken": "",
         "srsToday": 1000,
+        **trial,
     }
     return ask_import("/srs-import", request)
 
@@ -313,6 +314,75 @@ counts = {
 assert counts == {"Default": (2, 2), "Japanese": (offered["cardCount"] - 2, 0)}, counts
 # Versions of Migaku that do not ask refuse an answer with a field they do not know
 assert all("suspendedCardCount" not in deck for deck in ask_import("/srs-import-info")["decks"])
+
+# A free trial spends its cards on cards that can be imported, not on suspended ones.
+def import_in_trial(deck_id, remaining, offset=0):
+    batch = import_deck({"id": deck_id}, offset, 20, isFreeTrial=True, freeTrialRemainingCards=remaining)
+    # Migaku takes `count` as what the batch moved on by, so no card it counts is missing
+    assert batch["count"] == len(batch["cards"]), (deck_id, remaining, offset, batch["count"])
+    # Migaku makes the deck and adds the cards only when it gets a name, and a trial fails on adding none
+    assert (batch["deckName"] is None) == (not batch["cards"]), (deck_id, remaining, offset, batch["deckName"])
+    return batch["count"]
+
+
+for name, active, remaining, expected in (
+    ("More than 50 cards, few active", 40, 50, [40]),
+    ("More than 50 active", 60, 50, [50]),
+    ("More than 50 active, few left", 60, 10, [10]),
+    ("Fewer left than active", 40, 10, [10]),
+    # Used up, or used beyond its end by the last batch
+    ("More than 50 active, none left", 60, 0, [0]),
+    ("More than 50 active, below none", 60, -5, [0]),
+    ("Fewer active, none left", 40, 0, [0]),
+    ("Fewer active, below none", 40, -5, [0]),
+    # As many as Migaku asked for, so it asks again
+    ("More than 50 active, one batch left", 60, 20, [20, 0]),
+    ("Exactly one batch", 20, 50, [20, 0]),
+    ("All suspended", 0, 50, [0]),
+):
+    trial_deck = col.decks.id(name)
+    cards = [add_card(col) for _ in range(70 + active)]
+    col.set_deck(cards, trial_deck)
+    col.sched.suspend_cards(cards[:70])
+    batches = []
+    while not batches or batches[-1] == 20:
+        batches.append(import_in_trial(trial_deck, remaining - sum(batches), sum(batches)))
+    assert batches == expected, (name, batches)
+    # Without a trial, a batch is a part of the whole deck
+    without_trial = import_deck({"id": trial_deck}, 60, 20)
+    assert (without_trial["count"], len(without_trial["cards"])) == (min(20, 10 + active), min(10, active)), name
+    # A batch of only suspended cards still counts them all, so Migaku goes on to the next one
+    only_suspended = import_deck({"id": trial_deck}, 0, 20)
+    assert (only_suspended["count"], only_suspended["cards"], only_suspended["deckName"]) == (20, [], None), name
+
+async def note_picked(cid, **_):
+    picked_cards.append(cid)
+
+
+# With more card types than cards left, the trial still picks no more than are left, from the largest types.
+many_types = col.models.new("Many Types")
+col.models.add_field(many_types, col.models.new_field("Front"))
+for number in range(6):
+    template = col.models.new_template(f"Type {number}")
+    template["qfmt"] = "%d {{Front}}" % number
+    template["afmt"] = "{{Front}}"
+    col.models.add_template(many_types, template)
+col.models.add(many_types)
+types_deck = col.decks.id("Many Types")
+for number in range(12):
+    note = col.new_note(col.models.by_name("Many Types"))
+    note["Front"] = f"front {number}"
+    col.add_note(note, types_deck)
+    # The last types have the most cards
+    col.remove_cards_and_orphaned_notes([card.id for card in note.cards() if card.ord + 6 < number])
+for remaining, picked in ((0, 0), (4, 4), (6, 6), (50, 50)):
+    picked_cards = []
+    srs_import.handle_card = note_picked
+    batch = import_deck({"id": types_deck}, 0, 20, isFreeTrial=True, freeTrialRemainingCards=remaining)
+    srs_import.handle_card = srs_util.handle_card
+    assert batch["count"] == picked, (remaining, batch["count"])
+    if remaining == 4:
+        assert {col.get_card(card_id).ord for card_id in picked_cards} == {2, 3, 4, 5}, picked_cards
 
 # Anything else after the language's fields is not a Migaku note type, as before.
 note_type = col.models.by_name("Migaku Japanese")
