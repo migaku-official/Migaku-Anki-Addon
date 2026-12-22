@@ -1,13 +1,20 @@
 import re
 
 KANA = "\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f"
-# Kana, kanji and their repeat marks
-LETTERS = KANA + "\u3005-\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
+# Kana, kanji, their repeat marks and radicals
+LETTERS = KANA + "\u2e80-\u2fd5\u3005-\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
 # The letters, Japanese punctuation and full-width characters
 JAPANESE = LETTERS + "\u3000-\u303f\uff00-\uffef"
+# Marks that older syntax puts between words like a word of their own, as in "か ? はい"
+MARKS = "?!.,…‥―—‼⁉※★☆♡♥♪♬"
+WIDE_SPACES = "\u2000-\u200a"
 
 TAG = r"</?[a-zA-Z][^<>]*>"
+LINE_TAG = r"</?(?i:br|div|p|li)\b[^<>]*>"
 BRACKET = r"\[[^\[\]]*\]"
+# A mark with other text right after it, as in ".5" or "★駅", belongs to that text.
+SEPARATE_MARK = rf"(?:[{MARKS}]+(?=[ \r\n{WIDE_SPACES}]|{TAG}|\Z)|[{WIDE_SPACES}])"
+SEPARATE_MARKS = rf"{SEPARATE_MARK}(?:{SEPARATE_MARK}|{TAG}| )*"
 
 PIECE_RE = re.compile(
     rf"(?P<tag>{TAG})"
@@ -20,8 +27,14 @@ PIECE_RE = re.compile(
 )
 
 ENDS_IN_JAPANESE_RE = re.compile(rf"[{JAPANESE}]\Z")
-ENDS_IN_WORD_RE = re.compile(rf"[\w{KANA}%％℃]\Z")
-NEXT_WORD_RE = re.compile(rf"(?:{TAG})*(?:[{JAPANESE}]|(?P<word>[^\s<\[\]{{}}]+)(?P<bracket>{BRACKET}))")
+MARKS_RE = re.compile(rf"[{MARKS}{WIDE_SPACES}]+")
+ENDS_IN_WORD_RE = re.compile(rf"[\w{LETTERS}%％℃]\Z")
+NEXT_WORD_RE = re.compile(
+    rf"(?:{TAG})*(?:"
+    rf"{SEPARATE_MARKS}(?={LINE_TAG}|[\r\n]|\Z)"
+    rf"|(?:{SEPARATE_MARKS})?(?:[{JAPANESE}]|(?P<word>[^\s<\[\]{{}}]+)(?P<bracket>{BRACKET}))"
+    r")"
+)
 
 # "まち;n2", ",ない;k1", ";h", "とりあつか,とりあつかう;k5,h;V", or without a pitch accent "まち" and ",する".
 # A reading alone has to be kana here, because "[動詞]" after a word is the user's own note.
@@ -35,7 +48,7 @@ FORMATTING_RE = re.compile(r"</?(?!img\b)[a-zA-Z][^<>]*>|\s|&nbsp;")
 def remove_syntax(text):
     """
     Takes Migaku's syntax out of a field: the reading, dictionary form and pitch accents in brackets right after a
-    word, the space between two Japanese words, and curly braces.
+    word, the space between two Japanese words or marks, and curly braces.
 
     All other text stays as it was, such as an English translation, the user's own text in brackets, sounds and images.
     """
@@ -44,12 +57,14 @@ def remove_syntax(text):
     has_syntax = False
     # Whether a word ends here, so that a space may separate it from the next one
     after_word = False
+    # Whether the space before this piece separated it from a word
+    after_separator = False
     # The text a bracket here belongs to
     before_bracket = ""
     for piece in PIECE_RE.finditer(text):
         kind = piece.lastgroup
         if kind == "space" and after_word and starts_with_word(text, piece.end()):
-            # The word that follows sets both again.
+            after_separator = True
             continue
         if kind == "bracket" and is_syntax(piece[0], before_bracket):
             has_syntax = True
@@ -67,7 +82,10 @@ def remove_syntax(text):
             has_syntax = True
         else:
             kept.append(piece[0])
-            after_word, before_bracket = ends_in_japanese(piece[0]), piece[0]
+            is_separated_mark = after_separator and MARKS_RE.fullmatch(piece[0]) is not None
+            after_word, before_bracket = is_separated_mark or ends_in_japanese(piece[0]), piece[0]
+        if kind != "tag":
+            after_separator = False
     return "".join(kept) if has_syntax else text
 
 

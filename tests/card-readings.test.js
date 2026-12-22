@@ -40,11 +40,20 @@ const shownText = (client) => evaluate(client, `(() => {
   return field.textContent
 })()`)
 
+/**
+ * The field's text without readings and without anything in square brackets, which a card shows as a reading.
+ */
+const textWithoutBrackets = (client, selector) => evaluate(client, `(() => {
+  const field = document.querySelector('${selector}').cloneNode(true)
+  field.querySelectorAll('.popup, rt').forEach((element) => element.remove())
+  return field.textContent.replace(/\\[[^\\[\\]]*\\]/g, '').replace(/\\u00A0/g, ' ')
+})()`)
+
 const japaneseCases = [
   // A line break in the field, which is not a <br>, ends a word
   ['流行[りゅうこう;h]\nそういえば[;n4]\n歌姫[うたひめ;n2,h] が', '流行(流行: りゅうこう)\nそういえば\n歌姫(歌姫: うたひめ)が'],
   ['流行[りゅうこう;h]\tそういえば[;n4]', '流行(流行: りゅうこう)\tそういえば'],
-  ['a\u2003b 今日[きょう]', 'a\u2003b今日(今日: きょう)'],
+  ['a\u2003b 今日[きょう]', 'a\u2003b 今日(今日: きょう)'],
   // Numbers, percent signs and letters are part of the word
   ['2022年[にせんにじゅうにねん;h] に 100[ひゃく;o] 人[にん;a]', '2022年(2022年: にせんにじゅうにねん)に100(100: ひゃく)人(人: にん)'],
   ['50%[ごじゅっぱーせんと;n8] です', '50%(50%: ごじゅっぱーせんと)です'],
@@ -74,6 +83,28 @@ const japaneseCases = [
   ['聞[き,きく;h]いた 事[こと;o]', '聞(聞: き)いた事(事: こと)'],
   ['街[まち;n2]{Is it far?\nYes. [note]}', '街(街: まち)Is it far?\nYes. [note]'],
 ]
+
+// The field and the card have to agree on which spaces only separate words, so both are tested with these.
+const fieldCases = Object.values(JSON.parse(readFileSync(join(__dirname, 'fixtures', 'japanese-syntax.json'), 'utf8'))).flat()
+
+const spaceCases = [
+  ['街[まち;n2]まで 遠[とお,とおい;h]いですか？<br>Is it far to town?', '街まで遠いですか？Is it far to town?'],
+  ['街[まち;n2]まで<div>Is it <b>far</b> to <i>town</i>?</div>', '街までIs it far to town?'],
+  // The space a word begins or ends with can be in another element
+  ['<b>街[まち;n2]</b> 駅[えき;a]<i> を</i>', '街駅を'],
+  ['<span>街[まち;n2]</span> <span>to town</span>', '街 to town'],
+  ['{Is it <b>far</b> to} 街[まち;n2] を', 'Is it far to 街を'],
+  // Typing two spaces in a field saves one of them as &nbsp;
+  ['街[まち;n2]&nbsp; を Is it&nbsp; far', '街を Is it  far'],
+  // A brace or bracket the user never closed
+  ['街[まち;n2] { 今日 は いい', '街  今日 は いい'],
+  ['今日[きょう;h] {笑 は {泣} です', '今日 笑 は {泣です'],
+  // The user's own space, which Migaku does not write
+  ['街[まち;n2]\u3000を', '街\u3000を'],
+]
+
+// A bracket that is not closed takes the next word's bracket, so its spaces are part of what shows as a reading.
+const openBracketCase = ['街[まち;n2] [注 を 駅[えき;a]', '注 を 駅[えき']
 
 const hoverCases = [
   ['ja', '歌姫[うたひめ;n2,h] が 聞[き,きく;h]いた 事[こと;o] を 説明[せつめい;h] する', { furigana: 'hover' }],
@@ -120,6 +151,16 @@ const run = async () => {
       const actual = await shownText(client)
       await check(() => assert.strictEqual(actual, expected, `${text}\n  expected ${expected}\n  shown    ${actual}`))
     }
+    for (const [text, expected] of [...fieldCases, ...spaceCases]) {
+      await showField(client, 'ja', text, { furigana: 'yes', popup: 'yes' })
+      const actual = await textWithoutBrackets(client, '.field')
+      await evaluate(client, `document.querySelector('.field').innerHTML = ${JSON.stringify(expected)}`)
+      const wanted = await textWithoutBrackets(client, '.field')
+      await check(() => assert.strictEqual(actual, wanted, `spaces of ${text}\n  expected ${wanted}\n  shown    ${actual}`))
+    }
+    await showField(client, 'ja', openBracketCase[0], { furigana: 'yes', popup: 'no' })
+    const reading = await evaluate(client, `[...document.querySelectorAll('.field rt')].map((rt) => rt.textContent).join('|')`)
+    await check(() => assert(reading.includes(openBracketCase[1]), `${openBracketCase[0]}\n  shown    ${reading}`))
     for (const hoverCase of hoverCases) await check(() => assertHoverKeepsLayout(client, hoverCase))
   })
   if (failures.length) throw new Error(failures.join('\n'))
