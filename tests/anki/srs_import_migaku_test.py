@@ -157,6 +157,89 @@ finally:
 assert imported is not None and imported["second"]["due"] == 1009, imported
 assert due_now is not None and due_now["second"]["due"] == 1000, due_now
 
+
+# Anki keeps a card's day in other places while it is relearned, sits in a filtered deck or is buried.
+def answer(card_id, ease):
+    card = col.get_card(card_id)
+    card.start_timer()
+    col.sched.answerCard(card, ease)
+
+
+def filter_card(card_id, reschedule):
+    deck = col.sched.get_or_create_filtered_deck(0)
+    deck.name = f"Filtered {card_id}"
+    deck.config.reschedule = reschedule
+    deck.config.search_terms[0].search = f"cid:{card_id}"
+    # Older Anki versions have only the first of these.
+    deck.config.preview_delay = 10
+    if hasattr(deck.config, "preview_again_secs"):
+        deck.config.preview_again_secs = 600
+    col.sched.add_or_update_filtered_deck(deck)
+
+
+def days_until_due(due_in, steps, relearning_steps=(10,)):
+    """
+    The day the import gives a studied card that was due in `due_in` days, after `steps`, and Anki's queue for it.
+    """
+    config = col.decks.config_dict_for_deck_id(col.decks.id("Japanese"))
+    config["lapse"]["delays"] = list(relearning_steps)
+    col.decks.update_config(config)
+    card_id = add_card(col)
+    card = col.get_card(card_id)
+    card.type, card.queue, card.ivl, card.due, card.factor, card.reps = 2, 2, 40, col.sched.today + due_in, 2500, 9
+    col.update_card(card)
+    for step in steps:
+        step(card_id)
+    result = asyncio.run(srs_util.handle_card(card_id, lang="ja", card_types=[SENTENCE_CARD], srs_today=1000))
+    return result and result["second"]["due"] - 1000, col.get_card(card_id).queue
+
+
+def again(card_id):
+    answer(card_id, 1)
+
+
+def bury(card_id):
+    col.sched.bury_cards([card_id])
+
+
+def rescheduling(card_id):
+    filter_card(card_id, True)
+
+
+def preview(card_id):
+    filter_card(card_id, False)
+
+
+# Midday, so Migaku's and Anki's days are the same date
+migaku_day._now = lambda: datetime.combine(anki_today, datetime.min.time()).replace(hour=12).astimezone()
+two_days = (2880,)
+for due_in, steps, relearning_steps, expected in (
+    (12, [], (10,), (12, 2)),
+    (-30, [], (10,), (0, 2)),
+    (12, [bury], (10,), (12, -3)),
+    # Failed: due at a time today, or on a later day when the relearning step is that long
+    (0, [again], (10,), (0, 1)),
+    (0, [again, bury], (10,), (0, -3)),
+    (0, [again], two_days, (2, 3)),
+    (0, [again, bury], two_days, (2, -3)),
+    # In a filtered deck, where `due` is the card's place in the deck
+    (12, [rescheduling], (10,), (12, 2)),
+    (12, [preview], (10,), (12, 2)),
+    (0, [again, rescheduling], (10,), (0, 1)),
+    (0, [again, preview], (10,), (0, 2)),
+    (0, [again, rescheduling], two_days, (2, 3)),
+    (0, [again, preview], two_days, (2, 2)),
+    # Answered in the filtered deck
+    (12, [rescheduling, again], (10,), (0, 1)),
+    (12, [rescheduling, again, bury], (10,), (0, -3)),
+    (12, [rescheduling, again], two_days, (2, 3)),
+    (12, [preview, again], (10,), (12, 4)),
+    (0, [again, preview, again], (10,), (0, 4)),
+):
+    names = [step.__name__ for step in steps]
+    assert days_until_due(due_in, steps, relearning_steps) == expected, (due_in, names, relearning_steps, expected)
+migaku_day._now = real_now
+
 # Anything else after the language's fields is not a Migaku note type, as before.
 note_type = col.models.by_name("Migaku Japanese")
 col.models.add_field(note_type, col.models.new_field("My Notes"))

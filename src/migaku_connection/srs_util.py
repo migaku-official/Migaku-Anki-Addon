@@ -363,6 +363,24 @@ def nt_migaku_lang(nt):
     return lang
 
 
+# Anki counts its days from the collection's creation, so no day comes near this, and every time since 2001 is past it.
+FIRST_DUE_TIME = 1_000_000_000
+
+
+def days_until_due(col, card):
+    """
+    How many days after Migaku's today a review or relearning card is due, 0 when it is due already.
+
+    A card in a filtered deck has its place in that deck in `due` and its real one in `odue`, which some Anki versions
+    leave at 0 once the card was answered there. Either holds a time in seconds rather than a day while the card waits
+    for a relearning step today, also when it was buried meanwhile, so the value says which it is and the queue does not.
+    """
+    due = card.odue if card.odid and card.odue else card.due
+    if due > FIRST_DUE_TIME:
+        return 0
+    return max(0, migaku_days_until(col, due))
+
+
 async def handle_card(
     cid,
     user_token=None,
@@ -573,13 +591,14 @@ async def handle_card(
     if preview:
         return card_data
 
-    # New (0), Learning (1), Review (2), Relearning (3), User Buried (-2), Sched Buried (-3)
-    if card.queue in (0, 1, 2, 3, -2, -3):
+    # New (0), Learning (1), Review (2), Relearning (3), Answered In A Preview Deck (4), User Buried (-2),
+    # Sched Buried (-3)
+    if card.queue in (0, 1, 2, 3, 4, -2, -3):
         if card.type in (0, 1):
             due = 0
             interval = 0
         else:
-            due = srs_today + max(0, migaku_days_until(aqt.mw.col, card.due))
+            due = srs_today + days_until_due(aqt.mw.col, card)
             interval = max(1, card.ivl)
     else:
         print(f"skipped {card.id}: unsupported queue {card.queue}")
