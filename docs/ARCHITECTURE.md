@@ -51,11 +51,10 @@ src/languages/<language>/card/
 ├── fonts.css
 ├── styles.css (generated)
 ├── support.html
-├── support.css
-└── media/
+└── support.css
 ```
 
-Font defaults originate in the adjacent `migaku-front-end` component library. `tools/import-card-fonts.js` reads its canonical `_variables.scss` mapping, converts the matching hosted `@font-face` declarations to offline `cardFont` declarations, validates each WOFF2 file, namespaces it for Anki's collection-global media store, and writes it under each language's `media/` directory.
+Font defaults originate in the adjacent `migaku-front-end` component library. `tools/import-card-fonts.js` reads its canonical `_variables.scss` mapping, converts the matching hosted `@font-face` declarations to offline `cardFont` declarations, validates each WOFF2 file, namespaces it for Anki's collection-global media store, and writes it to `src/card-fonts/`. That folder holds every font file once, and a language's cards use the ones its `fonts.css` names, so languages with the same font share its files.
 
 The production flow is:
 
@@ -65,7 +64,7 @@ migaku-front-end language fonts
           v
 tools/import-card-fonts.js
           |
-          +--> language fonts.css + media/*.woff2
+          +--> language fonts.css + src/card-fonts/*.woff2
           |
 src/card-styles/global.css
           |
@@ -82,13 +81,13 @@ src/note_type_mgr.py
           +--> back.html    -> Anki template afmt
           +--> styles.css   -> Anki note-type CSS
           +--> support.*    -> language support injected into the template/CSS
-          +--> media/*      -> Anki collection media
+          +--> card-fonts/* -> Anki collection media
           |
           v
 Anki reviewer and previewer
 ```
 
-`nt_update()` is the main synchronization boundary. For reserved base note types such as `Migaku Japanese`, it ensures required fields exist, resets the standard front/back templates from the repository, replaces the main stylesheet, appends language support, and copies card media into the collection.
+`nt_update()` is the main synchronization boundary. For reserved base note types such as `Migaku Japanese`, it ensures required fields exist, resets the standard front/back templates from the repository, replaces the main stylesheet, appends language support, and copies the language's card fonts into the collection's media.
 
 Custom note types are cloned from a base note type. Their user-controlled template content is preserved where possible, while language support can still be reapplied. This distinction matters: changing repository card assets immediately changes newly installed or updated base note types, but does not imply that every customized note type will become visually identical.
 
@@ -107,7 +106,7 @@ Card functionality is distributed across several asset types:
 | `fonts.css` | Language-specific font declarations | Edit only for font configuration |
 | `styles.css` | Generated production note-type CSS | Do not edit directly |
 | `support.css` | Presentation required by language support features | Editable with extra care |
-| `media/` | Fonts, logos, images, and other referenced card assets | Filenames and references are contractual |
+| `src/card-fonts/` | The font files the languages' `fonts.css` name | Filenames and references are contractual |
 
 The contract tests hash every shipped `front.html`, `back.html`, and `support.html`. A cosmetic change should never require updating those hashes.
 
@@ -161,8 +160,8 @@ regression test executes successive card scripts in one persistent VM context.
 
 `support.css` is CSS, but some of its selectors may control the presentation of interactive language support such as readings or popups. Treat it as behavior-adjacent: visual changes are allowed, but visibility, hit targets, and state selectors must remain functional.
 
-Card media installation is additive. `nt_update()` copies the assets shipped by
-the current language but does not delete collection media, because customized
+Card media installation is additive. `nt_update()` copies the fonts
+the current language's `fonts.css` names but does not delete collection media, because customized
 note types may retain CSS references to legacy filenames. Upgraded collections
 can therefore keep serving legacy custom note types while managed base note
 types move to the namespaced WOFF2 assets. New migrations must preserve that

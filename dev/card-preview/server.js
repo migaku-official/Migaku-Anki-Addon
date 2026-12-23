@@ -279,23 +279,9 @@ const send = (res, statusCode, contentType, body) => {
   res.end(body);
 };
 
-const findMediaFile = (rootDir, requestedLanguage, assetName) => {
-  const languages = requestedLanguage
-    ? [requestedLanguage, ...contract.languages.filter((item) => item !== requestedLanguage)]
-    : contract.languages;
-  return languages
-    .map((language) =>
-      path.join(rootDir, "src", "languages", language, "card", "media", assetName),
-    )
-    .find((candidate) => fs.existsSync(candidate));
-};
-
-const serveMedia = (rootDir, pathname, res) => {
-  const mediaMatch = pathname.match(/^\/media\/([^/]+)\/([^/]+)$/);
-  const requestedLanguage = mediaMatch ? mediaMatch[1] : "";
-  const assetName = path.basename(mediaMatch ? mediaMatch[2] : pathname);
-  const filePath = findMediaFile(rootDir, requestedLanguage, assetName);
-  if (!filePath) return false;
+const serveCardFont = (rootDir, pathname, res) => {
+  const filePath = path.join(rootDir, "src", "card-fonts", path.basename(pathname));
+  if (!fs.existsSync(filePath)) return false;
   const contentType = contentTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream";
   res.writeHead(200, { "Cache-Control": "no-store", "Content-Type": contentType });
   fs.createReadStream(filePath).pipe(res);
@@ -389,8 +375,8 @@ const createPreviewServer = ({ rootDir, watch = true }) => {
     if (url.pathname.startsWith("/fixture-media/")) {
       if (serveFixtureMedia(rootDir, decodeURIComponent(url.pathname), res)) return;
     }
-    if (url.pathname.startsWith("/media/") || url.pathname.startsWith("/_")) {
-      if (serveMedia(rootDir, decodeURIComponent(url.pathname), res)) return;
+    if (url.pathname.startsWith("/_")) {
+      if (serveCardFont(rootDir, decodeURIComponent(url.pathname), res)) return;
     }
     send(res, 404, "text/plain", "Not found");
   });

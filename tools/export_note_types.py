@@ -54,7 +54,6 @@ def note_types():
             note_type_mgr.install(lang)
             installed = col.models.by_name(note_type_mgr.NOTE_TYPE_PREFIX + lang.name_en)
             (template,) = installed["tmpls"]
-            media = Path(lang.file_path("card", "media"))
             result.append(
                 {
                     "code": lang.code,
@@ -69,10 +68,8 @@ def note_types():
                             "path": file.relative_to(ROOT).as_posix(),
                             "sha256": hashlib.sha256(file.read_bytes()).hexdigest(),
                         }
-                        for file in sorted(media.iterdir())
-                    ]
-                    if media.exists()
-                    else [],
+                        for file in map(Path, lang.card_fonts())
+                    ],
                 }
             )
         return result

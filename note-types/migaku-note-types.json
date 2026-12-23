@@ -32,722 +32,722 @@
       "media": [
         {
           "fileName": "_migaku-card-chiron-hei-hk-bf_0.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-bf_0.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-bf_0.woff2",
           "sha256": "99c3b62f0c1e9a0d7784bfd82a0a2cb065162ffed7100f745f678482d20f2022"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-bf_1.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-bf_1.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-bf_1.woff2",
           "sha256": "9b304a451f3e0289fc3e584916f250257de39c1b1b2e85f05e8a5cd9f7068d3c"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-bf_2.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-bf_2.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-bf_2.woff2",
           "sha256": "035195771184a6374e57071465769ea3295b29101e3400ee3ca2abfdedc8bd4a"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-bf_3.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-bf_3.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-bf_3.woff2",
           "sha256": "477d492366fdbc4bff4d8d0d3e04f23bf61727ac3469424af5b49fc4427dae38"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-bf_4.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-bf_4.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-bf_4.woff2",
           "sha256": "17be8830161848c57750896759e17c804f5c3d416bd49203c1e7e6bf0c66ebde"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-bf_5.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-bf_5.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-bf_5.woff2",
           "sha256": "18bfaf7f387042ea38b59f8b7e58c18a693af69362ba7554ceb533b118dcbd8e"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-bf_6.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-bf_6.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-bf_6.woff2",
           "sha256": "727a2ce8c6e630525f2f71fd14985b1d4d89db4cc4a9cb509f560f3c85d43254"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-bf_7.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-bf_7.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-bf_7.woff2",
           "sha256": "9074532de4a86c0a33387b674fd04f999a2509b69ba604cd5b0e679f0ae2396d"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-cw_0.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-cw_0.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-cw_0.woff2",
           "sha256": "ade3c3219c7d560066741083a7e83796e8272bf341ba7d68f6130e1fe6443718"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-cw_1.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-cw_1.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-cw_1.woff2",
           "sha256": "4e4377d59af01228b27cf12a7c33632172f2abd5df29a6ca18e528d6e7e6c3d5"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-cw_2.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-cw_2.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-cw_2.woff2",
           "sha256": "a3e90df4e97282d8cc2128ef85f0df33ab9e2973c3d4a906867498b7ce015f90"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-cw_3.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-cw_3.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-cw_3.woff2",
           "sha256": "48df73b78d91c2862b09a0c6a5585027357bb082b4c09e6cf6109b165dc533e2"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-exg.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-exg.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-exg.woff2",
           "sha256": "8d8f62ae4f33a2fb92c7b1858c59aa10db45f5468222e1b1fdce8b02ae1e03fa"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_0.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_0.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_0.woff2",
           "sha256": "4b75be0eb4a6ed10509994fa1395384e7f9ff1c39dbd8ae13439b7ce2bf501c1"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_1.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_1.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_1.woff2",
           "sha256": "b1d21f8083f3fa5302535ef8c911d68bd0e0a77dbfd631c9615c9ecd2838bccd"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_10.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_10.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_10.woff2",
           "sha256": "9f06a0a652cab97e382337770f761575734d51268d0755182be61252126ebbd2"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_100.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_100.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_100.woff2",
           "sha256": "9b36f1b258c83963fea2880f96243542ff301f126a34ae6e6bcaaf52de3e5a35"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_101.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_101.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_101.woff2",
           "sha256": "94b7751cc5abbd8c036d391d9973ed138746b6b01ec3c152c896a94a0ce10a4d"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_102.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_102.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_102.woff2",
           "sha256": "af545465407a14c51a87a67f230f70b80e20eeb32f2bbde018098b1d324a9dc8"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_103.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_103.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_103.woff2",
           "sha256": "318fca66747f6186966f0a7fc2a56ffe82d7df87365c4f875bf6822fbf1ac015"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_104.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_104.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_104.woff2",
           "sha256": "c4dabb3721758d15b6d546fc8046a95db8204df2a5b4deb821eac5c136f2d045"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_105.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_105.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_105.woff2",
           "sha256": "401065e5f68fcd01f2752ca004a2f509195c14bca95f57900840ba2bdb62b6ec"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_106.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_106.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_106.woff2",
           "sha256": "a3a3ac29548f75b811b4f0f5457202c83d71a0b04d039177fbe105dad257bb9b"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_107.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_107.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_107.woff2",
           "sha256": "88cb3ee017a10c0147d1a47462f307db7ae4b585346cd0e2a5436bd35832625a"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_108.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_108.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_108.woff2",
           "sha256": "e1478ebe74116533eb53eeefee4d4d24560c57e4944474b333841ddfee6b79c2"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_109.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_109.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_109.woff2",
           "sha256": "367c282b692a323c135f9068bbc0009621bb16791a9d0a84280b8ccceb5c5e1a"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_110.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_110.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_110.woff2",
           "sha256": "80a8b707af85e869be250ff7b4cad6660a07d182504110fa9db77a899f02233e"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_111.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_111.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_111.woff2",
           "sha256": "90ab82b7fbcb87c7276c68498b02717ff1cfbeb88741d0cdbff2c71ba66f2c4e"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_112.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_112.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_112.woff2",
           "sha256": "4ac5fd561a7b1e8e2775a61cbc045c19c0c059fbbef3dcaf7790a228066bee18"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_113.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_113.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_113.woff2",
           "sha256": "6affb0e34ad5fee07bf89235586af7f07b0d29e49e8a60302784c975bc9853fc"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_114.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_114.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_114.woff2",
           "sha256": "1619bd94f5a902f20e6fe84fc89973ad50d29b18b7ab17d01fdddb0d7f9eb6dd"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_115.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_115.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_115.woff2",
           "sha256": "ec1bcc20b668f9960b40016a0d391e75378802d82c40e4c672f757525f0a772e"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_116.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_116.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_116.woff2",
           "sha256": "15187c479bb968746afeb656219820ff77a42833ac23818c5e74b4d82de15795"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_117.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_117.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_117.woff2",
           "sha256": "78960127c037d6ed7f4ed0b38f515a97ff78ce11d236ab6659544c4f84c0eeec"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_118.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_118.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_118.woff2",
           "sha256": "9aa9482ecd6617c278a52f67b30ddcca7da3c679d0c5242adc2521cf5eb97917"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_119.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_119.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_119.woff2",
           "sha256": "fb38a55ec034677ccb8da44c0768f84f2e819dad398a9745e6a2f2464cb26854"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_15.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_15.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_15.woff2",
           "sha256": "2d8fcdbe8d914e6e63e882510558c74d36f655c00f4d201b337f3c07a9c7388c"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_16.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_16.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_16.woff2",
           "sha256": "c84badfeb75617630d05825d2c156468fc72dcff3d67f4d778d4e77a97ce9c66"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_17.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_17.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_17.woff2",
           "sha256": "30d811b082159220d7f4c61304703328b1bbd5de1cbaf87c2416c53343d49cb1"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_2.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_2.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_2.woff2",
           "sha256": "67a1a4543af801b7d912b3d0714d8bcc916328c67a1c53f14b0ad460c3803d0a"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_25.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_25.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_25.woff2",
           "sha256": "84a7863ddb14c97b06bfabafa717296301dadf860a38c4925980546bbfce8538"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_26.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_26.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_26.woff2",
           "sha256": "498ecdc8f529b90fbba561da27e7852cb29b1657d0fa929d9eba1b6c690c69e5"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_27.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_27.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_27.woff2",
           "sha256": "6e7486adece0e6462a1890a76ed164c3f5ce41e98919a99cdac8c06121ec6cc7"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_28.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_28.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_28.woff2",
           "sha256": "975a449c84048692cc2fddbdedda8c35c43af3f0dd297ebc55c9c45b1696e3f2"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_29.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_29.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_29.woff2",
           "sha256": "7d01bbf5426af49281dd59d8262fe0814c11036989c6961661faf272710aa354"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_3.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_3.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_3.woff2",
           "sha256": "1c02dca43854bcdf267140aab6b5f662166a603cf23086af3bda0b50f4000b59"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_30.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_30.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_30.woff2",
           "sha256": "19f4430e572a26feffe28ca886cd35d5bc698af9115ea415b50493cd9421825c"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_31.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_31.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_31.woff2",
           "sha256": "e0d2462a2a26991d7b0b83fe445f1f2fdbb66168e3a10e15e78271322b22e36a"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_32.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_32.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_32.woff2",
           "sha256": "1062d1839220256643707a95ebe39ddbba18c68fb86c4045cbef976d7bd22479"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_33.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_33.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_33.woff2",
           "sha256": "a204542c82e894622d065ed2ca49fc4060fd07fc94287331b166865c7c7687bb"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_34.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_34.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_34.woff2",
           "sha256": "c1ebb993c4fd0dbdc6fc02954c5957ed8409549f49003b490cddf38883344f49"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_35.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_35.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_35.woff2",
           "sha256": "c3337d75d8b68186aaaee0249345ce0de82e4f55ebded2790b81f332a5b2c11b"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_36.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_36.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_36.woff2",
           "sha256": "d77393e9a3fd2d9acc89206032c6cb23c08c93791e4b080975922c4a45c9ffe6"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_37.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_37.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_37.woff2",
           "sha256": "5ae7411d6a2abbc4852bd760b5eb142138fcf977d8ec8620bcaac16ffbc7f17f"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_38.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_38.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_38.woff2",
           "sha256": "4e89a73295df37ad2e8c72c1e8d92b8f861ea4b52ca25a3b74f0907ee0492500"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_39.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_39.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_39.woff2",
           "sha256": "c571357629d478d06b4581a8abc6f0f7deb2acfa04d6b3db690bd1a412f07878"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_4.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_4.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_4.woff2",
           "sha256": "2c0828870b9694edf7a629b7b313de8fec3a22bea0a242e7eeef12ff1b043a83"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_40.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_40.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_40.woff2",
           "sha256": "f5652330a5969376506fb61ebe164c882e01b0fc3dba04d987aadb553bcc3636"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_41.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_41.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_41.woff2",
           "sha256": "ed517dabb907e77b7211bc7e4d20bc53d8aca1c5b268e475eeb51d2a597ee55a"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_42.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_42.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_42.woff2",
           "sha256": "e91a2fdc4ed81e136a24bd1d4deeaa25245d0cdd92d9b5dc37217ee83328b065"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_43.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_43.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_43.woff2",
           "sha256": "c67170c5c9c42b5bc9023ee849180a540446f7b9b76d43c492fd1154608932ba"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_44.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_44.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_44.woff2",
           "sha256": "3e00ec9628d152269880853832ef0bf0dfd8c79b4c74e75b3ef174ef7877b61f"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_45.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_45.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_45.woff2",
           "sha256": "490152ff4ad8e68086ef9e1bb3197b9ee6f53477103eaf1bdc33e0a77fc77c5a"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_46.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_46.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_46.woff2",
           "sha256": "6f58bd6f4c1ba175cd187fac11e33e9603fa44ac32b7926624ddc123776ed89d"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_47.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_47.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_47.woff2",
           "sha256": "12f0e0e89788ea48396de57456934ac29db2dd5ee6f49e1c4c3fef71f87f8ef9"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_48.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_48.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_48.woff2",
           "sha256": "6d3a0e499a8beb820f1a3cec1afee36112d6e49e6f29cf85c6316fcc25b4331c"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_49.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_49.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_49.woff2",
           "sha256": "273cedc94d36f65dde6d12702beb3227513acbcdc90a9cacb807f023b8135844"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_5.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_5.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_5.woff2",
           "sha256": "5ef82a1883c44287e125f45d92d8b513c885609e918b5fe63a7c674f046c70d7"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_50.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_50.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_50.woff2",
           "sha256": "1bd675c3b49aee037a8ba57037fcbbc3e67755a2319a9ee89b5af06b937bd358"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_51.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_51.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_51.woff2",
           "sha256": "eeaf128409e54a796dc2d0a28657520e64440d21b7a03d52cc137ef7d79ff5d7"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_52.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_52.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_52.woff2",
           "sha256": "6a6c9a1921ee789389994fcb4637224b2c1ed1861b549b1a569b382995a29111"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_53.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_53.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_53.woff2",
           "sha256": "2775a0e9431fb889b4fca7fd28077cc3783e6ae118d75e7c02aa92db5bdb2891"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_54.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_54.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_54.woff2",
           "sha256": "6aaaebf1fc8ee743627bd3a7ff546a5e38d9b3b2bcd9c50a2a43a8245cf636db"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_55.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_55.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_55.woff2",
           "sha256": "32c012dc53a8da86636e1ccaa8b09a686971cb9cd201bfb1ae7394797d1a66d7"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_56.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_56.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_56.woff2",
           "sha256": "a452e9879331779668b0488d32d98e2854e14cdfee04c435e395525752328977"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_57.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_57.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_57.woff2",
           "sha256": "a90980332c0eadc71844ece8cc7c817b0e37fd0cc02dcea4cf4a35ff4a133269"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_58.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_58.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_58.woff2",
           "sha256": "5a1451478207b14546531761de431fb78a434f7404f1d9982be00f620a31536c"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_59.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_59.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_59.woff2",
           "sha256": "2812b095b9a473fb79965a62edddee6f5c26fc36bd2e9a7a243e91ea893410e9"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_6.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_6.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_6.woff2",
           "sha256": "9a452f9269116b7e0ea06add39dfa0e8ad525681d2e62889c61d15c0bbf45409"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_60.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_60.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_60.woff2",
           "sha256": "2f724ba764cecf658457cf932f358c820e3ac45834de84c740adc777ab81e513"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_61.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_61.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_61.woff2",
           "sha256": "0ae89aad1fb51ac90a678782619be33df1e69022c4dcf79172f450bd229dd9a9"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_62.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_62.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_62.woff2",
           "sha256": "810061fb8bae6e3eb3346d92c9c18749c59a4054603ddaac878167264ae6b1fe"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_63.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_63.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_63.woff2",
           "sha256": "6f734841d2562f709f08c19a2e8223b3e06d6ba7709c69889c38709e1a888e58"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_64.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_64.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_64.woff2",
           "sha256": "ccf71a2b49fbab24fd9a82f3e54f75533a1a145481737e74323a5987f6ade2b4"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_65.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_65.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_65.woff2",
           "sha256": "b668b2dcc65ee48568e0b1d6214adc2b7c80cddda65634d6500c5b4e14002df4"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_66.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_66.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_66.woff2",
           "sha256": "83d5b81156b44eba3f1cbe1bca0d4f741a02dd7c1c6afa8c372ad4c3fbc1adcb"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_67.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_67.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_67.woff2",
           "sha256": "35a4cad9db544de3d055423bda0cacc20b098e77e2087c44be537e9f64a8f895"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_68.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_68.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_68.woff2",
           "sha256": "4c222c87c580cf4b71f932fbc3f9261282ca01e46ff0195f9e880502d2adfd48"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_69.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_69.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_69.woff2",
           "sha256": "b96660768d3f2aad057a805ee25ce103aa10286ef386df93a146e1b89f75d208"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_7.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_7.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_7.woff2",
           "sha256": "567d052947bc3fcfcbd27ac80fb8e75cdebbb5815062844c040817d8f06892fc"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_70.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_70.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_70.woff2",
           "sha256": "de4d72f29622f6b0810e061e8ff5864a044eedb5510761cdd4d3e1f10407e8bb"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_71.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_71.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_71.woff2",
           "sha256": "3632559622e238bd4116aba2d0dd856becd0625cb860c32c787cb63214786641"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_72.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_72.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_72.woff2",
           "sha256": "c887f89542ff0f1daa80b6262573ffea11290d9b1f2e79bf72a19cd0199abb5d"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_73.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_73.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_73.woff2",
           "sha256": "d0479660d52b4dbf817e263a3740140556ae9a9cacc35a78cdf1c1aced527229"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_74.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_74.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_74.woff2",
           "sha256": "05f69e875fa57ee1d0ec46043e2c5874a15467f782f1ba7f82b0746c10983373"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_75.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_75.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_75.woff2",
           "sha256": "06143ef7caf45a94720f31cb624d2336f8f5d08d05eb1d8bf6a919a2792f27f3"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_76.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_76.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_76.woff2",
           "sha256": "1ad5d46b42bcdf023a50836db95afabf9f621471235913e8ebfd58fe441a9931"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_77.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_77.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_77.woff2",
           "sha256": "2069998feefb90886ab2acb2d19d83b5f6e3c42c916ea0ad653678d0db5cd8bb"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_78.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_78.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_78.woff2",
           "sha256": "138a679954cfae6ce6937d332c2976abf5e248a966fbc9d18a2d855354b09c21"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_79.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_79.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_79.woff2",
           "sha256": "c27fb7dbd58ba10baaea114f37e651fac6fde8d04bea41f6a0301f4435dc1754"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_8.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_8.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_8.woff2",
           "sha256": "163832d852814ed684177596729982ae7a6404c3f413652fc655fb42bdd2626a"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_80.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_80.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_80.woff2",
           "sha256": "9e74ff5273395425564e5e243e750df0f8fb638f7f03458b82a7d4f6a2e07778"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_81.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_81.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_81.woff2",
           "sha256": "bfbacc264725029377f4e5d01a4682d69faa1cbe63b3b0bedceefd656ef38678"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_82.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_82.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_82.woff2",
           "sha256": "b1d87d54ae2dccae951f004ec9cc5f0246925b0e95f31ac8ec1f4d26de351e24"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_83.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_83.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_83.woff2",
           "sha256": "2f742587b7d711d4f1966a194859ed2cfdea7fe848fd46a4adca7e13c8350ee8"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_84.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_84.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_84.woff2",
           "sha256": "a5e2031b84d777f85a901652936831cfb6a58df964e5c362e4029de4bb6762a0"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_85.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_85.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_85.woff2",
           "sha256": "330ed31990cc5ee6987868220ef424e62bd680bd867094198299a19121558c52"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_86.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_86.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_86.woff2",
           "sha256": "59c5c429d6ceb1cf62808df59848054dd5c79de1b8f1c63f731d29ce48a16b53"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_87.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_87.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_87.woff2",
           "sha256": "a3373700fb596a870a1a28f3044b08b6eb61282b6ebd4a569e23fe3366df3fa1"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_88.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_88.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_88.woff2",
           "sha256": "bc273afbcc813d9c622d1f26f24758d230797f6d3da3cc34688a782b1a203529"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_89.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_89.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_89.woff2",
           "sha256": "08d296ebf994f8a95c6838d1b133ab744039cb5b865a5995379a2086ef3b31c7"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_9.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_9.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_9.woff2",
           "sha256": "693f966693fb32facb9cde918c7ca309a6de8d534ff4e62f4e732024adcc5d87"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_90.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_90.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_90.woff2",
           "sha256": "f196d16564443da2a514ffb4c647488203f93e7b84d813c527c6a05951390469"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_91.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_91.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_91.woff2",
           "sha256": "c49c83ae6105060da7bd0dc97df6146ddebd188c4dba6582f154761194270fc9"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_92.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_92.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_92.woff2",
           "sha256": "d2ef84b305876d806768eccda184e23c5770066940ad52da61f0bf2cc2edda7f"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_93.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_93.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_93.woff2",
           "sha256": "78d0a6071f748bc4d35cae24180e94bf5ed2cbddf75af1b87e7dfb860fdf4c5d"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-gf_98.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-gf_98.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-gf_98.woff2",
           "sha256": "bdf9cebc6037db6d60866774440e7cb16ad9770ea8a069415fb4f535cdc8e203"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-ichk.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-ichk.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-ichk.woff2",
           "sha256": "4807c8ea213880054fc9cf3d0711637093769134e917c2678f760ead4c306c40"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-icjp.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-icjp.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-icjp.woff2",
           "sha256": "e2a2b2e464b2372cc77ea2a32fda142e06c1aa14976a178a43b6f725ae6e0e27"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-ictw.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-ictw.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-ictw.woff2",
           "sha256": "22ff11f47680de1db54cb1ae0ff8728aac1cc95f486b33e6a7ce9d57c7904dfc"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_0.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_0.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_0.woff2",
           "sha256": "1a75da50aa2907c3e4f0273d9fd73413b708e8d751209303529209edccffe732"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_1.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_1.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_1.woff2",
           "sha256": "f7eeddf7ac871d9d3f0d0eb00726bc088009ddf5f56c46c06c7c5dd7023d13ad"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_10.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_10.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_10.woff2",
           "sha256": "9f5564a5ae534e067aa7367c86a2645dbe3af0086b7c54b9dabd8e8bec52108d"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_11.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_11.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_11.woff2",
           "sha256": "6fc582578b4390636c036a059bcdf5009248e03283bca5c69819d91c0dbf1dc6"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_12.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_12.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_12.woff2",
           "sha256": "c326f58ca767e0306793a80bf46d6cb2bb9da0168c5bde338d4ae94e2fd06cd7"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_13.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_13.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_13.woff2",
           "sha256": "a7d72ac5b4efe29f0a5263fcdb563cb5dfc4af912bc8bd486310798978006ec7"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_14.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_14.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_14.woff2",
           "sha256": "dbca4fef7c59ab24ef6b72efc5f6ea50eed056cddfe0648c67d6391069bfe839"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_15.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_15.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_15.woff2",
           "sha256": "b2aa29de2f2454c5e86badf3e78984f4c8d7bb10bb6995009fab5a0169c0c3f2"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_16.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_16.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_16.woff2",
           "sha256": "9c25d99015079a06312c1fecd1e6b873c10cab90897acb8bca0c1bcb17fab355"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_17.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_17.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_17.woff2",
           "sha256": "3899fd139f13eaa29c2465fe64ea2d7abf962500be35d0c7f8f7ea6dbc8bce75"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_2.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_2.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_2.woff2",
           "sha256": "9c22835d5db549f9dc3ae7dfa095113823463021e0c6160231bfe175af9a49ee"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_3.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_3.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_3.woff2",
           "sha256": "1a04e5a290c6a3f7a8463b3174a2061235dd1632110c5f858b22e8fcc46a8f1e"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_4.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_4.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_4.woff2",
           "sha256": "34b23a8459aa92282af31dcefe3e1b283c1a34266fd24f6dd34a4ef39a4b2257"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_5.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_5.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_5.woff2",
           "sha256": "dc1fc5f9e6c588fd8c2fac47b67b6a5bb020207dc0d7063199b6e17d1253cbc3"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_6.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_6.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_6.woff2",
           "sha256": "ae09017ecac80698a72d262776b9c26778316ac7052665bb4deb6881f338b832"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_7.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_7.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_7.woff2",
           "sha256": "99cbde0e865b45384387c4e9258362ea8bc6850991c98be6860236add16e2046"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_8.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_8.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_8.woff2",
           "sha256": "02385b73d8e47d88442b38d47fe9ba84f2dd964fb53cef2caaf15c48cbd711c1"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kx_9.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kx_9.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kx_9.woff2",
           "sha256": "efa9c25f8c004498680edb1018d349779008bc90e5e459d899112c6518fcdfa2"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-kxst.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-kxst.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-kxst.woff2",
           "sha256": "75f3c57c97b34f6976602ba0aa2c6a8d90f3246058e0f90d06c6ba3bf1d16bd6"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-lgc.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-lgc.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-lgc.woff2",
           "sha256": "a247fa08c04f853c01deef8bf660726f3271cab5d52b6597c4f61077d626a41d"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-m0.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-m0.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-m0.woff2",
           "sha256": "5a500dfe215fb2172c725094558d19138196d8a55bcf0284227ee071fa259799"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-m1.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-m1.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-m1.woff2",
           "sha256": "528c06d96f9d3c48281c0069dc78df4f1c68304b67fda560848f8cece415606a"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-nc.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-nc.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-nc.woff2",
           "sha256": "d41f934b96f724581365940ac334c2ee974957df2cddac2a22da204b1e661862"
         },
         {
           "fileName": "_migaku-card-chiron-hei-hk-twm.woff2",
-          "path": "src/languages/yue/card/media/_migaku-card-chiron-hei-hk-twm.woff2",
+          "path": "src/card-fonts/_migaku-card-chiron-hei-hk-twm.woff2",
           "sha256": "9dab8348b2a5e1a74beff1f5e2fa388313aebcde5caa8d32415954825fb12dcb"
         }
       ]
@@ -784,42 +784,42 @@
       "media": [
         {
           "fileName": "_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-400-normal.woff2",
-          "path": "src/languages/zh_CN/card/media/_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-400-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-400-normal.woff2",
           "sha256": "265835e70342121afcc1e90f12c0e603c59a69da93cea8dbb508a28235b3e963"
         },
         {
           "fileName": "_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-500-normal.woff2",
-          "path": "src/languages/zh_CN/card/media/_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-500-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-500-normal.woff2",
           "sha256": "257100baec897dab507f2e0846bbbae0e0dcbfb59d3d952e1e1f5ddec172ff90"
         },
         {
           "fileName": "_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-700-normal.woff2",
-          "path": "src/languages/zh_CN/card/media/_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-700-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-700-normal.woff2",
           "sha256": "7afc4276803479ca29d63208a5bea19ded141c423504bf9a84071dad44079cb5"
         },
         {
           "fileName": "_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-900-normal.woff2",
-          "path": "src/languages/zh_CN/card/media/_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-900-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-sc-noto-sans-sc-chinese-simplified-900-normal.woff2",
           "sha256": "4986168c5569fdb0122e6a1d0aba0fbe94286e3ea1561e45abc9b485dd16d780"
         },
         {
           "fileName": "_migaku-card-noto-sans-sc-noto-sans-sc-latin-400-normal.woff2",
-          "path": "src/languages/zh_CN/card/media/_migaku-card-noto-sans-sc-noto-sans-sc-latin-400-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-sc-noto-sans-sc-latin-400-normal.woff2",
           "sha256": "07d7af2aa1304707e3d7cd47cbab01cbcc19be047faa2ff5a821e7adda1e994f"
         },
         {
           "fileName": "_migaku-card-noto-sans-sc-noto-sans-sc-latin-500-normal.woff2",
-          "path": "src/languages/zh_CN/card/media/_migaku-card-noto-sans-sc-noto-sans-sc-latin-500-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-sc-noto-sans-sc-latin-500-normal.woff2",
           "sha256": "a06c839119d91aa3be19c8a8fa22421832f1b8bbf1e5693112d33f2732c3a754"
         },
         {
           "fileName": "_migaku-card-noto-sans-sc-noto-sans-sc-latin-700-normal.woff2",
-          "path": "src/languages/zh_CN/card/media/_migaku-card-noto-sans-sc-noto-sans-sc-latin-700-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-sc-noto-sans-sc-latin-700-normal.woff2",
           "sha256": "0556f980a5df2bd1fb6364ac4834356718cf2e2bff5615f2469891de00a1385e"
         },
         {
           "fileName": "_migaku-card-noto-sans-sc-noto-sans-sc-latin-900-normal.woff2",
-          "path": "src/languages/zh_CN/card/media/_migaku-card-noto-sans-sc-noto-sans-sc-latin-900-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-sc-noto-sans-sc-latin-900-normal.woff2",
           "sha256": "05690d9eaaeb8565249668fba13575f794db0911d8d3fe49c47731de894e44ca"
         }
       ]
@@ -856,42 +856,42 @@
       "media": [
         {
           "fileName": "_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-400-normal.woff2",
-          "path": "src/languages/zh_TW/card/media/_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-400-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-400-normal.woff2",
           "sha256": "feaece11dfd02e0f5a314fef191ea75a10fc7972fa521908b88af48fd4adf415"
         },
         {
           "fileName": "_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-500-normal.woff2",
-          "path": "src/languages/zh_TW/card/media/_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-500-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-500-normal.woff2",
           "sha256": "96c7817474185a080ab7e2357300e8301b0a1c0d9e6f0e59ab40611ad79d850a"
         },
         {
           "fileName": "_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-700-normal.woff2",
-          "path": "src/languages/zh_TW/card/media/_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-700-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-700-normal.woff2",
           "sha256": "420f638057593719aebbccb70a2217b774d24dc5b3b33818c9bfd1804a45ab82"
         },
         {
           "fileName": "_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-900-normal.woff2",
-          "path": "src/languages/zh_TW/card/media/_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-900-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-tc-noto-sans-tc-chinese-traditional-900-normal.woff2",
           "sha256": "fe1db084c2e4d7b21eec24ce5ea11ea0e9bc695cc443b059ee1cd283bc507410"
         },
         {
           "fileName": "_migaku-card-noto-sans-tc-noto-sans-tc-latin-400-normal.woff2",
-          "path": "src/languages/zh_TW/card/media/_migaku-card-noto-sans-tc-noto-sans-tc-latin-400-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-tc-noto-sans-tc-latin-400-normal.woff2",
           "sha256": "58c4a7a6a9edd08f7c9ae91cb640b507175267feeb98945739cf9c31c5376e06"
         },
         {
           "fileName": "_migaku-card-noto-sans-tc-noto-sans-tc-latin-500-normal.woff2",
-          "path": "src/languages/zh_TW/card/media/_migaku-card-noto-sans-tc-noto-sans-tc-latin-500-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-tc-noto-sans-tc-latin-500-normal.woff2",
           "sha256": "31184c537495647b3a42e2aa146686eb7ed58cf8f142c9d4c4c762b3086c13e2"
         },
         {
           "fileName": "_migaku-card-noto-sans-tc-noto-sans-tc-latin-700-normal.woff2",
-          "path": "src/languages/zh_TW/card/media/_migaku-card-noto-sans-tc-noto-sans-tc-latin-700-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-tc-noto-sans-tc-latin-700-normal.woff2",
           "sha256": "c0359aca2fdce05ec1207275cc94877c73dadba6de611b1ec4aff9a274e3748a"
         },
         {
           "fileName": "_migaku-card-noto-sans-tc-noto-sans-tc-latin-900-normal.woff2",
-          "path": "src/languages/zh_TW/card/media/_migaku-card-noto-sans-tc-noto-sans-tc-latin-900-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-tc-noto-sans-tc-latin-900-normal.woff2",
           "sha256": "0a5c403189bf978de72e138a0afde152f3289c9c0b0f6e7701ba1e9bc6e426fe"
         }
       ]
@@ -927,12 +927,12 @@
       "media": [
         {
           "fileName": "_migaku-card-inter-InterVariable-Italic.woff2",
-          "path": "src/languages/en/card/media/_migaku-card-inter-InterVariable-Italic.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable-Italic.woff2",
           "sha256": "0470791f15efd2987bdb50b24027c3f584a2cf9b7b63fbf86012c5f2e9abcc05"
         },
         {
           "fileName": "_migaku-card-inter-InterVariable.woff2",
-          "path": "src/languages/en/card/media/_migaku-card-inter-InterVariable.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable.woff2",
           "sha256": "8af7bd5b545567adffb3dfceb5bedb353a522d7bf1b3a2b8af7b6064156babc0"
         }
       ]
@@ -968,12 +968,12 @@
       "media": [
         {
           "fileName": "_migaku-card-inter-InterVariable-Italic.woff2",
-          "path": "src/languages/vi/card/media/_migaku-card-inter-InterVariable-Italic.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable-Italic.woff2",
           "sha256": "0470791f15efd2987bdb50b24027c3f584a2cf9b7b63fbf86012c5f2e9abcc05"
         },
         {
           "fileName": "_migaku-card-inter-InterVariable.woff2",
-          "path": "src/languages/vi/card/media/_migaku-card-inter-InterVariable.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable.woff2",
           "sha256": "8af7bd5b545567adffb3dfceb5bedb353a522d7bf1b3a2b8af7b6064156babc0"
         }
       ]
@@ -1009,12 +1009,12 @@
       "media": [
         {
           "fileName": "_migaku-card-inter-InterVariable-Italic.woff2",
-          "path": "src/languages/it/card/media/_migaku-card-inter-InterVariable-Italic.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable-Italic.woff2",
           "sha256": "0470791f15efd2987bdb50b24027c3f584a2cf9b7b63fbf86012c5f2e9abcc05"
         },
         {
           "fileName": "_migaku-card-inter-InterVariable.woff2",
-          "path": "src/languages/it/card/media/_migaku-card-inter-InterVariable.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable.woff2",
           "sha256": "8af7bd5b545567adffb3dfceb5bedb353a522d7bf1b3a2b8af7b6064156babc0"
         }
       ]
@@ -1050,12 +1050,12 @@
       "media": [
         {
           "fileName": "_migaku-card-inter-InterVariable-Italic.woff2",
-          "path": "src/languages/fr/card/media/_migaku-card-inter-InterVariable-Italic.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable-Italic.woff2",
           "sha256": "0470791f15efd2987bdb50b24027c3f584a2cf9b7b63fbf86012c5f2e9abcc05"
         },
         {
           "fileName": "_migaku-card-inter-InterVariable.woff2",
-          "path": "src/languages/fr/card/media/_migaku-card-inter-InterVariable.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable.woff2",
           "sha256": "8af7bd5b545567adffb3dfceb5bedb353a522d7bf1b3a2b8af7b6064156babc0"
         }
       ]
@@ -1091,12 +1091,12 @@
       "media": [
         {
           "fileName": "_migaku-card-inter-InterVariable-Italic.woff2",
-          "path": "src/languages/de/card/media/_migaku-card-inter-InterVariable-Italic.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable-Italic.woff2",
           "sha256": "0470791f15efd2987bdb50b24027c3f584a2cf9b7b63fbf86012c5f2e9abcc05"
         },
         {
           "fileName": "_migaku-card-inter-InterVariable.woff2",
-          "path": "src/languages/de/card/media/_migaku-card-inter-InterVariable.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable.woff2",
           "sha256": "8af7bd5b545567adffb3dfceb5bedb353a522d7bf1b3a2b8af7b6064156babc0"
         }
       ]
@@ -1132,62 +1132,62 @@
       "media": [
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-japanese-400-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-japanese-400-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-japanese-400-normal.woff2",
           "sha256": "34e66dbbac2ded91b36d9ba6154573a4e9576842559e466cd1fdb84370cb45a3"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-japanese-500-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-japanese-500-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-japanese-500-normal.woff2",
           "sha256": "a0802542c4663d730c5db3dffb95b36f347aea71f415cf9c7e79286d92cde607"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-japanese-700-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-japanese-700-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-japanese-700-normal.woff2",
           "sha256": "e13693cf8d6e08a2c5351fb4a27bbd7a51499da78edec715be19528755941dcb"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-japanese-900-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-japanese-900-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-japanese-900-normal.woff2",
           "sha256": "8c58d0db94977026d3c6c30f1265f3b79730aafe94df5c2256941b1fd5967377"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-latin-400-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-latin-400-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-latin-400-normal.woff2",
           "sha256": "539b381a6e0a5a49d299867d9ab722ad7e41d01f07bbcb6bed4518b63f8d4b0a"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-latin-500-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-latin-500-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-latin-500-normal.woff2",
           "sha256": "a10736d44b02cc9b6979b08369c8251099be037a26f10706b0c8556b780214e4"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-latin-700-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-latin-700-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-latin-700-normal.woff2",
           "sha256": "e05692e7f5372050bb786abc57a02ef9fa79a425283c52fb031d81a99b76e903"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-latin-900-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-latin-900-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-latin-900-normal.woff2",
           "sha256": "a73821f514b83a3a7030d3d59cd0c1f9fced5c1f08652529b45384f714ab5dff"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-400-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-400-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-400-normal.woff2",
           "sha256": "e4cb5db3fca97c11e8d69f3199d942244d95e292b27c8f40e8b5daf13a290343"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-500-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-500-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-500-normal.woff2",
           "sha256": "930e6c98b750f8c5a94e5b5c6e35cc48ddb3f1067310091423c617b5e2609e21"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-700-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-700-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-700-normal.woff2",
           "sha256": "beb31ba30411372d3e1a83cfbf536bfb439dfa9208ec7447a3d7ddf133740990"
         },
         {
           "fileName": "_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-900-normal.woff2",
-          "path": "src/languages/ja/card/media/_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-900-normal.woff2",
+          "path": "src/card-fonts/_migaku-card-noto-sans-jp-noto-sans-jp-latin-ext-900-normal.woff2",
           "sha256": "1dbc298b3bb8bdf04372331f77d47dadb39e3ad150161adfdb00258afdd01670"
         }
       ]
@@ -1223,12 +1223,12 @@
       "media": [
         {
           "fileName": "_migaku-card-line-seed-kr-LINESeedKR-Bd.woff2",
-          "path": "src/languages/ko/card/media/_migaku-card-line-seed-kr-LINESeedKR-Bd.woff2",
+          "path": "src/card-fonts/_migaku-card-line-seed-kr-LINESeedKR-Bd.woff2",
           "sha256": "1e011314c73dc50c423c6eee5fb1418a11ec3cd391978e883f70309558bf58ec"
         },
         {
           "fileName": "_migaku-card-line-seed-kr-LINESeedKR-Rg.woff2",
-          "path": "src/languages/ko/card/media/_migaku-card-line-seed-kr-LINESeedKR-Rg.woff2",
+          "path": "src/card-fonts/_migaku-card-line-seed-kr-LINESeedKR-Rg.woff2",
           "sha256": "e2b336d83ecd3beb88404a70a10c42cfa550cf8be707f2c672b089677a10218e"
         }
       ]
@@ -1264,12 +1264,12 @@
       "media": [
         {
           "fileName": "_migaku-card-inter-InterVariable-Italic.woff2",
-          "path": "src/languages/pt/card/media/_migaku-card-inter-InterVariable-Italic.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable-Italic.woff2",
           "sha256": "0470791f15efd2987bdb50b24027c3f584a2cf9b7b63fbf86012c5f2e9abcc05"
         },
         {
           "fileName": "_migaku-card-inter-InterVariable.woff2",
-          "path": "src/languages/pt/card/media/_migaku-card-inter-InterVariable.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable.woff2",
           "sha256": "8af7bd5b545567adffb3dfceb5bedb353a522d7bf1b3a2b8af7b6064156babc0"
         }
       ]
@@ -1305,12 +1305,12 @@
       "media": [
         {
           "fileName": "_migaku-card-inter-InterVariable-Italic.woff2",
-          "path": "src/languages/es/card/media/_migaku-card-inter-InterVariable-Italic.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable-Italic.woff2",
           "sha256": "0470791f15efd2987bdb50b24027c3f584a2cf9b7b63fbf86012c5f2e9abcc05"
         },
         {
           "fileName": "_migaku-card-inter-InterVariable.woff2",
-          "path": "src/languages/es/card/media/_migaku-card-inter-InterVariable.woff2",
+          "path": "src/card-fonts/_migaku-card-inter-InterVariable.woff2",
           "sha256": "8af7bd5b545567adffb3dfceb5bedb353a522d7bf1b3a2b8af7b6064156babc0"
         }
       ]

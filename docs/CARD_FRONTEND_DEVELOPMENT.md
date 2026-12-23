@@ -105,7 +105,7 @@ For a cosmetic-only change:
 - Treat `src/languages/<language>/card/styles.css` as generated output; do not
   edit it directly.
 - Change `support.css` only when the language-support presentation also needs work.
-- Add or replace files in `media/` only when the CSS or existing templates reference them correctly.
+- Add or replace files in `src/card-fonts/` only together with the `fonts.css` that names them.
 - Do not change `front.html`, `back.html`, or `support.html`.
 
 The lab watches `src/card-styles/`, every language card directory, and
@@ -136,7 +136,7 @@ Card fonts follow the component library defaults:
 | Traditional Chinese | Noto Sans TC |
 | Cantonese | Chiron Hei HK WS |
 
-The committed `fonts.css` and `media/*.woff2` files are offline card artifacts. Refresh them from an adjacent component-library checkout with `node tools/import-card-fonts.js ../migaku-front-end`, then run `npm run build:card-styles`. The importer reads the canonical defaults from the component library's `_variables.scss`, selects the matching WOFF2 faces, validates their headers and bounds, rewrites them to the `cardFont` family, and gives every Anki media file a collision-resistant `_migaku-card-<font-source>-` prefix.
+The committed `fonts.css` and `src/card-fonts/*.woff2` files are offline card artifacts. Refresh them from an adjacent component-library checkout with `node tools/import-card-fonts.js ../migaku-front-end`, then run `npm run build:card-styles`. The importer reads the canonical defaults from the component library's `_variables.scss`, selects the matching WOFF2 faces, validates their headers and bounds, rewrites them to the `cardFont` family, and gives every Anki media file a collision-resistant `_migaku-card-<font-source>-` prefix.
 Imported faces use `font-display: block` so bundled card fonts do not visibly
 replace a fallback face after first paint. This can briefly defer text rendering
 while the local WOFF2 is decoded, but avoids font pop-in and its layout shift.
@@ -405,10 +405,10 @@ The preview server derives its language options and watched card directories fro
 - Refresh the lab page once to recreate the event stream.
 - Check whether another process is replacing files through a path outside the watched directory.
 
-### A font or image is missing
+### A font is missing
 
-- Confirm the asset exists in a language's `card/media/` directory.
-- Use the exact filename referenced by the CSS or template.
+- Confirm the font exists in `src/card-fonts/`.
+- Use the exact filename the CSS names.
 - Remember that Anki media filenames are effectively global within a collection.
 - Run `node tests/card-fonts.test.js` to catch missing, remote, stale, or invalid font media.
 - Verify the same asset inside Anki before release.
