@@ -10,7 +10,7 @@ import re
 from typing import Optional, Tuple
 
 TESTED_FROM = (23, 12, 1)
-TESTED_UNTIL = (26, 9, 5)
+TESTED_UNTIL = (26, 11, 0)
 
 Version = Tuple[int, int, int]
 
