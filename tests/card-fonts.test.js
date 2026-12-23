@@ -20,15 +20,15 @@ const expectedAssetCounts = {
 };
 assert.deepEqual(Object.keys(expectedAssetCounts).sort(), languages.slice().sort(), "every supported language should have a font contract");
 
+const fontsDir = path.join(rootDir, "src", "card-fonts");
+const usedAssets = new Set();
+
 Object.entries(expectedAssetCounts).forEach(([language, assetCount]) => {
   const cardDir = path.join(rootDir, "src", "languages", language, "card");
   const fontsCss = fs.readFileSync(path.join(cardDir, "fonts.css"), "utf8");
   const stylesCss = fs.readFileSync(path.join(cardDir, "styles.css"), "utf8");
-  const mediaDir = path.join(cardDir, "media");
-  const referencedAssets = Array.from(fontsCss.matchAll(/url\('\/(_[^']+\.woff2)'\)/g), (match) => match[1]);
+  const fontAssets = Array.from(new Set(Array.from(fontsCss.matchAll(/url\('\/(_[^']+\.woff2)'\)/g), (match) => match[1])));
   const fontFaces = fontsCss.match(/@font-face\s*\{[\s\S]*?\}/g) || [];
-  const mediaEntries = fs.readdirSync(mediaDir).sort();
-  const mediaAssets = mediaEntries.filter((asset) => asset.endsWith(".woff2"));
 
   assert.match(fontsCss, /^\/\* Migaku UI default: [^*]+ \*\//);
   assert.match(fontsCss, /\/\* Canonical variable: \$font-[\w-]+ in packages\/ui\/src\/styles\/scss\/_variables\.scss\. \*\//);
@@ -42,14 +42,12 @@ Object.entries(expectedAssetCounts).forEach(([language, assetCount]) => {
     fontFaces.every((face) => (face.match(/font-display:\s*block;/g) || []).length === 1),
     `${language} should block fallback swapping on every font face`,
   );
-  assert.ok(referencedAssets.length > 0, `${language} should reference local WOFF2 media`);
   assert.ok(!/https?:\/\//.test(fontsCss), `${language} should work without remote font requests`);
-  assert.deepEqual(mediaAssets, Array.from(new Set(referencedAssets)).sort());
-  assert.ok(!mediaEntries.some((asset) => asset.startsWith("_NotoSerif")), `${language} should not retain legacy Noto Serif media`);
-  assert.equal(mediaAssets.length, assetCount, `${language} should ship every default font face`);
-  assert.ok(mediaAssets.every((asset) => asset.startsWith("_migaku-card-") && asset.endsWith(".woff2")));
-  mediaAssets.forEach((asset) => {
-    const data = fs.readFileSync(path.join(mediaDir, asset));
+  assert.equal(fontAssets.length, assetCount, `${language} should ship every default font face`);
+  assert.ok(fontAssets.every((asset) => asset.startsWith("_migaku-card-")));
+  fontAssets.forEach((asset) => {
+    usedAssets.add(asset);
+    const data = fs.readFileSync(path.join(fontsDir, asset));
     assert.equal(data.subarray(0, 4).toString("ascii"), "wOF2", `${language}/${asset} should be a WOFF2 font`);
     assert.equal(data.readUInt32BE(8), data.length, `${language}/${asset} should have a valid declared length`);
     assert.ok(data.readUInt16BE(12) > 0, `${language}/${asset} should contain font tables`);
@@ -58,5 +56,7 @@ Object.entries(expectedAssetCounts).forEach(([language, assetCount]) => {
   });
   assert.ok(stylesCss.startsWith(fontsCss), `${language} generated styles should include its font imports`);
 });
+
+assert.deepEqual(fs.readdirSync(fontsDir).sort(), Array.from(usedAssets).sort(), "every packed font should be used by a language");
 
 console.log("✓ card fonts match Migaku UI language defaults");

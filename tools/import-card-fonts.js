@@ -7,6 +7,7 @@ const frontEndRoot = path.resolve(process.argv[2] || path.join(addonRoot, "..", 
 const fontSourceDir = path.join(frontEndRoot, "packages", "ui", "src", "styles", "scss", "fonts");
 const fontVariablesPath = path.join(fontSourceDir, "..", "_variables.scss");
 const languagesRoot = path.join(addonRoot, "src", "languages");
+const cardFontsDir = path.join(addonRoot, "src", "card-fonts");
 const fontGroups = [
   { fontVariable: "font-latin", familyVariable: "font-latin-variable", languages: ["de", "en", "es", "fr", "it", "pt", "vi"], source: "inter.scss" },
   { fontVariable: "font-ja", languages: ["ja"], source: "noto-sans-jp.scss" },
@@ -17,7 +18,6 @@ const fontGroups = [
 ];
 
 const stripComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, "");
-const getReferencedAssets = (css) => Array.from(css.matchAll(/url\(['"]\/([^'"]+)['"]\)/g), (match) => path.basename(match[1]));
 const getCanonicalFonts = () =>
   new Map(Array.from(stripComments(fs.readFileSync(fontVariablesPath, "utf8")).matchAll(/^\$(font-[\w-]+):\s*['"]([^'"]+)['"];/gm), (match) => [match[1], match[2]]));
 const resolveFontGroup = (canonicalFonts, group) => {
@@ -110,6 +110,8 @@ const importFonts = async () => {
   const sourceUrls = new Set(preparedGroups.flatMap(({ faces }) => faces.map(({ sourceUrl }) => sourceUrl)));
   const downloads = await downloadFonts(sourceUrls);
 
+  fs.rmSync(cardFontsDir, { recursive: true, force: true });
+  fs.mkdirSync(cardFontsDir);
   preparedGroups.forEach(({ faces, fontName, fontVariable, languages, source }) => {
     const css = [
       `/* Migaku UI default: ${fontName} */`,
@@ -118,22 +120,10 @@ const importFonts = async () => {
       "",
       ...faces.flatMap(({ css: faceCss }) => [faceCss, ""]),
     ].join("\n");
-    languages.forEach((language) => {
-      const cardDir = path.join(languagesRoot, language, "card");
-      const fontsPath = path.join(cardDir, "fonts.css");
-      const mediaDir = path.join(cardDir, "media");
-      fs.mkdirSync(mediaDir, { recursive: true });
-      if (fs.existsSync(fontsPath)) {
-        getReferencedAssets(fs.readFileSync(fontsPath, "utf8")).forEach((asset) => {
-          const assetPath = path.join(mediaDir, asset);
-          if (fs.existsSync(assetPath)) fs.unlinkSync(assetPath);
-        });
-      }
-      fs.writeFileSync(fontsPath, css);
-      new Map(faces.map((face) => [face.assetName, face.sourceUrl])).forEach((sourceUrl, assetName) =>
-        fs.writeFileSync(path.join(mediaDir, assetName), downloads.get(sourceUrl)),
-      );
-    });
+    languages.forEach((language) => fs.writeFileSync(path.join(languagesRoot, language, "card", "fonts.css"), css));
+    new Map(faces.map((face) => [face.assetName, face.sourceUrl])).forEach((sourceUrl, assetName) =>
+      fs.writeFileSync(path.join(cardFontsDir, assetName), downloads.get(sourceUrl)),
+    );
   });
   console.log(`✓ imported ${sourceUrls.size} Migaku UI font assets`);
 };

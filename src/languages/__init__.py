@@ -21,6 +21,7 @@ class FieldSetting:
 
 class Language:
     BRACKET_REMOVE_RE = re.compile(r"\[(?!sound:).*?\]")
+    CARD_FONT_RE = re.compile(r"url\('/([^']+\.woff2)'\)")
 
     def __init__(
         self,
@@ -57,6 +58,15 @@ class Language:
 
     def file_path(self, *path_parts):
         return addon_path("languages", self.code, *path_parts)
+
+    def card_fonts(self) -> List[str]:
+        """
+        The paths of the font files this language's cards use, which are the ones its fonts.css names.
+        Languages with the same font share its files.
+        """
+        with open(self.file_path("card", "fonts.css"), "r", encoding="utf-8") as file:
+            names = set(self.CARD_FONT_RE.findall(file.read()))
+        return [addon_path("card-fonts", name) for name in sorted(names)]
 
     def web_uri(self, *path_parts):
         return addon_web_uri("languages", self.code, *path_parts)

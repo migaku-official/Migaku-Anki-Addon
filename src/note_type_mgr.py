@@ -160,16 +160,13 @@ def nt_update(nt: NotetypeDict, lang: Language) -> None:
     # Set template css
     nt_set_css_lang(nt, lang, commit=False)
 
-    # Copy media files additively. Do not delete older collection media here:
+    # Copy the fonts additively. Do not delete older collection media here:
     # customized note types can retain references to legacy asset filenames.
     # A file already there with the same content is left alone, so Anki's media sync has nothing new to check.
-    media_dir = lang.file_path("card", "media")
-    if os.path.exists(media_dir):
-        for fname in os.listdir(media_dir):
-            source = os.path.join(media_dir, fname)
-            target = util.col_media_path(fname)
-            if not os.path.exists(target) or not filecmp.cmp(source, target, shallow=False):
-                shutil.copy(source, target)
+    for source in lang.card_fonts():
+        target = util.col_media_path(os.path.basename(source))
+        if not os.path.exists(target) or not filecmp.cmp(source, target, shallow=False):
+            shutil.copy(source, target)
 
 
 def nt_get_lang(nt: NotetypeDict) -> Optional[Language]:

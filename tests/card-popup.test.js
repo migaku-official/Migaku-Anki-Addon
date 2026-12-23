@@ -122,7 +122,7 @@ const run = async () => {
     if (faults.length) failures.push(`a card with HTML of its own: ${faults.length} faults, such as\n  ${faults.slice(0, 3).join('\n  ')}`)
 
     // Opening a box must not move the text. This font sets "r" and "." closer together when nothing is between them.
-    const inter = readFileSync(join(__dirname, '../src/languages/de/card/media/_migaku-card-inter-InterVariable.woff2')).toString('base64')
+    const inter = readFileSync(join(__dirname, '../src/card-fonts/_migaku-card-inter-InterVariable.woff2')).toString('base64')
     for (const language of Object.keys(texts)) {
       await showCard(client, language, screens[1], { text: `war[${language === 'ja' ? 'わ;h' : 'sein,v,x'}]. `.repeat(40) })
       const moved = await evaluate(client, `(async () => {

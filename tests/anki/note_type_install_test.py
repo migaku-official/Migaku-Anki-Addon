@@ -6,6 +6,7 @@ Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for 
 
 import importlib
 import os
+import re
 import sys
 import tempfile
 import time
@@ -84,7 +85,8 @@ def media_times():
 col.db.execute("UPDATE notetypes SET usn = 0")
 synced = sync_state()
 media_before = media_times()
-assert media_before, "no card media was installed"
+styles = "".join(col.models.by_name(name)["css"] for name in ("Migaku Japanese", "Migaku Korean"))
+assert media_before.keys() == set(re.findall(r"url\('/([^']+)'\)", styles)), "the media folder has other fonts than the cards use"
 time.sleep(1.1)
 note_type_mgr.update_all_installed()
 assert sync_state() == synced, (synced, sync_state())
