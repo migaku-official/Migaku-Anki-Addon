@@ -103,9 +103,6 @@ class GlobalHotkeysWidget(SettingsWidget):
         self.lyt.addStretch()
         self.lyt.addWidget(ConnectionStatusLabel())
 
-    def save(self):
-        config.write()
-
 
 class SyntaxWidget(SettingsWidget):
     TITLE = "Language Syntax"
@@ -218,9 +215,6 @@ class ReviewWidget(SettingsWidget):
             lambda checked: config.set("reviewer_button_coloring", checked)
         )
         self.lyt.addWidget(colored_buttons)
-
-    def save(self):
-        config.write()
 
 
 class FirstCardWidget(SettingsWidget):

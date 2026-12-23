@@ -109,7 +109,7 @@ class SchedulingWidget(SettingsWidget):
         self.weekday_sliders = []
 
         self.enabled = QCheckBox("Enable Migaku Scheduling")
-        self.enabled.stateChanged.connect(self.save)
+        self.enabled.stateChanged.connect(self.save_options_group)
         self.lyt.addWidget(self.enabled)
 
         balance_factor_lyt = QHBoxLayout()
@@ -120,7 +120,7 @@ class SchedulingWidget(SettingsWidget):
         self.move_factor = QSlider(Qt.Orientation.Horizontal)
         self.move_factor.setMinimum(0)
         self.move_factor.setMaximum(1000)
-        self.move_factor.valueChanged.connect(self.save)
+        self.move_factor.valueChanged.connect(self.save_options_group)
         balance_factor_lyt.addWidget(self.move_factor)
 
         self.week_box = QGroupBox("Weekly Schedule")
@@ -145,7 +145,7 @@ class SchedulingWidget(SettingsWidget):
             slider = QSlider(Qt.Orientation.Horizontal)
             slider.setMinimum(0)
             slider.setMaximum(1000)
-            slider.valueChanged.connect(self.save)
+            slider.valueChanged.connect(self.save_options_group)
             week_box_lyt.addWidget(slider, i, 1)
             self.weekday_sliders.append(slider)
 
@@ -191,7 +191,11 @@ class SchedulingWidget(SettingsWidget):
 
         self.is_loading = False
 
-    def save(self):
+    def save_options_group(self):
+        """
+        Runs on each change of a control and not when the window closes, because a save clears Anki's undo history and
+        marks the options group as changed.
+        """
         if self.is_loading:
             return
 
@@ -282,11 +286,11 @@ class RetirementWidget(SettingsWidget):
         notify.toggled.connect(lambda checked: config.set("retirement_notify", checked))
         self.lyt.addWidget(notify)
 
-        self.interval.valueChanged.connect(self.save)
-        self.tag.textChanged.connect(self.save)
-        self.deck.currentIndexChanged.connect(self.save)
-        self.delete.stateChanged.connect(self.save)
-        self.suspend.stateChanged.connect(self.save)
+        self.interval.valueChanged.connect(self.save_options_group)
+        self.tag.textChanged.connect(self.save_options_group)
+        self.deck.currentIndexChanged.connect(self.save_options_group)
+        self.delete.stateChanged.connect(self.save_options_group)
+        self.suspend.stateChanged.connect(self.save_options_group)
 
         self.selector.currentIndexChanged.connect(self.load)
         self.load(self.selector.currentIndex())
@@ -309,7 +313,7 @@ class RetirementWidget(SettingsWidget):
         self.suspend.setChecked(c.get("retirement_suspend", False))
         self.is_loading = False
 
-    def save(self):
+    def save_options_group(self):
         if self.is_loading:
             return
 
@@ -424,12 +428,13 @@ class PromotionWidget(SettingsWidget):
         notify.toggled.connect(lambda checked: config.set("promotion_notify", checked))
         self.lyt.addWidget(notify)
 
-        self.interval.valueChanged.connect(self.save)
-        self.type.currentIndexChanged.connect(self.save)
-        self.tag.textChanged.connect(self.save)
-        self.deck.currentIndexChanged.connect(self.save)
-        self.required_tag.textChanged.connect(self.save)
-        self.forbidden_tag.textChanged.connect(self.save)
+        self.interval.valueChanged.connect(self.save_options_group)
+        self.type.currentIndexChanged.connect(self.save_options_group)
+        self.tag.textChanged.connect(self.save_options_group)
+        self.deck.currentIndexChanged.connect(self.save_options_group)
+        self.factor.valueChanged.connect(self.save_options_group)
+        self.required_tag.textChanged.connect(self.save_options_group)
+        self.forbidden_tag.textChanged.connect(self.save_options_group)
 
         self.selector.currentIndexChanged.connect(self.load)
         self.load(self.selector.currentIndex())
@@ -456,7 +461,7 @@ class PromotionWidget(SettingsWidget):
         self.factor.setValue(c.get("promotion_ivl_factor", 1.0))
         self.is_loading = False
 
-    def save(self):
+    def save_options_group(self):
         if self.is_loading:
             return
 
