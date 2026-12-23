@@ -243,23 +243,6 @@ class ReviewWidget(SettingsWidget):
 
         self.add_label("<hr>")
 
-        self.add_label(
-            "The negative effects of the ease factor can be prevented by fixing the ease factor (how difficult a card is considered) in place.<br>"
-            "This option will prevent those effects if you want to use the Easy/Hard buttons and fixes negative effects caused in the past."
-        )
-
-        pass_fail = QCheckBox("Maintain Ease Factor (Recommended)")
-        pass_fail.setChecked(config.get("maintain_ease", True))
-        pass_fail.toggled.connect(lambda checked: config.set("maintain_ease", checked))
-        self.lyt.addWidget(pass_fail)
-
-        self.add_label(
-            "If you review cards on mobile devices your ease factor will not be maintained. "
-            'To reset it press "Reset Ease Factor" from the Migaku menu. Note that this action will force a full sync.'
-        )
-
-        self.add_label("<hr>")
-
         colored_buttons = QCheckBox("Colored Grading Buttons")
         colored_buttons.setChecked(config.get("reviewer_button_coloring", True))
         colored_buttons.toggled.connect(
