@@ -314,8 +314,9 @@
     display: none;
 }
 
+/* Keeps its space while hidden, so the text does not move when it shows. */
 .furigana-hover:not(.active) rt {
-    display: none;
+    visibility: hidden;
 }
 
 .furigana-hover:not(.active) .migaku-webkit-ruby-reading {

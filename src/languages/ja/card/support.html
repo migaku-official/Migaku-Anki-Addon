@@ -248,15 +248,154 @@
 
     //// YOMICHAN END ////
 
+    // Stand in the text of a field for a space that only separates two words or marks, and for its tags.
+    const word_separator = '\uE000'
+    const opening_tag = '\uE001'
+    const closing_tag = '\uE002'
+    const image_tag = '\uE003'
+    // Before the tag of an element that starts a new line
+    const line_tag = '\uE004'
+
+    // Replaces the spaces Migaku put between Japanese words and marks with `word_separator`. All other spaces are the user's own.
+    function markWordSeparators(field) {
+      const { text, text_nodes } = readField(field)
+      const characters = text.split('')
+      for (const { index, 0: spaces } of findWordSeparators(text)) {
+        characters.fill(word_separator, index, index + spaces.length)
+      }
+      for (const { node, start } of text_nodes) {
+        node.data = characters.slice(start, start + node.length).join('')
+      }
+    }
+
+    function readField(field) {
+      const text_nodes = []
+      let text = ''
+      const read = (parent) => {
+        for (const node of parent.childNodes) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            text_nodes.push({ node, start: text.length })
+            text += node.data
+          } else if (node.nodeType === Node.ELEMENT_NODE) {
+            const line = /^(BR|DIV|P|LI)$/.test(node.nodeName) ? line_tag : ''
+            text += line + (node.nodeName === 'IMG' ? image_tag : opening_tag)
+            if (node.hasChildNodes()) {
+              read(node)
+              text += line + closing_tag
+            }
+          }
+        }
+      }
+      read(field)
+      return { text, text_nodes }
+    }
+
+    // `remove_syntax` in the add-on's `languages/ja` has the same rule for the text of a field.
+    function findWordSeparators(text) {
+      const kana = '\\u3040-\\u30ff\\u31f0-\\u31ff\\uff66-\\uff9f'
+      const letters = kana + '\\u2e80-\\u2fd5\\u3005-\\u3007\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff'
+      const japanese = letters + '\\u3000-\\u303f\\uff00-\\uffef'
+      // Marks that older syntax puts between words like a word of their own, as in "か ? はい"
+      const marks = '?!.,…‥―—‼⁉※★☆♡♥♪♬'
+      const wide_spaces = '\\u2000-\\u200a'
+      // The editor saves some typed spaces as `&nbsp;`. The page has a character for it, unlike the text of the field, so
+      // only this rule covers it.
+      const spaces = ' \\u00A0'
+      const tags = opening_tag + closing_tag + image_tag + line_tag
+      const bracket = '\\[[^\\[\\]]*\\]'
+      // A mark with other text right after it, as in ".5" or "★駅", belongs to that text.
+      const separate_mark = `(?:[${marks}]+(?=[\\r\\n${spaces}${wide_spaces}${tags}]|$)|[${wide_spaces}])`
+      const separate_marks = `${separate_mark}(?:${separate_mark}|[${spaces}${tags}])*`
+
+      const piece_re = new RegExp(
+        `(?<tag>[${tags}])|(?<bracket>${bracket})|\\{(?<plain>[^{}]*)\\}|(?<brace>[{}])|(?<space>[${spaces}]+)|[^\\[{}${spaces}${tags}]+|\\[`,
+        'gu'
+      )
+      const ends_in_japanese_re = new RegExp(`[${japanese}]$`, 'u')
+      const marks_re = new RegExp(`^[${marks}${wide_spaces}]+$`, 'u')
+      const ends_in_word_re = new RegExp(`[\\p{L}\\p{N}_${letters}%％℃]$`, 'u')
+      const next_word_re = new RegExp(
+        `[${tags}]*(?:` +
+          `${separate_marks}(?=[${line_tag}\\r\\n]|$)` +
+          `|(?:${separate_marks})?(?:[${japanese}]|([^\\s\\[\\]{}${tags}]+)(${bracket})))`,
+        'uy'
+      )
+      const syntax_re = new RegExp(
+        `^!?(?:[${kana}]+|[${kana}]*,[${letters}*]+|[${letters}]*(?:[,、][${letters}*]*)?;[a-z0-9,]*(?:;.*)?)$`,
+        'u'
+      )
+      const formatting_re = new RegExp(`[\\s${opening_tag}${closing_tag}${line_tag}]`, 'gu')
+
+      function isSyntax(bracket_text, text_before) {
+        const syntax = bracket_text.slice(1, -1).replace(formatting_re, '')
+        const is_word_itself = ends_in_japanese_re.test(syntax) && text_before.endsWith(syntax)
+        return ends_in_word_re.test(text_before) && (is_word_itself || syntax_re.test(syntax))
+      }
+
+      function startsWithWord(position) {
+        next_word_re.lastIndex = position
+        const word = next_word_re.exec(text)
+        return word !== null && (word[2] === undefined || isSyntax(word[2], word[1]))
+      }
+
+      const separators = []
+      // Spaces only separate words in a field that Migaku wrote syntax into.
+      let has_syntax = false
+      // Whether a word ends here, so that a space may separate it from the next one
+      let after_word = false
+      // Whether the space before this piece separated it from a word
+      let after_separator = false
+      // The text a bracket here belongs to
+      let before_bracket = ''
+      for (const piece of text.matchAll(piece_re)) {
+        const { tag, bracket, plain, brace, space } = piece.groups
+        if (space !== undefined && after_word && startsWithWord(piece.index + space.length)) {
+          separators.push(piece)
+          after_separator = true
+          continue
+        }
+        if (bracket !== undefined && isSyntax(bracket, before_bracket)) {
+          has_syntax = true
+          after_word = true
+          before_bracket = ''
+        } else if (plain !== undefined) {
+          has_syntax = true
+          after_word = ends_in_japanese_re.test(plain)
+          before_bracket = ''
+        } else if (brace !== undefined) {
+          has_syntax = true
+        } else if (tag === undefined) {
+          after_word = (after_separator && marks_re.test(piece[0])) || ends_in_japanese_re.test(piece[0])
+          before_bracket = piece[0]
+        } else if (tag === opening_tag || tag === image_tag) {
+          // Formatting that ends after a word does not separate it from its bracket.
+          before_bracket = ''
+        }
+        if (tag === undefined) {
+          after_separator = false
+        }
+      }
+      return has_syntax ? separators : []
+    }
+
     function parseSyntax(text) {
       let ret = []
 
-      // without workarounds for missing spaces: /{([^]*?)}|((\S*)\[(.*?)\](\S*))|([^ {]+)/gm
-      const syntax_re = /{([^]*?)}|(([^\[\]\s\{\}　]*)\[(.*?)\]([^\[\]\s\{\}　]*))|([^ \u00A0{　]+)/gm
+      // Text in braces or brackets shows as it is, also when one is never closed and reaches into the next word.
+      const withSpaces = (content) => content.split(word_separator).join(' ')
 
-      const ja_text_re = new RegExp(
-        /[\u3041-\u3096\u30A0-\u30FF\u3400-\u4DB5\u4E00-\u9FCB\uF900-\uFA6A\u2E80-\u2FD5\uFF65-\uFF9F\々]/m
+      // without workarounds for missing spaces: /{([^]*?)}|((\S*)\[(.*?)\](\S*))|([^ {]+)/gm
+      // Letters of any script, numbers, and signs that are read as part of a word, such as "2022年", "20℃" or "すゝめ".
+      // Kanji radicals (U+2E80 to U+2FD5) are not letters in Unicode.
+      const word_chars = '\\p{L}\\p{M}\\p{N}\\u2E80-\\u2FD5%％℃・･゠'
+
+      const syntax_re = new RegExp(
+        `\\{([^]*?)\\}|(([^\\[\\]\\s\\{\\}${word_separator}]*)\\[(.*?)\\]([${word_chars}]*))|(\\s+|[^\\s\\{${word_separator}]+)`,
+        'gmu'
       )
+
+      // The word right before a bracket, with the separators inside a number such as "3.5%" or "10:30"
+      const word_re = new RegExp(`(?:\\p{N}+[.,:/．，：／](?=\\p{N}))*[${word_chars}]*$`, 'u')
 
       var match
       do {
@@ -266,12 +405,12 @@
           if (match[1]) {
             ret.push({
               type: 'raw',
-              text: match[1],
+              text: withSpaces(match[1]),
             })
           }
           // syntax segment
           if (match[2]) {
-            const braket_parts = match[4].split(';')
+            const braket_parts = withSpaces(match[4]).split(';')
 
             const first_parts = braket_parts[0].split(',')
 
@@ -282,23 +421,16 @@
             const pitch_accents = pitch_accent_parts.split(',')
 
             const pre_text_match = match[3]
+            const word_start = pre_text_match.search(word_re)
 
-            let i = pre_text_match.length
-            while (i > 0) {
-              if (!ja_text_re.test(pre_text_match[i - 1])) {
-                break
-              }
-              i--
-            }
-
-            if (i > 0) {
+            if (word_start > 0) {
               ret.push({
                 type: 'plain',
-                text: pre_text_match.substring(0, i),
+                text: pre_text_match.substring(0, word_start),
               })
             }
 
-            const pre_text = pre_text_match.substring(i)
+            const pre_text = pre_text_match.substring(word_start)
 
             ret.push({
               type: 'syntax',
@@ -763,6 +895,7 @@
       if (field.hasAttribute('data-pitch-shapes')) field_settings.pitch_shapes = field.getAttribute('data-pitch-shapes')
       if (field.hasAttribute('data-furigana')) field_settings.furigana = field.getAttribute('data-furigana')
 
+      markWordSeparators(field)
       handleFieldTextNodes(field, field_settings)
     }
 

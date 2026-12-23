@@ -189,8 +189,9 @@ def handle_js_message(
         return (True, None)
 
     elif message == "inplace-paste":
-        js = "inplace_" + paste_handler.onPaste()
-        reviewer.web.eval(js)
+        paste = paste_handler.onPaste()
+        if paste:
+            reviewer.web.eval("inplace_" + paste)
         return (True, None)
 
     return handled
@@ -246,7 +247,7 @@ class PasteHandler:
         self.mw = mw
 
     def onPaste(self) -> None:
-        return self._onPaste(QClipboard.Clipboard)
+        return self._onPaste(QClipboard.Mode.Clipboard)
 
     def _wantsExtendedPaste(self) -> bool:
         strip_html = self.mw.col.get_config_bool(Config.Bool.PASTE_STRIPS_FORMATTING)
@@ -260,15 +261,15 @@ class PasteHandler:
         html, internal = self._processMime(mime, extended)
         if not html:
             return
-        return self.doPaste(html, internal, extended)
+        return self.doPaste(html, internal, extended, mime.text() if mime.hasFormat("text/plain") else "")
 
-    def doPaste(self, html: str, internal: bool, extended: bool = False) -> None:
+    def doPaste(self, html: str, internal: bool, extended: bool = False, text: str = "") -> None:
         html = self._pastePreFilter(html, internal)
         if extended:
             ext = "true"
         else:
             ext = "false"
-        return f"pasteHTML({json.dumps(html)}, {json.dumps(internal)}, {ext});"
+        return f"pasteHTML({json.dumps(html)}, {json.dumps(internal)}, {ext}, {json.dumps(text)});"
 
     # returns (html, isInternal)
     def _processMime(self, mime: QMimeData, extended: bool = False) -> Tuple[str, bool]:

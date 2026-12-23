@@ -94,10 +94,57 @@ function init_editable_fields() {
         this.addEventListener('dblclick', editable_field_activated);
         this.addEventListener('blur', editable_field_deactivated);
         this.addEventListener('keydown', editable_field_on_keydown);
+        this.addEventListener('paste', editable_field_on_paste);
     });
 }
 
-function inplace_pasteHTML(html, internal, ext) {
+// Pastes that do not go through the Ctrl+V handling above, such as Cmd+V on macOS
+function editable_field_on_paste(e) {
+    if (paste_into_syntax(e.clipboardData.getData('text/html'), e.clipboardData.getData('text/plain'))) {
+        e.preventDefault();
+    }
+}
+
+// The card only reads a word's syntax when its brackets hold a single line of plain text, so that is what goes in.
+// An image is never part of syntax, so it is the user's own and stays. Returns whether the paste was handled.
+function paste_into_syntax(html, text) {
+    if (!text || /<img\b/i.test(html) || !is_selection_in_syntax()) {
+        return false;
+    }
+
+    // A space at either end can separate two readings, an empty line there cannot.
+    const lines = text.split(/[\r\n]+/).filter((line) => line.trim() !== '');
+    return document.execCommand('insertText', false, lines.join(' ').replace(/\s+/g, ' ') || ' ');
+}
+
+// Whether the selection is in the brackets right after a word, such as "査[cha2;v]", "(xin chào)[...]" or "l'[...]"
+function is_selection_in_syntax() {
+    const field = document.querySelector('.editable-field-active');
+    if (!field || !window.getSelection().rangeCount) {
+        return false;
+    }
+
+    const selection = window.getSelection().getRangeAt(0);
+    const before = document.createRange();
+    before.selectNodeContents(field);
+    const after = before.cloneRange();
+    before.setEnd(selection.startContainer, selection.startOffset);
+    after.setStart(selection.endContainer, selection.endOffset);
+
+    // A word and its brackets are on one line, with nothing but formatting between them.
+    const content = before.cloneContents();
+    content.querySelectorAll(':not(a, b, code, em, font, i, mark, s, small, span, strike, strong, sub, sup, u)').forEach((element) => {
+        element.before('\n');
+        element.after('\n');
+    });
+    return /[\p{L}\p{M}\p{N}%％℃)'’.]\[[^\[\]]*$/u.test(content.textContent) && /^[^\[\]]*\]/.test(after.toString());
+}
+
+function inplace_pasteHTML(html, internal, ext, text) {
+    if (paste_into_syntax(html, text)) {
+        return;
+    }
+
     if (!ext){
         html = html.replace(/<((?!img)[^>])+?>/g, '');
     }
