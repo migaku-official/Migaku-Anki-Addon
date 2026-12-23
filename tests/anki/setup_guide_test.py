@@ -15,6 +15,7 @@ root = Path(__file__).parents[2]
 
 import aqt
 from aqt.qt import QApplication, QLabel, Qt, QTextDocument, QWidget
+from aqt.theme import WidgetStyle
 
 app = QApplication([])
 
@@ -28,6 +29,7 @@ def module(name, **contents):
 
 uses_migaku_settings = False
 aqt.mw = QWidget()
+aqt.mw.pm = types.SimpleNamespace(get_widget_style=lambda: WidgetStyle.ANKI)
 aqt.mw.migaku_connection = types.SimpleNamespace(card_creator_uses_migaku_settings=lambda: uses_migaku_settings)
 hotkeys_allowed = True
 hotkey_handler = types.SimpleNamespace(is_available=lambda: hotkeys_allowed)

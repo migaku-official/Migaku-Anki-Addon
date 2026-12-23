@@ -28,6 +28,7 @@ class LanguageWidget(SettingsWidget):
 
         self.lang_list = QListWidget()
         self.lang_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        util.style_list_checkboxes(self.lang_list)
         self.lyt.addWidget(self.lang_list)
 
         self.setup_langs()

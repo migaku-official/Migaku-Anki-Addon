@@ -33,6 +33,7 @@ errors = []
 open_progress = []
 util = types.ModuleType("addon.util")
 util.default_icon = QIcon
+util.style_list_checkboxes = lambda items: None
 util.show_critical = lambda text, *args, **kwargs: errors.append(text)
 languages = types.ModuleType("addon.languages")
 languages.__path__ = [str(root / "src" / "languages")]
