@@ -37,13 +37,28 @@ class SettingsWindow(QDialog):
 
         self.toggle_advanced(config.get("show_advanced", False))
 
-    def closeEvent(self, _evt):
-        self.accept()
-
-    def accept(self):
+    def done(self, result):
+        """
+        Saves every page. Qt calls this for each way to close the window, Esc included, because the window has no
+        button that discards the changes.
+        The window closes first and a failing page does not stop the others, so an error neither locks the user in nor
+        costs them the rest of their changes.
+        """
+        super().done(result)
+        errors = []
         for w in self.widgets:
-            w.save()
-        super().accept()
+            try:
+                w.save()
+            except Exception as error:
+                errors.append(error)
+        config.write()
+        if errors:
+            raise errors[0]
+
+    def keyPressEvent(self, evt):
+        # Qt would press a button of the page, such as "Manage Vacations", when the user only confirms a value.
+        if evt.key() not in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            super().keyPressEvent(evt)
 
     def toggle_advanced(self, toggle: bool):
         for w in self.widgets:
