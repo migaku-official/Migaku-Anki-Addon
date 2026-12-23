@@ -10,6 +10,7 @@ import importlib
 import os
 import sys
 import threading
+import time
 import types
 from pathlib import Path
 
@@ -49,7 +50,7 @@ SAME_ON_ALL = {
     PAGE_DOWN: "Next Next Next Next",
     SHIFT_KEY: "Shift_R Shift_R Shift_R Shift_R",
     CTRL_KEY: "Control_L Control_L Control_L Control_L",
-    ALT_KEY: "Alt_L Alt_L Alt_L Alt_L",
+    ALT_KEY: "Alt_L Meta_L Alt_L Meta_L",
 }
 
 
@@ -94,12 +95,22 @@ def press(handler, keyboard, keycode, state):
     """
     display = Display()
     display.keyboard = {**KEYBOARDS[keyboard], **SAME_ON_ALL}
-    held = [(key, 0) for mask, key in MODIFIER_KEYS if state & mask]
-    keys = [*held, (keycode, state)]
+    held = [(mask, key) for mask, key in MODIFIER_KEYS if state & mask]
+    # A modifier key arrives with the modifiers held before it.
+    keys = [(key, sum(mask for mask, _ in held[:i])) for i, (_, key) in enumerate(held)] + [(keycode, state)]
     for on_key, codes in ((handler.on_press, keys), (handler.on_release, reversed(keys))):
         for code, code_state in codes:
             event = types.SimpleNamespace(type=Xlib.X.KeyPress, detail=code, state=code_state)
             on_key(handler.listener._event_to_key(display, event))
+
+
+def wait_for(actions):
+    """
+    A hotkey runs a moment after its last key is up.
+    """
+    end = time.monotonic() + 5
+    while not actions and time.monotonic() < end:
+        app.processEvents()
 
 
 def settings_page():
@@ -117,6 +128,7 @@ for keyboard, keycode, state, name in [
     ("US", 20, SHIFT, "Shift+-"),
     ("US", 40, SHIFT, "Shift+D"),
     ("US", 40, CTRL | ALT, "Ctrl+Alt+D"),
+    ("US", 40, SHIFT | ALT, "Alt+Shift+D"),
     ("US", 47, SHIFT, "Shift+;"),
     ("German", 11, SHIFT, "Shift+2"),
     ("German", 11, ALT_GR, "2"),
@@ -142,6 +154,7 @@ for keyboard, keycode, state, name in [
     actions = []
     handler.action_fired.connect(actions.append)
     press(handler, keyboard, keycode, state)
+    wait_for(actions)
     assert actions == ["open_dict"], (keyboard, keycode, state, actions)
 
 # A hotkey saved without a name shows what it was saved with.
@@ -167,6 +180,7 @@ handler.add_action("set_sentence", KeySequence("65474", KeySequence.Shift))
 for keycode, state, expected in [(11, SHIFT, "open_dict"), (F5, SHIFT, "set_sentence")]:
     actions.clear()
     press(handler, "US", keycode, state)
+    wait_for(actions)
     assert actions == [expected], (keycode, state, actions)
 
 # The listener presses keys on its own thread. A key's name is still looked up on the main thread, as macOS stops the
@@ -184,4 +198,39 @@ assert name_threads == [], name_threads
 app.processEvents()
 assert name_threads == [threading.main_thread()], name_threads
 assert button.text() == "Shift+2", button.text()
+# What a key reports with Shift held where that switches the keyboard layout
+ALT_SHIFT = {ALT_KEY: "Alt_L ISO_Next_Group Alt_L ISO_Next_Group"}
+CTRL_SHIFT = {CTRL_KEY: "Control_L ISO_Next_Group Control_L ISO_Next_Group"}
+SPACE_KEY = 65
+WIN_SPACE = {SPACE_KEY: "space ISO_Prev_Group space ISO_Prev_Group"}
+Xlib.XK.load_keysym_group("xkb")
+KEY_CODES = {"shift": SHIFT_KEY, "ctrl": CTRL_KEY, "alt": ALT_KEY, "d": 40, "f5": F5, "space": SPACE_KEY}
+F5_KEYS = "+f5 -f5"
+
+# No modifier stays held after it goes up, so a hotkey runs whatever was pressed before it.
+for switch, sequence, modifiers, keys in [
+    ({}, "d", KeySequence.Alt | KeySequence.Shift, "+alt +shift +d -d -alt -shift"),
+    ({}, "d", KeySequence.Alt | KeySequence.Shift, "+shift +alt +d -d -shift -alt"),
+    (ALT_SHIFT, "d", KeySequence.Alt | KeySequence.Shift, "+alt +shift +d -d -alt -shift"),
+    (ALT_SHIFT, "d", KeySequence.Alt | KeySequence.Shift, "+shift +alt +d -d -shift -alt"),
+    (ALT_SHIFT, "65474", 0, "+alt +shift -alt -shift " + F5_KEYS),
+    (CTRL_SHIFT, "d", KeySequence.Ctrl | KeySequence.Shift, "+ctrl +shift +d -d -ctrl -shift"),
+    (CTRL_SHIFT, "d", KeySequence.Ctrl | KeySequence.Shift, "+shift +ctrl +d -d -shift -ctrl"),
+    (CTRL_SHIFT, "65474", 0, "+ctrl +shift -ctrl -shift " + F5_KEYS),
+    (WIN_SPACE, "65474", 0, "+shift +space -shift -space " + F5_KEYS),
+]:
+    handler, actions = KeyboardHandler(), []
+    handler.add_action("open_dict", KeySequence(sequence, modifiers))
+    handler.action_fired.connect(actions.append)
+    display = Display()
+    display.keyboard = {**KEYBOARDS["US"], **SAME_ON_ALL, **switch}
+    held = 0
+    for key in keys.split():
+        code = KEY_CODES[key[1:]]
+        event = types.SimpleNamespace(type=Xlib.X.KeyPress, detail=code, state=held)
+        (handler.on_press if key[0] == "+" else handler.on_release)(handler.listener._event_to_key(display, event))
+        held ^= next((mask for mask, modifier in MODIFIER_KEYS if modifier == code), 0)
+    wait_for(actions)
+    assert actions == ["open_dict"], (switch, keys, actions)
+
 print("hotkey_names_test passed")
