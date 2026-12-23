@@ -89,8 +89,14 @@ SETUP_WELCOME_TEXT = (
     "You can find these settings again in <b>Migaku &gt; Settings/Help</b>."
 )
 LANGUAGES_TEXT = "Choose the languages you're learning. Migaku adds a note type for each one."
+# The extension connects to Anki only once Anki is chosen there
 EXTENSION_TEXT = (
-    'Install the <a href="{url}">Migaku browser extension</a> and sign in.<br><br>'
+    "Connect the Migaku browser extension to Anki:"
+    "<ol>"
+    '<li>Install the <a href="{url}">Migaku browser extension</a> and sign in.</li>'
+    "<li>Open the card creator.</li>"
+    "<li>Under <b>Card settings &gt; Send card to</b>, choose <b>Anki</b>.</li>"
+    "</ol>"
     "The status below turns green when the extension is connected."
 )
 HOTKEYS_TEXT = (
@@ -118,16 +124,19 @@ PASS_FAIL_TEXT = (
     "With Pass/Fail, there are only two buttons: Again if you forgot the card, and Good if you remembered it."
 )
 FIRST_CARD_TITLE = "Your First Card"
-FIRST_CARD_TEXT = (
-    "In the Migaku browser extension:"
+FIRST_CARD_NOT_CONNECTED_TEXT = (
+    "The Migaku browser extension isn't connected to Anki yet. Follow the steps on the <b>Browser Extension</b> page "
+    "first."
+)
+FIRST_CARD_DECK_IN_CARD_CREATOR_TEXT = (
+    "In the Migaku browser extension, open the card creator. Choose a deck and create your card."
+)
+FIRST_CARD_DECK_IN_ANKI_TEXT = (
     "<ol>"
-    "<li>Open the card creator.</li>"
-    "<li>Under <b>Card settings &gt; Send card to</b>, choose <b>Anki</b>.</li>"
-    "<li>{deck_step}</li>"
+    "<li>In Anki, open <b>Migaku &gt; Map Fields…</b> and choose a note type and a deck.</li>"
+    "<li>In the Migaku browser extension, open the card creator and create your card.</li>"
     "</ol>"
 )
-FIRST_CARD_DECK_IN_CARD_CREATOR = "Choose a deck and create your card."
-FIRST_CARD_DECK_IN_ANKI = "In Anki, open <b>Migaku &gt; Map Fields…</b> and choose a note type and a deck."
 
 # The Global Hotkeys settings page, when the hotkeys could not start, such as on a Linux desktop without an X server.
 HOTKEYS_UNAVAILABLE_TEXT = "Global hotkeys could not start on this computer. The rest of Migaku works without them."
@@ -138,7 +147,12 @@ CARD_EMPTY_TOOLTIP = "Couldn't add the card. It's empty."
 
 # The status line on setup pages and dialogs that need the browser extension.
 EXTENSION_CONNECTED = "● Connected to the Migaku extension"
-EXTENSION_NOT_CONNECTED = "● Not connected. Open your browser with the Migaku extension signed in."
+# The page that lists the steps to connect shows the short one.
+EXTENSION_NOT_CONNECTED_SHORT = "● Not connected"
+EXTENSION_NOT_CONNECTED = (
+    "● Not connected. Open your browser, sign in to the Migaku extension, and choose Anki under Card settings > Send "
+    "card to."
+)
 
 # Add Migaku Note Type, when no language is chosen.
 NOTE_TYPE_TITLE = "Add Migaku Note Type"

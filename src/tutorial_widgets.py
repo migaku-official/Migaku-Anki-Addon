@@ -74,7 +74,7 @@ class ExtensionWidget(SettingsWidget):
         self.add_label(user_text.EXTENSION_TEXT.format(url=self.EXTENSION_URL))
 
         self.lyt.addStretch()
-        self.lyt.addWidget(ConnectionStatusLabel())
+        self.lyt.addWidget(ConnectionStatusLabel(user_text.EXTENSION_NOT_CONNECTED_SHORT))
 
 
 class GlobalHotkeysWidget(SettingsWidget):
@@ -224,12 +224,16 @@ class FirstCardWidget(SettingsWidget):
         self.steps = self.add_label("")
 
     def showEvent(self, event):
-        # Read when the page shows, because an extension can connect on an earlier page
-        if aqt.mw.migaku_connection.card_creator_uses_migaku_settings():
-            deck_step = user_text.FIRST_CARD_DECK_IN_CARD_CREATOR
+        # Read when the page shows, because an extension can connect on an earlier page.
+        # Only a connected extension tells where its cards get their deck.
+        connection = aqt.mw.migaku_connection
+        if not connection.is_connected():
+            text = user_text.FIRST_CARD_NOT_CONNECTED_TEXT
+        elif connection.card_creator_uses_migaku_settings():
+            text = user_text.FIRST_CARD_DECK_IN_CARD_CREATOR_TEXT
         else:
-            deck_step = user_text.FIRST_CARD_DECK_IN_ANKI
-        self.steps.setText(user_text.FIRST_CARD_TEXT.format(deck_step=deck_step))
+            text = user_text.FIRST_CARD_DECK_IN_ANKI_TEXT
+        self.steps.setText(text)
         super().showEvent(event)
 
 

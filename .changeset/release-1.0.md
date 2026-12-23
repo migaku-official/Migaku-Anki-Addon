@@ -1,0 +1,41 @@
+---
+"migaku-anki-addon": major
+---
+
+### New Anki integration (Early Access)
+
+- Known words: words you review in Anki become Learning or Known in Migaku
+- Decks: export your Migaku decks to Anki, with images and audio
+- Dictionary: shows if you already have the word in Anki, with a button to open the card
+- Card Creator: choose your Anki deck, note type and fields there instead of in the add-on
+
+### Enhancements
+
+- Cards: new Source, Frequency and Frequency Rank fields. They are filled after the next browser extension update
+- Cards: fixed furigana after line breaks and commas, and above numbers such as 2022年
+- Cards: word popups are no longer cut off at the edge
+- Cards: text no longer moves when a reading appears on hover
+- Syntax: one Undo takes back adding or removing syntax, even for many cards
+- Syntax: removing Japanese syntax now keeps spaces, images and your own notes in brackets
+- Hotkeys: no longer replace the text you selected
+- Hotkeys: the settings now show the right key, such as Shift+2 instead of Shift+@
+- Editing: fixed Ctrl+V not working when you edit a card during a review
+- Settings: fixed some changes in Settings/Help not being saved
+- Reset Card Ease: now asks first, and no longer removes reviews from your other devices
+- Note types: the add-on now asks before it adds back a field you deleted
+- Import to Migaku: fixed due dates that were a day off if your day in Anki doesn't start at 4am
+- Import to Migaku: suspended cards no longer count towards the free trial limit
+- First start: fixed "Downloading ffprobe failed" showing on new computers
+- Connection: works when another program uses the add-on's port. This also needs the next browser extension update
+- Dark mode: empty checkboxes are visible now
+
+### Removed
+
+- Maintain Ease Factor, which had no effect in current Anki versions
+- The custom port setting, which the browser extension never used
+- Condensed Audio, which only worked with the Legacy Extension
+
+### Before you update
+
+- You need Anki 23.12.1 or newer
+- Still using the Legacy Extension? Switch to Migaku: Really Learn Languages first
