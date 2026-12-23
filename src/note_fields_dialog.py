@@ -1,39 +1,49 @@
 """
-Asks the user before adding the new fields to their Migaku note types.
+Asks the user before adding fields to their Migaku note types: the newest ones, and any that went missing.
+`fields_to_offer()` decides which, for the dialog and for its menu item, which shows only while there are any.
 
-Adding fields makes the next AnkiWeb sync replace the whole collection on one side, and the dialog tells the user
-to upload. An upload from a computer that has not pulled the latest reviews from AnkiWeb would overwrite them,
-so for a profile logged in to AnkiWeb the dialog only opens once this computer is in step with AnkiWeb:
-after a sync, and after AnkiWeb confirms nothing is left to sync.
+Adding fields replaces the whole collection on AnkiWeb, so for a profile logged in to AnkiWeb the button adds them
+through `change_and_upload()`, which syncs first and uploads at once. The dialog opens only once this computer is in
+step with AnkiWeb: after a sync, and after AnkiWeb confirms nothing is left to sync.
 
 On profile open the dialog waits for the first such sync of the session, automatic or started by the user,
-unless the user skipped it on this profile before. The menu item starts a sync and asks after it.
+unless the user skipped all of these fields on this profile before. The menu item starts a sync and asks after it.
 A profile without an AnkiWeb login has nothing to overwrite, and is asked at once.
 """
 
+from html import escape
+from typing import Dict, List, Set
+
 import aqt
-from aqt.qt import QAction, QMessageBox
+from aqt.qt import QAction, QMessageBox, QTimer
 from aqt.utils import tooltip
 
 from . import config
+from .message_box import ask_user, show_message
 from .migaku_connection import sync_status
-from .note_fields import add_missing_fields, migaku_note_types, note_types_missing_fields
+from .note_fields import ADDED_FIELDS
+from .note_type_mgr import add_fields, missing_fields, update_all_installed
+from .schema_change import Outcome, change_and_upload, clear_unfinished
 from .user_text import (
     FIELDS_ADD_BUTTON,
+    FIELDS_COLLECTION_CHANGED_TEXT,
+    FIELDS_FULL_SYNC_PENDING_TEXT,
     FIELDS_LATER_TEXT,
     FIELDS_MENU_ITEM,
-    FIELDS_NO_NOTE_TYPES_TOOLTIP,
     FIELDS_NOT_IN_SYNC_TOOLTIP,
-    FIELDS_NOTHING_TO_ADD_TOOLTIP,
+    FIELDS_NOT_SYNCED_TEXT,
+    FIELDS_OWN_TEXT,
     FIELDS_SKIP_BUTTON,
     FIELDS_STILL_SYNCING_TOOLTIP,
     FIELDS_SYNC_TEXT,
     FIELDS_TEXT,
     FIELDS_TITLE,
+    FIELDS_UPLOAD_UNCONFIRMED_TEXT,
+    FIELDS_UPLOADED_TEXT,
 )
-from .util import default_icon
 
-SKIPPED_PROFILES_KEY = "new_fields_skipped_profiles"
+# The names of the fields the user skipped, by profile
+SKIPPED_FIELDS_KEY = "skipped_fields"
 
 
 class State:
@@ -62,7 +72,10 @@ def register_hooks() -> None:
 
 def on_profile_did_open() -> None:
     end_waits()
-    if aqt.mw.pm.name in config.get(SKIPPED_PROFILES_KEY, []) or not note_types_missing_fields(aqt.mw.col):
+    if clear_unfinished(aqt.mw.col):
+        # Anki syncs right after this, and may ask which copy to keep
+        on_outcome(Outcome.UPLOAD_UNCONFIRMED, "")
+    if names_in(fields_to_offer()) <= skipped_fields():
         return
     if logged_in():
         State.profile_open = True
@@ -76,11 +89,7 @@ def on_profile_will_close() -> None:
 
 
 def ask_from_menu() -> None:
-    if not migaku_note_types(aqt.mw.col):
-        tooltip(FIELDS_NO_NOTE_TYPES_TOOLTIP)
-    elif not note_types_missing_fields(aqt.mw.col):
-        tooltip(FIELDS_NOTHING_TO_ADD_TOOLTIP)
-    elif not logged_in():
+    if not logged_in():
         ask()
     elif aqt.mw.media_syncer.is_syncing():
         # Anki's sync button only shows the media sync log while one runs, so no sync would follow.
@@ -119,6 +128,10 @@ def check_in_sync() -> None:
         return status.required == status.NO_CHANGES
 
     def done(future) -> None:
+        # Anki calls this inside `sync_did_finish` when the answer is quick, and only refreshes its window afterwards
+        QTimer.singleShot(0, lambda: answer(future))
+
+    def answer(future) -> None:
         State.checking = False
         try:
             in_sync = future.result()
@@ -140,7 +153,7 @@ def on_checked(in_sync: bool, generation: int) -> None:
     if not collection_open():
         return
     if in_sync:
-        if note_types_missing_fields(aqt.mw.col):
+        if fields_to_offer():
             ask()
         else:
             end_waits()
@@ -173,28 +186,81 @@ def logged_in() -> bool:
     return aqt.mw.pm.sync_auth() is not None
 
 
+def fields_to_offer() -> Dict[int, List[str]]:
+    """
+    Returns the fields the user can add now, by note type id.
+    Source, Frequency and Frequency Rank are among them once a browser extension that fills them has connected. Only
+    one whose card creator uses Migaku's own Anki settings does.
+    """
+    return missing_fields(aqt.mw.col, aqt.mw.migaku_connection.card_creator_uses_migaku_settings())
+
+
+def names_in(fields: Dict[int, List[str]]) -> Set[str]:
+    return {name for names in fields.values() for name in names}
+
+
+def skipped_fields() -> Set[str]:
+    return set(config.get(SKIPPED_FIELDS_KEY, {}).get(aqt.mw.pm.name, []))
+
+
+def remember_skipped(names: Set[str]) -> None:
+    config.set(SKIPPED_FIELDS_KEY, {**config.get(SKIPPED_FIELDS_KEY, {}), aqt.mw.pm.name: sorted(names)}, do_write=True)
+
+
+def show_action_when_needed() -> None:
+    # The menu can open while a sync has the collection closed
+    action.setVisible(collection_open() and bool(fields_to_offer()))
+
+
 def ask() -> None:
     # Whatever opened it, the dialog answers every wait of the session.
     end_waits()
-    note_types = note_types_missing_fields(aqt.mw.col)
-    box = QMessageBox(aqt.mw)
-    box.setWindowTitle(FIELDS_TITLE)
-    box.setWindowIcon(default_icon())
-    box.setText(FIELDS_TEXT.format(note_types=", ".join(note_type["name"] for note_type in note_types)))
-    box.setInformativeText(f"{FIELDS_SYNC_TEXT}\n\n{FIELDS_LATER_TEXT}" if logged_in() else FIELDS_LATER_TEXT)
-    add_button = box.addButton(FIELDS_ADD_BUTTON, QMessageBox.ButtonRole.AcceptRole)
-    skip_button = box.addButton(FIELDS_SKIP_BUTTON, QMessageBox.ButtonRole.RejectRole)
-    # Enter skips, so a full sync only ever starts from a deliberate click.
-    box.setDefaultButton(skip_button)
-    box.exec()
+    uploads = logged_in()
+    fields = fields_to_offer()
+    by_name = {aqt.mw.col.models.get(note_type_id)["name"]: names for note_type_id, names in fields.items()}
+    parts = [question(by_name), FIELDS_SYNC_TEXT if uploads else "", FIELDS_LATER_TEXT]
+    text = "\n\n".join(part for part in parts if part)
+    adds = ask_user(FIELDS_TITLE, text, accept=FIELDS_ADD_BUTTON, reject=FIELDS_SKIP_BUTTON)
+    remember_skipped(set() if adds else skipped_fields() | names_in(fields))
+    if adds and uploads:
+        change_and_upload(lambda col: add_fields(col, fields), on_outcome)
+    elif adds:
+        add_fields(aqt.mw.col, fields)
+        update_all_installed()
 
-    skipped = config.get(SKIPPED_PROFILES_KEY, [])
-    if box.clickedButton() == add_button:
-        add_missing_fields(aqt.mw.col, note_types)
-        skipped = [name for name in skipped if name != aqt.mw.pm.name]
-    else:
-        skipped = sorted(set(skipped) | {aqt.mw.pm.name})
-    config.set(SKIPPED_PROFILES_KEY, skipped, do_write=True)
+
+def question(fields: Dict[str, List[str]]) -> str:
+    """
+    Names the fields to add, given by note type name.
+    """
+    parts = []
+    lacking_new = [note_type for note_type, names in fields.items() if set(names) & set(ADDED_FIELDS)]
+    if lacking_new:
+        parts.append(FIELDS_TEXT.format(note_types=escape(", ".join(lacking_new))))
+    own_fields = {note_type: [name for name in names if name not in ADDED_FIELDS] for note_type, names in fields.items()}
+    lacking_own = [
+        f"• {escape(note_type)}: {', '.join(f'<b>{escape(name)}</b>' for name in names)}"
+        for note_type, names in own_fields.items()
+        if names
+    ]
+    if lacking_own:
+        parts.append(FIELDS_OWN_TEXT.format(note_types="\n".join(lacking_own)))
+    return "\n\n".join(parts)
+
+
+def on_outcome(outcome: Outcome, error: str) -> None:
+    if outcome is Outcome.DONE:
+        update_all_installed()
+        show_message(FIELDS_TITLE, FIELDS_UPLOADED_TEXT, QMessageBox.Icon.Information)
+        return
+    text = {
+        Outcome.NOT_SYNCED: FIELDS_NOT_SYNCED_TEXT,
+        Outcome.FULL_SYNC_PENDING: FIELDS_FULL_SYNC_PENDING_TEXT,
+        Outcome.COLLECTION_CHANGED: FIELDS_COLLECTION_CHANGED_TEXT,
+        Outcome.UPLOAD_UNCONFIRMED: FIELDS_UPLOAD_UNCONFIRMED_TEXT,
+    }[outcome]
+    text = text.format(error=f"{escape(error)}\n\n" if error else "")
+    show_message(FIELDS_TITLE, text, QMessageBox.Icon.Warning)
 
 
 action = QAction(FIELDS_MENU_ITEM, aqt.mw)

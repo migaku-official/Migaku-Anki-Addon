@@ -69,6 +69,7 @@ def setup_menu():
             item.setVisible(shown)
 
     menu.aboutToShow.connect(show_card_settings_for_older_extensions)
+    menu.aboutToShow.connect(note_fields_dialog.show_action_when_needed)
 
     aqt.mw.form.menubar.insertMenu(aqt.mw.form.menuHelp.menuAction(), menu)
 

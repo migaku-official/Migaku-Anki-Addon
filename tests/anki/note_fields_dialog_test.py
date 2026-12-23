@@ -1,6 +1,7 @@
 """
 Drives the dialog that adds the new fields to Migaku note types through Anki's own profile and sync hooks,
-with a real collection and Qt offscreen. AnkiWeb's answer on whether the collection is in step is simulated.
+with a real collection and Qt offscreen. AnkiWeb's answer on whether the collection is in step is simulated, and so is
+the sync and upload around adding the fields, which `schema_change_test.py` runs for real.
 Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for example
 `pip install "aqt[qt]==26.9.5"`, then `QT_QPA_PLATFORM=offscreen python tests/anki/note_fields_dialog_test.py`.
 """
@@ -17,7 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import aqt
 from anki.collection import Collection
-from aqt.qt import QApplication, QIcon, QMessageBox, QWidget
+from aqt.qt import QApplication, QIcon, QMessageBox, QTextDocument, QWidget
 
 root = Path(__file__).parents[2]
 
@@ -30,12 +31,12 @@ config = types.ModuleType("addon.config")
 config_values = {}
 config.get = lambda key, default=None: config_values.get(key, default)
 config.set = lambda key, value, do_write=False: config_values.__setitem__(key, value)
-util = types.ModuleType("addon.util")
-util.default_icon = QIcon
 connection = types.ModuleType("addon.migaku_connection")
 connection.__path__ = [str(root / "src" / "migaku_connection")]
-sys.modules.update({"addon": addon, "addon.config": config, "addon.util": util, "addon.migaku_connection": connection})
+sys.modules.update({"addon": addon, "addon.config": config, "addon.migaku_connection": connection})
+importlib.import_module("addon.util").default_icon = QIcon
 note_fields = importlib.import_module("addon.note_fields")
+note_type_mgr = importlib.import_module("addon.note_type_mgr")
 dialog = importlib.import_module("addon.note_fields_dialog")
 user_text = importlib.import_module("addon.user_text")
 sync_tracking = importlib.import_module("addon.migaku_connection.sync_status")
@@ -46,7 +47,17 @@ ankiweb = {"in_sync": True, "fails": False}
 
 
 def exec_and_click(box):
-    events.append({"dialog": box.text(), "details": box.informativeText(), "default": box.defaultButton().text()})
+    # The first sentence is the heading, in bold on every system
+    heading = box.text()
+    assert heading.startswith("<b>") and heading.endswith("</b>") and "<br>" not in heading, heading
+    details = box.informativeText()
+    assert "\n" not in details, details
+    text = f"{heading[3:-4]}\n\n{details}".replace("<br>", "\n")
+    if not box.buttons():
+        kind = "warning" if box.icon() == QMessageBox.Icon.Warning else "message"
+        events.append({kind: text})
+        return 0
+    events.append({"dialog": text, "default": box.defaultButton().text()})
     for button in box.buttons():
         if button.text() == answer["button"]:
             box._clicked = button
@@ -56,6 +67,19 @@ def exec_and_click(box):
 QMessageBox.exec = exec_and_click
 QMessageBox.clickedButton = lambda box: box._clicked
 dialog.tooltip = lambda text: events.append({"tooltip": text})
+
+Outcome = importlib.import_module("addon.schema_change").Outcome
+result = {"outcome": Outcome.DONE, "error": ""}
+
+
+def change_and_upload(change, on_done):
+    events.append("sync, change, upload")
+    if result["outcome"] is Outcome.DONE:
+        change(aqt.mw.col)
+    on_done(result["outcome"], result["error"])
+
+
+dialog.change_and_upload = change_and_upload
 
 
 class SyncStatus:
@@ -70,6 +94,12 @@ def sync_status(auth):
     if ankiweb["fails"]:
         raise OSError("AnkiWeb is unreachable")
     return SyncStatus(SyncStatus.NO_CHANGES if ankiweb["in_sync"] else SyncStatus.NORMAL_SYNC)
+
+
+def let_anki_go_on():
+    # An answer can start another check, whose answer comes a step later
+    for _ in range(3):
+        app.processEvents()
 
 
 class TaskManager:
@@ -98,6 +128,7 @@ class TaskManager:
         callbacks, TaskManager.held = TaskManager.held, []
         for callback in callbacks:
             callback()
+        let_anki_go_on()
 
 
 class MediaSyncer:
@@ -113,7 +144,11 @@ def sync():
     """
     events.append("sync")
     aqt.gui_hooks.sync_will_start()
+    shown = len(dialogs())
     aqt.gui_hooks.sync_did_finish()
+    # Anki goes on with this sync after the hook, so the collection must not be closed yet
+    assert len(dialogs()) == shown, "the window opened before Anki was done with the sync"
+    let_anki_go_on()
 
 
 def new_collection():
@@ -135,8 +170,14 @@ def field_names(col, name):
     return [field["name"] for field in col.models.by_name(name)["flds"]]
 
 
+extension = {"fills_new_fields": True}
+
+
 def open_profile(col, profile, logged_in):
     aqt.mw = QWidget()
+    aqt.mw.migaku_connection = types.SimpleNamespace(
+        card_creator_uses_migaku_settings=lambda: extension["fills_new_fields"]
+    )
     aqt.mw.col = col
     aqt.mw.pm = types.SimpleNamespace(name=profile, sync_auth=lambda: object() if logged_in else None)
     aqt.mw.taskman = TaskManager()
@@ -144,6 +185,11 @@ def open_profile(col, profile, logged_in):
     aqt.mw.on_sync_button_clicked = sync
     events.clear()
     aqt.gui_hooks.profile_did_open()
+
+
+def in_menu():
+    dialog.show_action_when_needed()
+    return dialog.action.isVisible()
 
 
 def dialogs():
@@ -174,13 +220,13 @@ ankiweb["in_sync"] = True
 answer["button"] = user_text.FIELDS_SKIP_BUTTON
 sync()
 [shown] = dialogs()
-assert shown["dialog"] == user_text.FIELDS_TEXT.format(note_types="Migaku Japanese, Migaku Japanese Custom"), shown
-assert shown["details"] == user_text.FIELDS_SYNC_TEXT + "\n\n" + user_text.FIELDS_LATER_TEXT, shown
+new_fields = user_text.FIELDS_TEXT.format(note_types="Migaku Japanese, Migaku Japanese Custom")
+assert shown["dialog"] == f"{new_fields}\n\n{user_text.FIELDS_SYNC_TEXT}\n\n{user_text.FIELDS_LATER_TEXT}", shown
 # Pressing Enter skips, so nobody starts a full sync without choosing to
 assert shown["default"] == user_text.FIELDS_SKIP_BUTTON, shown
 # The dialog already said where to find the fields later, so skipping says nothing more
 assert not any("tooltip" in event for event in events if isinstance(event, dict)), events
-assert config_values[dialog.SKIPPED_PROFILES_KEY] == ["Main"]
+assert config_values[dialog.SKIPPED_FIELDS_KEY] == {"Main": sorted(note_fields.ADDED_FIELDS)}
 assert field_names(col, "Migaku Japanese") == ["Sentence", "Target Word"]
 
 # It shows once a session: later syncs ask nothing.
@@ -201,12 +247,11 @@ assert events[0] == "sync", events
 assert len(dialogs()) == 1, events
 for name in ("Migaku Japanese", "Migaku Japanese Custom"):
     assert field_names(col, name) == ["Sentence", "Target Word"] + note_fields.ADDED_FIELDS, field_names(col, name)
-assert config_values[dialog.SKIPPED_PROFILES_KEY] == []
+assert config_values[dialog.SKIPPED_FIELDS_KEY] == {"Main": []}
+assert events[-2:] == ["sync, change, upload", {"message": user_text.FIELDS_UPLOADED_TEXT}], events
 
-# Nothing left to add.
-events.clear()
-dialog.ask_from_menu()
-assert events == [{"tooltip": user_text.FIELDS_NOTHING_TO_ADD_TOOLTIP}], events
+# Nothing left to add, so the menu item is gone.
+assert not in_menu()
 col.close()
 
 # The menu after a sync that did not leave the collection in step, or with AnkiWeb unreachable: a tooltip, no dialog.
@@ -226,12 +271,76 @@ sync()
 assert dialogs() == [], events
 col.close()
 
-# Without an AnkiWeb login there is nothing to overwrite: it asks at once, without the sync steps.
+# Fields the user deleted are named, next to the new ones or alone, and added back with the current card design.
+col = new_collection()
+aqt.mw.col = col
+note_type_mgr.install(note_type_mgr.Languages["ko"])
+korean = col.models.by_name("Migaku Korean")
+current_css = korean["css"]
+korean["css"] = current_css.replace("SUPPORT CSS STARTS###*/", "SUPPORT CSS STARTS###*/ .old {}")
+assert korean["css"] != current_css
+for field in [field for field in korean["flds"] if field["name"] in ("Notes", "Images")]:
+    col.models.remove_field(korean, field)
+col.models.update_dict(korean)
+own_fields = user_text.FIELDS_OWN_TEXT.format(note_types="• Migaku Korean: <b>Images</b>, <b>Notes</b>")
+answer["button"] = user_text.FIELDS_SKIP_BUTTON
+open_profile(col, "Deleted fields", logged_in=False)
+assert dialogs()[0]["dialog"] == f"{new_fields}\n\n{own_fields}\n\n{user_text.FIELDS_LATER_TEXT}", events
+for name in ("Migaku Japanese", "Migaku Japanese Custom"):
+    col.models.remove(col.models.by_name(name)["id"])
+answer["button"] = user_text.FIELDS_ADD_BUTTON
+dialog.ask_from_menu()
+assert dialogs()[1]["dialog"] == f"{own_fields}\n\n{user_text.FIELDS_LATER_TEXT}", events
+assert {"Notes", "Images"} <= set(field_names(col, "Migaku Korean"))
+assert col.models.by_name("Migaku Korean")["css"] == current_css
+# The same with an AnkiWeb login
+korean = col.models.by_name("Migaku Korean")
+[notes_field] = [field for field in korean["flds"] if field["name"] == "Notes"]
+col.models.remove_field(korean, notes_field)
+korean["css"] = current_css.replace("SUPPORT CSS STARTS###*/", "SUPPORT CSS STARTS###*/ .old {}")
+col.models.update_dict(korean)
+open_profile(col, "Deleted fields, logged in", logged_in=True)
+sync()
+assert "Notes" in field_names(col, "Migaku Korean") and col.models.by_name("Migaku Korean")["css"] == current_css
+col.close()
+
+# When adding them did not go through, a warning says what to do next, with Anki's own error when there is one.
+for outcome, error, text in (
+    (Outcome.NOT_SYNCED, "", user_text.FIELDS_NOT_SYNCED_TEXT),
+    (Outcome.NOT_SYNCED, "No {network}", user_text.FIELDS_NOT_SYNCED_TEXT),
+    (Outcome.FULL_SYNC_PENDING, "", user_text.FIELDS_FULL_SYNC_PENDING_TEXT),
+    (Outcome.COLLECTION_CHANGED, "", user_text.FIELDS_COLLECTION_CHANGED_TEXT),
+    (Outcome.UPLOAD_UNCONFIRMED, "No network", user_text.FIELDS_UPLOAD_UNCONFIRMED_TEXT),
+):
+    col = new_collection()
+    open_profile(col, f"{outcome} {error}", logged_in=True)
+    result.update({"outcome": outcome, "error": error})
+    sync()
+    assert events[-1] == {"warning": text.format(error=f"{error}\n\n" if error else "")}, events
+    col.close()
+result.update({"outcome": Outcome.DONE, "error": ""})
+
+# After Anki closed during an upload, the next start says what to do before Anki syncs, once.
+col = new_collection()
+unfinished = os.path.join(os.path.dirname(col.path), "migaku-upload-1")
+os.mkdir(unfinished)
+Path(unfinished, "collection.anki2").touch()
+open_profile(col, "Closed during upload", logged_in=True)
+assert events == [{"warning": user_text.FIELDS_UPLOAD_UNCONFIRMED_TEXT.format(error="")}], events
+open_profile(col, "Closed during upload", logged_in=True)
+assert events == [], events
+col.close()
+
+# Without an AnkiWeb login there is nothing to overwrite: it asks at once, without the sync steps, and adds directly.
+col = new_collection()
+open_profile(col, "Offline adds", logged_in=False)
+assert "sync, change, upload" not in events and note_type_mgr.missing_fields(col, True) == {}, events
+col.close()
 col = new_collection()
 answer["button"] = user_text.FIELDS_SKIP_BUTTON
 open_profile(col, "Offline", logged_in=False)
 [shown] = dialogs()
-assert shown["details"] == user_text.FIELDS_LATER_TEXT, shown
+assert shown["dialog"] == f"{new_fields}\n\n{user_text.FIELDS_LATER_TEXT}", shown
 assert shown["default"] == user_text.FIELDS_SKIP_BUTTON, shown
 col.close()
 
@@ -346,7 +455,7 @@ ankiweb["in_sync"] = True
 # Fields that arrived some other way before the in-step sync: nothing to ask.
 col = new_collection()
 open_profile(col, "Already added", logged_in=True)
-note_fields.add_missing_fields(col, note_fields.note_types_missing_fields(col))
+note_type_mgr.add_fields(col, note_type_mgr.missing_fields(col, True))
 events.clear()
 sync()
 assert dialogs() == [], events
@@ -383,6 +492,7 @@ aqt.gui_hooks.sync_will_start()
 release()
 assert dialogs() == [], events
 aqt.gui_hooks.sync_did_finish()
+let_anki_go_on()
 assert len(dialogs()) == 1, events
 
 # An answer that arrives after the collection closed under it, as a backup restore does, opens nothing.
@@ -427,6 +537,7 @@ for name, change in (
     col.db = database
     if name == "Another sync running":
         aqt.gui_hooks.sync_did_finish()
+        let_anki_go_on()
         assert checks_started() == before + 1 and len(dialogs()) == 1, events
 
 # A sync that ended while a check was out, before the profile was closed and opened again, makes the stale answer
@@ -481,9 +592,85 @@ ankiweb["in_sync"] = True
 # No Migaku note types at all.
 col = Collection(os.path.join(tempfile.mkdtemp(), "collection.anki2"))
 open_profile(col, "Empty", logged_in=False)
-events.clear()
+assert dialogs() == [] and not in_menu(), events
+col.close()
+
+
+# The new fields wait for an extension that fills them. Until then they are neither asked about nor in the menu.
+for logged_in in (True, False):
+    col = new_collection()
+    profile = f"Older extension {logged_in}"
+    extension["fills_new_fields"] = False
+    open_profile(col, profile, logged_in)
+    sync()
+    assert dialogs() == [] and not in_menu(), events
+    # Such an extension connects while the user works: the menu item appears, and the window waits for the next start.
+    extension["fills_new_fields"] = True
+    events.clear()
+    sync()
+    assert dialogs() == [] and in_menu(), events
+    answer["button"] = user_text.FIELDS_SKIP_BUTTON
+    open_profile(col, profile, logged_in)
+    sync()
+    assert len(dialogs()) == 1, events
+    # After Skip, only the menu item offers them.
+    assert in_menu()
+    open_profile(col, profile, logged_in)
+    sync()
+    assert dialogs() == [] and in_menu(), events
+    col.close()
+
+# A deleted field is offered with any extension, and alone while nothing fills the new ones.
+extension["fills_new_fields"] = False
+col = new_collection()
+aqt.mw.col = col
+note_type_mgr.install(note_type_mgr.Languages["ko"])
+korean = col.models.by_name("Migaku Korean")
+[notes_field] = [field for field in korean["flds"] if field["name"] == "Notes"]
+col.models.remove_field(korean, notes_field)
+col.models.update_dict(korean)
+open_profile(col, "Deleted, older extension", logged_in=False)
+own_fields = user_text.FIELDS_OWN_TEXT.format(note_types="• Migaku Korean: <b>Notes</b>")
+assert [shown["dialog"] for shown in dialogs()] == [f"{own_fields}\n\n{user_text.FIELDS_LATER_TEXT}"], events
+assert in_menu()
+# A skip adds to what the user skipped before.
+config_values[dialog.SKIPPED_FIELDS_KEY]["Skipped before"] = ["Source"]
+open_profile(col, "Skipped before", logged_in=False)
+assert config_values[dialog.SKIPPED_FIELDS_KEY]["Skipped before"] == ["Notes", "Source"]
+# Skipping it says nothing about the new fields, which come up once an extension fills them.
+open_profile(col, "Deleted, older extension", logged_in=False)
+assert dialogs() == [], events
+extension["fills_new_fields"] = True
+open_profile(col, "Deleted, older extension", logged_in=False)
+assert len(dialogs()) == 1 and "Source" in dialogs()[0]["dialog"], events
+# Only what the window named is added.
+extension["fills_new_fields"] = False
+answer["button"] = user_text.FIELDS_ADD_BUTTON
 dialog.ask_from_menu()
-assert events == [{"tooltip": user_text.FIELDS_NO_NOTE_TYPES_TOOLTIP}], events
+assert "Notes" in field_names(col, "Migaku Korean")
+assert field_names(col, "Migaku Japanese") == ["Sentence", "Target Word"]
+assert not in_menu()
+
+# Names that look like markup show as they are, and so does Anki's error message.
+def shown_as(text):
+    document = QTextDocument()
+    document.setHtml(text.replace("\n", "<br>"))
+    return document.toPlainText()
+
+
+asked = shown_as(dialog.question({"Migaku <i>A</i> & B": ["Source"], "Migaku <b>C": ["<u>Notes</u> &amp;"]}))
+assert "these note types: Migaku <i>A</i> & B.\n" in asked, asked
+assert "• Migaku <b>C: <u>Notes</u> &amp;" in asked, asked
+events.clear()
+dialog.on_outcome(Outcome.NOT_SYNCED, "<html> & more")
+assert "\n<html> & more\n" in shown_as(events[0]["warning"]), events
+
+# The menu can open while the collection is closed for a sync.
+database = col.db
+col.db = None
+extension["fills_new_fields"] = True
+assert not in_menu()
+col.db = database
 col.close()
 
 print("note_fields_dialog_test passed")
