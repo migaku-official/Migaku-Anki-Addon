@@ -145,7 +145,7 @@ col.models.update_dict(older)
 check_imported(col, "without the new fields")
 
 # The same note type after the user agreed to the new fields.
-note_fields.add_missing_fields(col, note_fields.note_types_missing_fields(col))
+note_type_mgr.add_fields(col, note_type_mgr.missing_fields(col, True))
 assert field_names(col) == japanese.fields + note_fields.ADDED_FIELDS
 check_imported(col, "after Add Fields")
 

@@ -5,30 +5,59 @@ so the whole set can be reviewed, translated and reworded together.
 
 from .supported_versions import TESTED_FROM, TESTED_UNTIL, display
 
-# The dialog that adds Source, Frequency and Frequency Rank to Migaku note types.
-FIELDS_TITLE = "Add new Migaku fields"
-FIELDS_MENU_LABEL = "Add Source and Frequency Fields"
+# The dialog that adds fields to Migaku note types: the three newest ones, and any that went missing.
+FIELDS_TITLE = "Add Migaku fields"
+FIELDS_MENU_LABEL = "Add Missing Fields"
 FIELDS_MENU_ITEM = f"{FIELDS_MENU_LABEL}…"
 FIELDS_TEXT = (
     "Migaku can add three fields to these note types: {note_types}.\n\n"
-    "• Source: a link back to where you made the card.\n"
-    "• Frequency: stars showing how common the word is.\n"
-    "• Frequency Rank: the same frequency, as a number. "
+    "• <b>Source</b>: a link back to where you made the card.\n"
+    "• <b>Frequency</b>: stars showing how common the word is.\n"
+    "• <b>Frequency Rank</b>: the same frequency, as a number. "
     "To sort cards by it in the Browse window, make it the note type's sort field."
 )
+# {note_types} has one line for each note type, such as "• Migaku Japanese: <b>Notes</b>, <b>Images</b>".
+FIELDS_OWN_TEXT = (
+    "Some of your Migaku note types no longer have all their fields.\n\n"
+    "Until you add these fields back, the design of those cards won't be updated:\n\n{note_types}"
+)
 FIELDS_SYNC_TEXT = (
-    "Adding fields changes your note types, so on the next sync Anki asks whether to upload or download "
-    "your whole collection.\n\n"
-    "1. Sync Anki on every other device you use, so their reviews reach AnkiWeb.\n"
-    "2. Click Add Fields.\n"
-    "3. On the next sync, choose Upload to AnkiWeb.\n\n"
-    "Download from AnkiWeb would replace this collection with the copy on AnkiWeb, without the new fields."
+    "Adding fields replaces the copy of your collection on AnkiWeb with the one on this computer.\n\n"
+    "1. Sync Anki on your other computers, phones and tablets. <b>Reviews they haven't synced will be lost.</b>\n"
+    "2. Click Add Fields. This computer syncs, adds the fields and uploads your collection to AnkiWeb.\n"
+    "3. Sync the other devices again and choose to download from AnkiWeb. <b>Don't study anywhere else until then.</b>"
 )
 FIELDS_LATER_TEXT = f"You can skip this now and add the fields later from Migaku > {FIELDS_MENU_LABEL}."
 FIELDS_ADD_BUTTON = "Add Fields"
 FIELDS_SKIP_BUTTON = "Skip"
-FIELDS_NOTHING_TO_ADD_TOOLTIP = "Your Migaku note types already have these fields."
-FIELDS_NO_NOTE_TYPES_TOOLTIP = "You have no Migaku note types."
+FIELDS_UPLOADED_TEXT = (
+    "The fields were added, and your collection was uploaded to AnkiWeb.\n\n"
+    "Before you study on another device, sync Anki there and choose to download from AnkiWeb."
+)
+FIELDS_TRY_AGAIN_TEXT = f"open Migaku > {FIELDS_MENU_LABEL}."
+# {error} in these texts is Anki's own message with a blank line after it, or empty.
+FIELDS_NOT_SYNCED_TEXT = (
+    "No fields were added, because Anki didn't finish syncing.\n\n{error}"
+    f"Sync Anki first. Then {FIELDS_TRY_AGAIN_TEXT}"
+)
+FIELDS_FULL_SYNC_PENDING_TEXT = (
+    "No fields were added, because Anki first has to upload or download your whole collection.\n\n"
+    f"Click Sync and choose which copy to keep. Then {FIELDS_TRY_AGAIN_TEXT}"
+)
+FIELDS_COLLECTION_CHANGED_TEXT = (
+    "No fields were added, because your collection changed at the same time.\n\n"
+    f"To try again, {FIELDS_TRY_AGAIN_TEXT}"
+)
+FIELDS_UPLOAD_UNCONFIRMED_TEXT = (
+    "The upload to AnkiWeb stopped before Anki could confirm it.\n\n{error}"
+    "Click Sync before you study on this computer. If Anki asks which copy to keep, choose Download from AnkiWeb. "
+    "<b>Don't choose Upload to AnkiWeb, or reviews from your other devices can be lost.</b>\n\n"
+    f"If the fields are still missing after that, {FIELDS_TRY_AGAIN_TEXT}"
+)
+EASE_RESET_TITLE = "Reset Card Ease"
+EASE_RESET_TEXT = "This sets the ease of all cards you have studied to {percent}%.\n\nYou can't undo this."
+EASE_RESET_BUTTON = "Reset Card Ease"
+EASE_RESET_CANCEL_BUTTON = "Cancel"
 FIELDS_NOT_IN_SYNC_TOOLTIP = "Anki could not finish syncing with AnkiWeb. Sync, then try again."
 FIELDS_STILL_SYNCING_TOOLTIP = "Anki is still syncing. Try again when the sync finishes."
 

@@ -11,7 +11,16 @@ from anki.models import NotetypeDict
 
 from . import util
 from .languages import Languages, Language
-from .note_fields import NOTE_TYPE_MARK_CSS, NOTE_TYPE_PREFIX, append_missing_fields
+from .note_fields import (
+    NOTE_TYPE_MARK_CSS,
+    NOTE_TYPE_PREFIX,
+    append_missing_fields,
+    migaku_note_types,
+    missing_field_names,
+    names_missing_from,
+)
+
+TEMPLATE_NAME = "Standard"
 
 FIELD_RE = re.compile(
     r"<div class=\"field\" (.*?)>{{(?!#|/|\^|FrontSide|Tags)(.*?)}}</div>|{{(?!#|/|\^|FrontSide|Tags)(.*?)}}"
@@ -113,24 +122,12 @@ def nt_update(nt: NotetypeDict, lang: Language) -> None:
 
         nt["css"] = NOTE_TYPE_MARK_CSS + "\n\n" + css_data
 
-    # Assure standard template
-    template_name = "Standard"
-    template = None
-    template_idx = -1
-
-    for idx, tmpl in enumerate(nt["tmpls"]):
-        if tmpl["name"] == template_name:
-            template = tmpl
-            template_idx = idx
-            break
-
-    if is_base_tmpl and not template:
-        template = nt_mgr.new_template(template_name)
-        nt["tmpls"].append(template)
-        template_idx = len(nt["tmpls"]) - 1
+    if not nt["tmpls"]:
+        nt["tmpls"].append(nt_mgr.new_template(TEMPLATE_NAME))
+    template_idx = migaku_template_index(nt, is_base_tmpl)
 
     # Set template html
-    if template:
+    if template_idx is not None:
         for fmt, html_name in [("qfmt", "front.html"), ("afmt", "back.html")]:
             # The base template is always reset to the default:
             # User may not change it, except for setting Migaku Options which are applied by the nt_set_tmpl_lang call below
@@ -167,6 +164,23 @@ def nt_update(nt: NotetypeDict, lang: Language) -> None:
         target = util.col_media_path(os.path.basename(source))
         if not os.path.exists(target) or not filecmp.cmp(source, target, shallow=False):
             shutil.copy(source, target)
+
+
+def migaku_template_index(nt: NotetypeDict, is_base_tmpl: bool) -> Optional[int]:
+    """
+    Finds the card template the add-on keeps up to date: the one with its name or, after the user renamed it in the
+    add-on's own note type, the one with its scripts. Returns None when the user removed it, since adding a card
+    template changes the schema.
+    """
+    templates = nt["tmpls"]
+    for index, template in enumerate(templates):
+        if template["name"] == TEMPLATE_NAME:
+            return index
+    if is_base_tmpl:
+        for index, template in enumerate(templates):
+            if FORMAT_RE.search(template["qfmt"]):
+                return index
+    return None
 
 
 def nt_get_lang(nt: NotetypeDict) -> Optional[Language]:
@@ -365,9 +379,54 @@ def nt_was_installed(nt: NotetypeDict) -> bool:
     return nt["name"] == NOTE_TYPE_PREFIX + lang.name_en
 
 
+def missing_fields(col, with_added_fields: bool) -> Dict[int, List[str]]:
+    """
+    Returns the fields each Migaku note type lacks, by the note type's id, without the note types that lack none.
+    Those of `ADDED_FIELDS` count only with `with_added_fields`.
+    """
+    missing = {
+        nt["id"]: missing_own_fields(nt) + (missing_field_names(nt) if with_added_fields else [])
+        for nt in migaku_note_types(col)
+    }
+    return {note_type_id: fields for note_type_id, fields in missing.items() if fields}
+
+
+def missing_own_fields(nt: NotetypeDict) -> List[str]:
+    """
+    Returns the fields of its language that a Migaku note type lacks, because the user deleted them or because it comes
+    from an add-on version without them. A user's copy has no fields it must have.
+    """
+    return names_missing_from(nt, nt_get_lang(nt).fields) if is_managed(nt) else []
+
+
+def add_fields(col, fields: Dict[int, List[str]]) -> None:
+    """
+    Adds the `fields` of each note type, by its id, after the user has agreed to the full sync this causes.
+    A sync since then can have given a note type another name, or a field the name of one of these.
+    Anki changes the schema on save without asking, so the user's answer in the dialog is the only confirmation.
+    The design of the cards catches up with the next `update_all_installed()`.
+    """
+    for note_type_id, names in fields.items():
+        nt = col.models.get(note_type_id)
+        for name in names_missing_from(nt, names):
+            col.models.add_field(nt, col.models.new_field(name))
+        col.models.update_dict(nt)
+
+
+def is_managed(nt: NotetypeDict) -> bool:
+    """
+    Whether this is a note type the add-on installs and keeps up to date, such as "Migaku Japanese".
+    A copy the user made has the same mark in its CSS but another name, and an old or own note type can have the name
+    without the mark.
+    """
+    return nt["css"].startswith(NOTE_TYPE_MARK_CSS) and nt_was_installed(nt)
+
+
 def update_all_installed() -> None:
     """
     Brings every Migaku note type up to the add-on's current templates and styles.
+    One that lacks a field of its language stays as it is: the templates need that field, and adding a field makes Anki
+    replace the whole collection on the next sync, which only the user can agree to.
     A note type is saved only when that changes it, because Anki marks every saved note type for sync and makes the
     saved copy win over edits made on other devices.
     """
@@ -377,6 +436,8 @@ def update_all_installed() -> None:
         lang = nt_get_lang(nt)
 
         if not lang or not is_installed(lang):
+            continue
+        if is_managed(nt) and not set(lang.fields) <= {field["name"] for field in nt["flds"]}:
             continue
 
         stored = copy.deepcopy(nt)

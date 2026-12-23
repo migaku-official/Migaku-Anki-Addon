@@ -1,20 +1,25 @@
 """
 Checks adding the new fields to Migaku note types against a real collection.
-Needs Anki's Python package: run it with a Python that has `anki` installed, for example
-`pip install anki==26.9.4`, then `python tests/anki/note_fields_test.py`.
+Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for example
+`pip install "aqt[qt]==26.9.5"`, then `python tests/anki/note_fields_test.py`.
 """
 
-import importlib.util
+import importlib
 import os
+import sys
 import tempfile
+import types
 from pathlib import Path
 
 from anki.collection import Collection
 
-module_path = Path(__file__).parents[2] / "src" / "note_fields.py"
-spec = importlib.util.spec_from_file_location("note_fields", module_path)
-note_fields = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(note_fields)
+addon = types.ModuleType("addon")
+addon.__path__ = [str(Path(__file__).parents[2] / "src")]
+config = types.ModuleType("addon.config")
+config.get = lambda key, default=None: default
+sys.modules.update({"addon": addon, "addon.config": config})
+note_fields = importlib.import_module("addon.note_fields")
+note_type_mgr = importlib.import_module("addon.note_type_mgr")
 
 BASE_FIELDS = ["Sentence", "Translation", "Target Word"]
 
@@ -58,10 +63,13 @@ migaku = sorted(note_type["name"] for note_type in note_fields.migaku_note_types
 assert migaku == [
     "Migaku French", "Migaku German", "Migaku Italian", "Migaku Japanese", "Migaku Korean", "Migaku Spanish", "My Japanese"
 ], migaku
-missing = sorted(note_fields.note_types_missing_fields(col), key=lambda note_type: note_type["name"])
-assert [note_type["name"] for note_type in missing] == [
+agreed = note_type_mgr.missing_fields(col, with_added_fields=True)
+missing = {col.models.get(note_type_id)["name"]: names for note_type_id, names in agreed.items()}
+assert sorted(missing) == [
     "Migaku French", "Migaku Japanese", "Migaku Korean", "Migaku Spanish", "My Japanese"
 ], missing
+assert missing["My Japanese"] == note_fields.ADDED_FIELDS, missing
+assert missing["Migaku Korean"][-2:] == ["Frequency", "Frequency Rank"] and "Source" not in missing["Migaku Korean"], missing
 
 
 # Adding them
@@ -72,7 +80,7 @@ col.add_note(note, col.decks.id("Default"))
 col.db.execute("UPDATE col SET ls = scm")
 assert not col.schema_changed()
 
-note_fields.add_missing_fields(col, missing)
+note_type_mgr.add_fields(col, agreed)
 
 assert col.schema_changed()
 assert field_names(col, "Migaku Japanese") == BASE_FIELDS + note_fields.ADDED_FIELDS
@@ -84,7 +92,7 @@ assert field_names(col, "Migaku Italian") == BASE_FIELDS + ["source", "frequency
 assert field_names(col, "My Notes") == ["Sentence", "Target Word", "Is Vocabulary Card"]
 assert col.get_note(note.id)["Sentence"] == "猫が好き"
 assert col.get_note(note.id)["Source"] == ""
-assert note_fields.note_types_missing_fields(col) == []
+assert note_type_mgr.missing_fields(col, with_added_fields=True) == {}
 col.close()
 
 

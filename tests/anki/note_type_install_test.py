@@ -115,5 +115,79 @@ Path(changed_path).write_bytes(b"an older version")
 note_type_mgr.update_all_installed()
 assert Path(changed_path).read_bytes() == shipped
 
+# A Migaku note type that lacks one of its language's fields is left as it is when the profile opens, since adding the
+# field would make Anki replace the whole collection. The user's cards keep the templates Anki left them with.
+note_type_mgr.add_fields(col, note_type_mgr.missing_fields(col, True))
+deleted = col.models.by_name("Migaku Japanese")
+for field in [field for field in deleted["flds"] if field["name"] == "Notes"]:
+    col.models.remove_field(deleted, field)
+deleted["tmpls"][0]["qfmt"] = "{{Sentence}}"
+col.models.update_dict(deleted)
+col.db.execute("UPDATE col SET ls = scm")
+col.db.execute("UPDATE notetypes SET usn = 0")
+stored = col.models.by_name("Migaku Japanese")
+note_type_mgr.update_all_installed()
+assert col.models.by_name("Migaku Japanese") == stored
+assert sync_state()["Migaku Japanese"][1] == 0 and not col.schema_changed()
+
+# Once the user agrees, it gets the field and the add-on's current templates.
+assert list(note_type_mgr.missing_fields(col, False)) == [col.models.id_for_name("Migaku Japanese")]
+note_type_mgr.add_fields(col, note_type_mgr.missing_fields(col, True))
+note_type_mgr.update_all_installed()
+assert "Notes" in field_names("Migaku Japanese") and note_type_mgr.missing_fields(col, True) == {}
+assert col.models.by_name("Migaku Japanese")["tmpls"][0]["qfmt"] == current_front
+
+# A field whose name now differs only in case counts as there, and opening the profile changes nothing.
+renamed = col.models.by_name("Migaku Japanese")
+[notes_field] = [field for field in renamed["flds"] if field["name"] == "Notes"]
+col.models.rename_field(renamed, notes_field, "notes")
+col.models.update_dict(renamed)
+col.db.execute("UPDATE col SET ls = scm")
+stored = col.models.by_name("Migaku Japanese")
+note_type_mgr.update_all_installed()
+assert note_type_mgr.missing_fields(col, True) == {}
+assert col.models.by_name("Migaku Japanese") == stored and not col.schema_changed()
+
+# A renamed card template is still the add-on's: it gets the current design under the user's name, and none is added.
+template_owner = col.models.by_name("Migaku Korean")
+current_front = template_owner["tmpls"][0]["qfmt"]
+template_owner["tmpls"][0]["name"] = "Mine"
+template_owner["tmpls"][0]["qfmt"] = current_front.replace("{{", "outdated {{", 1)
+col.models.update_dict(template_owner)
+col.db.execute("UPDATE col SET ls = scm")
+note_type_mgr.update_all_installed()
+[template] = col.models.by_name("Migaku Korean")["tmpls"]
+assert template["name"] == "Mine" and template["qfmt"] == current_front, template["name"]
+assert not col.schema_changed()
+
+# With the add-on's template gone, the user's own one stays as it is.
+template_owner = col.models.by_name("Migaku Korean")
+template_owner["tmpls"][0]["qfmt"] = "{{Sentence}}"
+col.models.update_dict(template_owner)
+note_type_mgr.update_all_installed()
+[template] = col.models.by_name("Migaku Korean")["tmpls"]
+assert template["name"] == "Mine" and template["qfmt"] == "{{Sentence}}" and not col.schema_changed()
+
+# A user's copy needs none of the language's fields, and still gets the current styles.
+copied = col.models.copy(col.models.by_name("Migaku Korean"))
+for field in [field for field in copied["flds"] if field["name"] == "Notes"]:
+    col.models.remove_field(copied, field)
+copied["css"] = copied["css"].replace("SUPPORT CSS STARTS###*/", "SUPPORT CSS STARTS###*/ .old {}")
+col.models.update_dict(copied)
+assert note_type_mgr.missing_fields(col, True) == {}
+note_type_mgr.update_all_installed()
+assert ".old {}" not in col.models.get(copied["id"])["css"]
+
+# In a copy, a card template with a name of the user's own is theirs, also when it still has the add-on's scripts.
+copied = col.models.get(copied["id"])
+copied["tmpls"][0]["name"] = "Mine"
+own_front = current_front.replace("SUPPORT JS STARTS###-->", "SUPPORT JS STARTS###--><!-- old -->")
+assert own_front != current_front
+copied["tmpls"][0]["qfmt"] = own_front
+col.models.update_dict(copied)
+note_type_mgr.update_all_installed()
+[template] = col.models.get(copied["id"])["tmpls"]
+assert template["name"] == "Mine" and template["qfmt"] == own_front
+
 col.close()
 print("note_type_install_test passed")
