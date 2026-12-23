@@ -151,6 +151,10 @@ check_imported(col, "after Add Fields")
 
 # A review card comes into Migaku due on the date Anki has it, here with Migaku's day a day ahead of Anki's.
 migaku_day = importlib.import_module("addon.migaku_day")
+# Anki's day ends about 12 hours from now, so that a relearning step of minutes always ends on the same day
+preferences = col.get_preferences()
+preferences.scheduling.rollover = (datetime.now().hour + 12) % 24
+col.set_preferences(preferences)
 review_id = add_card(col)
 review = col.get_card(review_id)
 review.type, review.queue, review.ivl, review.due = 2, 2, 10, col.sched.today + 10
