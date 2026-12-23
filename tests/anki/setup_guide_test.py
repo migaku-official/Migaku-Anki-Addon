@@ -28,9 +28,12 @@ def module(name, **contents):
 
 
 uses_migaku_settings = False
+connected = False
 aqt.mw = QWidget()
 aqt.mw.pm = types.SimpleNamespace(get_widget_style=lambda: WidgetStyle.ANKI)
-aqt.mw.migaku_connection = types.SimpleNamespace(card_creator_uses_migaku_settings=lambda: uses_migaku_settings)
+aqt.mw.migaku_connection = types.SimpleNamespace(
+    is_connected=lambda: connected, card_creator_uses_migaku_settings=lambda: uses_migaku_settings,
+)
 hotkeys_allowed = True
 hotkey_handler = types.SimpleNamespace(is_available=lambda: hotkeys_allowed)
 
@@ -86,9 +89,21 @@ permission_page = tutorial_widgets.GlobalHotkeysWidget()
 steps = page_text(permission_page)
 assert "Open System Settings > Privacy & Security" in steps, steps
 
-# An extension can report its card creator's mode while the guide is open, so the last page asks when it shows.
+# The extension connects only once Anki is chosen there, so that is one of the steps.
+steps = page_text(tutorial_widgets.ExtensionWidget())
+assert "Under Card settings > Send card to, choose Anki." in steps, steps
+# The steps are on the page, so its status line doesn't repeat them.
+assert "● Not connected" in steps.split("\n"), steps
+
+# An extension can connect while the guide is open, so the last page asks when it shows. Without one, nobody knows where
+# the deck is chosen, whatever was connected before.
 last_page = tutorial_widgets.FirstCardWidget(is_tutorial=True)
-for uses_migaku_settings, step in ((True, "Choose a deck and create your card"), (False, "In Anki, open")):
+for connected, uses_migaku_settings, step in (
+    (False, False, "Follow the steps on the Browser Extension page first"),
+    (False, True, "Follow the steps on the Browser Extension page first"),
+    (True, True, "Choose a deck and create your card"),
+    (True, False, "In Anki, open"),
+):
     last_page.hide()
     text = page_text(last_page)
     assert step in text, (uses_migaku_settings, text)

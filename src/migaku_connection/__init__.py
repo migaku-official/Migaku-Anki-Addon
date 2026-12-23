@@ -353,8 +353,10 @@ aqt.mw.migaku_connection = MigakuConnection(aqt.mw)
 
 
 class ConnectionStatusLabel(QLabel):
-    def __init__(self, parent=None):
-        super().__init__(parent)
+    def __init__(self, not_connected_text=user_text.EXTENSION_NOT_CONNECTED):
+        super().__init__()
+        self.not_connected_text = not_connected_text
+        self.setWordWrap(True)
         aqt.mw.migaku_connection.connected.connect(self.set_connected)
         aqt.mw.migaku_connection.disconnected.connect(self.set_disconnected)
         self.set_status(aqt.mw.migaku_connection.is_connected())
@@ -370,5 +372,5 @@ class ConnectionStatusLabel(QLabel):
         self.setStyleSheet("color: green")
 
     def set_disconnected(self):
-        self.setText(user_text.EXTENSION_NOT_CONNECTED)
+        self.setText(self.not_connected_text)
         self.setStyleSheet("color: red")
