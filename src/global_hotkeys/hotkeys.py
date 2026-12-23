@@ -2,7 +2,7 @@ import logging
 from aqt.qt import QObject, QTimer
 from aqt import mw
 from magicy.keyboard import Key, Controller
-from anki.utils import is_mac, is_win, is_lin
+from anki.utils import is_mac, is_win
 
 from .. import config
 from .. import util
@@ -83,26 +83,6 @@ class HotkeyHandlerBase(QObject):
             self.request_selected_text(action)
 
     def request_selected_text(self, action):
-        modifier_keys = [
-            Key.alt_gr,
-            Key.alt,
-            Key.alt_l,
-            Key.alt_r,
-            Key.cmd,
-            Key.cmd_l,
-            Key.cmd_r,
-            Key.ctrl,
-            Key.ctrl_l,
-            Key.ctrl_r,
-            Key.shift,
-            Key.shift_l,
-            Key.shift_r,
-        ]
-
-        if not is_lin:
-            for key in modifier_keys:
-                self.keyboard_controller.release(key)
-
         with self.keyboard_controller.pressed(Key.cmd if is_mac else Key.ctrl):
             self.keyboard_controller.press("c")
             self.keyboard_controller.release("c")

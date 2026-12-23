@@ -491,6 +491,10 @@ class Listener(ListenerMixin, _base.Listener):
     #: A mapping from keysym to special key
     _SPECIAL_KEYS = {key.value.vk: key for key in Key}
 
+    _MODIFIERS = {
+        key for name, key in Key.__members__.items() if name.split("_")[0] in ("alt", "cmd", "ctrl", "shift")
+    }
+
     #: A mapping from numeric keypad keys to keys
     _KEYPAD_KEYS = {
         KEYPAD_KEYS["KP_0"]: KeyCode.from_char("0"),
@@ -619,6 +623,12 @@ class Listener(ListenerMixin, _base.Listener):
         """
         keycode = event.detail
         index = shift_to_index(display, event.state)
+
+        # A modifier can report another symbol while a second one is held, such as Meta for Alt with Shift, or a group
+        # key if the two switch the keyboard layout. It is still the same modifier, so its own symbol decides.
+        own_key = self._SPECIAL_KEYS.get(self._keycode_to_keysym(display, keycode, 0))
+        if own_key in self._MODIFIERS:
+            return own_key
 
         # First try special keys...
         keysym = self._keycode_to_keysym(display, keycode, index)
