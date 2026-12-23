@@ -3,7 +3,6 @@ import platform
 from pathlib import Path
 import subprocess
 import requests
-import zipfile
 import appdirs
 from threading import Lock
 
@@ -181,8 +180,7 @@ class ProgramManager(aqt.qt.QObject):
             )
         )
 
-        with zipfile.ZipFile(download_path) as zf:
-            zf.extractall(self.migaku_shared_path)
+        program_download.unpack(download_path, self.migaku_shared_path)
 
         # make program executable
         if not is_win:

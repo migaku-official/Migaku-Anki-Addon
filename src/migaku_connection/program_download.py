@@ -8,7 +8,9 @@ that is not on the server, a download the network cut off, and a build that does
 antivirus may have stopped it.
 """
 
+import os
 import subprocess
+import zipfile
 from typing import Callable, Iterable, List, Optional, Tuple
 
 ARM64_MACHINES = ("arm64", "aarch64")
@@ -79,6 +81,18 @@ def download_first_that_runs(
         if system:
             newly_unusable.append(unusable_entry(uri, system))
     return (CANNOT_RUN if cannot_run else NOTHING_TO_TRY), newly_unusable
+
+
+def unpack(archive: str, folder: str) -> None:
+    """
+    Unpacks `archive` into `folder`, which is created if needed.
+
+    ffmpeg and ffprobe unpack into the same folder at the same time. `extractall` alone fails on Python 3.9 when the
+    other one creates the folder just before it does.
+    """
+    os.makedirs(folder, exist_ok=True)
+    with zipfile.ZipFile(archive) as zf:
+        zf.extractall(folder)
 
 
 def remembered_system(system: str, mac_version: str, machine: str) -> Optional[str]:
