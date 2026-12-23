@@ -54,6 +54,10 @@ FIELDS_UPLOAD_UNCONFIRMED_TEXT = (
     "<b>Don't choose Upload to AnkiWeb, or reviews from your other devices can be lost.</b>\n\n"
     f"If the fields are still missing after that, {FIELDS_TRY_AGAIN_TEXT}"
 )
+EASE_RESET_TITLE = "Reset Card Ease"
+EASE_RESET_TEXT = "This sets the ease of all cards you have studied to {percent}%.\n\nYou can't undo this."
+EASE_RESET_BUTTON = "Reset Card Ease"
+EASE_RESET_CANCEL_BUTTON = "Cancel"
 FIELDS_NOT_IN_SYNC_TOOLTIP = "Anki could not finish syncing with AnkiWeb. Sync, then try again."
 FIELDS_STILL_SYNCING_TOOLTIP = "Anki is still syncing. Try again when the sync finishes."
 
