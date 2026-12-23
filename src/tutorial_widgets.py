@@ -5,9 +5,8 @@ from .settings_widget import SettingsWidget
 from .languages import Languages
 from .migaku_connection import ConnectionStatusLabel
 from .global_hotkeys import HotkeyConfigWidget, hotkey_handler
-from .user_text import HOTKEYS_UNAVAILABLE_TEXT
 
-from . import config, util, note_type_mgr
+from . import config, util, note_type_mgr, user_text
 
 
 class WelcomeWidget(SettingsWidget):
@@ -18,22 +17,14 @@ class WelcomeWidget(SettingsWidget):
         logo_lbl.setPixmap(util.make_pixmap("migaku_logo.svg"))
         self.lyt.addWidget(logo_lbl)
 
-        welcome_lbl = QLabel(
-            "This setup adds a Migaku note type for each language you learn and connects Anki to the Migaku browser "
-            "extension.<br><br>"
-            "You can open it again from <i>Migaku &gt; Settings/Help</i>."
-        )
-        welcome_lbl.setWordWrap(True)
-        self.lyt.addWidget(welcome_lbl)
+        self.add_label(user_text.SETUP_WELCOME_TEXT)
 
 
 class LanguageWidget(SettingsWidget):
     TITLE = "Language Selection"
 
     def init_ui(self):
-        lbl1 = QLabel("Choose the languages you learn. Migaku adds a note type for each.")
-        lbl1.setWordWrap(True)
-        self.lyt.addWidget(lbl1)
+        self.add_label(user_text.LANGUAGES_TEXT)
 
         self.lang_list = QListWidget()
         self.lang_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -79,14 +70,7 @@ class ExtensionWidget(SettingsWidget):
     BOTTOM_STRETCH = False
 
     def init_ui(self, parent=None):
-        lbl1 = QLabel(
-            f'Install the <a href="{self.EXTENSION_URL}">Migaku browser extension</a> and sign in. '
-            "The status below turns green when it connects."
-        )
-        lbl1.setWordWrap(True)
-        lbl1.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
-        lbl1.linkActivated.connect(aqt.utils.openLink)
-        self.lyt.addWidget(lbl1)
+        self.add_label(user_text.EXTENSION_TEXT.format(url=self.EXTENSION_URL))
 
         self.lyt.addStretch()
         self.lyt.addWidget(ConnectionStatusLabel())
@@ -99,33 +83,21 @@ class GlobalHotkeysWidget(SettingsWidget):
 
     def init_ui(self, parent=None):
         if hotkey_handler is None:
-            self.add_label(HOTKEYS_UNAVAILABLE_TEXT)
+            self.add_label(user_text.HOTKEYS_UNAVAILABLE_TEXT)
+            self.lyt.addStretch()
             return
 
         if not hotkey_handler.is_available():
-            self.add_label(
-                "For Migaku global hotkeys to work, you must allow Anki to monitor keyboard inputs.\n\n"
-                'To do this, go to System Settings > Privacy & Security. Then for both "<b>Accessibility</b>" and "<b>Input Monitoring</b>" turn on "Anki".\n\n'
-                "These permissions let Migaku notice when you press a hotkey and copy the selected text. "
-                "Finally restart Anki."
-            )
+            self.add_label(user_text.HOTKEYS_PERMISSION_TEXT)
+            self.lyt.addStretch()
             return
 
-        self.add_label(
-            "You can use the following hotkeys to interact with the browser extension while it is connected:"
-        )
+        self.add_label(user_text.HOTKEYS_TEXT)
 
         self.hotkey_config = HotkeyConfigWidget(hotkey_handler)
         self.lyt.addWidget(self.hotkey_config)
 
-        self.add_label(
-            "To set new key combinations click the buttons on the right and press a new key combination. "
-            "To disable a hotkey click the button again without pressing a new key combination."
-        )
-        self.add_label("<hr>")
-        self.add_label(
-            "Hotkeys work while the Migaku App window of the browser extension is open."
-        )
+        self.add_label(user_text.HOTKEYS_CHANGE_TEXT)
 
         self.lyt.addStretch()
         self.lyt.addWidget(ConnectionStatusLabel())
@@ -170,7 +142,7 @@ class SyntaxAddRemoveWidget(SettingsWidget):
 
     def init_ui(self):
         lbl1 = QLabel(
-            "To add or update syntax of your cards go to any editor window in Anki, select a field and press F2 or press this button (icons vary depending on language:"
+            "To add or update syntax of your cards go to any editor window in Anki, select a field and press F2 or press this button (icons vary depending on language):"
         )
         lbl1.setWordWrap(True)
         self.lyt.addWidget(lbl1)
@@ -228,11 +200,7 @@ class ReviewWidget(SettingsWidget):
     TITLE = "Review Settings"
 
     def init_ui(self):
-        self.add_label(
-            "By default Anki allows grading cards as Again, Hard, Good and Easy.<br>"
-            "The hard and easy buttons can lead to unnecessarily long grading decision times as well as permanently seeing cards too often/little.<br>"
-            "Enabling Pass/Fail will remove those buttons."
-        )
+        self.add_label(user_text.PASS_FAIL_TEXT)
 
         pass_fail = QCheckBox("Enable Pass/Fail (Recommended)")
         pass_fail.setChecked(config.get("reviewer_pass_fail", True))
@@ -255,13 +223,19 @@ class ReviewWidget(SettingsWidget):
 
 
 class FirstCardWidget(SettingsWidget):
-    TITLE = "Your first card"
+    TITLE = user_text.FIRST_CARD_TITLE
 
     def init_ui(self):
-        self.add_label(
-            "In the Migaku browser extension, open the card creator and choose a deck and note type. "
-            "Your new cards go there."
-        )
+        self.steps = self.add_label("")
+
+    def showEvent(self, event):
+        # Read when the page shows, because an extension can connect on an earlier page
+        if aqt.mw.migaku_connection.card_creator_uses_migaku_settings():
+            deck_step = user_text.FIRST_CARD_DECK_IN_CARD_CREATOR
+        else:
+            deck_step = user_text.FIRST_CARD_DECK_IN_ANKI
+        self.steps.setText(user_text.FIRST_CARD_TEXT.format(deck_step=deck_step))
+        super().showEvent(event)
 
 
 TUTORIAL_WIDGETS = [
@@ -269,9 +243,6 @@ TUTORIAL_WIDGETS = [
     LanguageWidget,
     ExtensionWidget,
     GlobalHotkeysWidget,
-    SyntaxWidget,
-    SyntaxAddRemoveWidget,
-    InplaceEditorWidget,
     ReviewWidget,
     FirstCardWidget,
 ]

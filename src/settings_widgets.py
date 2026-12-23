@@ -7,6 +7,7 @@ from .menu.vacation_window import BalanceSchedulerVacationWindow
 from .settings_widget import SettingsWidget
 from .tutorial_widgets import (
     ExtensionWidget,
+    FirstCardWidget,
     GlobalHotkeysWidget,
     InplaceEditorWidget,
     LanguageWidget,
@@ -638,6 +639,7 @@ SETTINGS_WIDGETS = [
     AboutWidget,
     LanguageWidget,
     ExtensionWidget,
+    FirstCardWidget,
     GlobalHotkeysWidget,
     SyntaxWidget,
     SyntaxAddRemoveWidget,

@@ -52,6 +52,54 @@ ANKI_VERSION_UNREADABLE_TEXT = (
     "Hide this message?"
 )
 
+# The setup guide, shown at the first start. Its pages except the first are also in Settings/Help.
+SETUP_TITLE = "Migaku Setup"
+SETUP_WELCOME_TEXT = (
+    "This setup adds a Migaku note type for each language you're learning and connects Anki to the Migaku browser "
+    "extension.<br><br>"
+    "You can find these settings again in <b>Migaku &gt; Settings/Help</b>."
+)
+LANGUAGES_TEXT = "Choose the languages you're learning. Migaku adds a note type for each one."
+EXTENSION_TEXT = (
+    'Install the <a href="{url}">Migaku browser extension</a> and sign in.<br><br>'
+    "The status below turns green when the extension is connected."
+)
+HOTKEYS_TEXT = (
+    "Select text in any app, then use a hotkey to look it up, send it to the card creator, or find it in your Anki "
+    "cards."
+)
+HOTKEYS_CHANGE_TEXT = (
+    "To set or change a hotkey, click its button and press the new keys. To turn a hotkey off, click its button twice."
+)
+HOTKEYS_PERMISSION_TEXT = (
+    "Anki needs two permissions before you can use Migaku's hotkeys. They let Migaku notice when you press a hotkey "
+    "and copy the text you selected."
+    "<ol>"
+    "<li>Open <b>System Settings &gt; Privacy &amp; Security</b>.</li>"
+    "<li>Open <b>Accessibility</b> and turn on <b>Anki</b>.</li>"
+    "<li>Go back, open <b>Input Monitoring</b> and turn on <b>Anki</b>.</li>"
+    "<li>Restart Anki when you've finished here.</li>"
+    "</ol>"
+    "If Anki isn't in the list, click <b>+</b> and choose Anki from your Applications folder.<br><br>"
+    "You can skip this if you don't want to use hotkeys."
+)
+PASS_FAIL_TEXT = (
+    "When you review a card, Anki asks how well you remembered it: Again, Hard, Good or Easy. Choosing between four "
+    "buttons can slow you down, and Hard and Easy can make cards come back too often or too rarely.<br><br>"
+    "With Pass/Fail, there are only two buttons: Again if you forgot the card, and Good if you remembered it."
+)
+FIRST_CARD_TITLE = "Your First Card"
+FIRST_CARD_TEXT = (
+    "In the Migaku browser extension:"
+    "<ol>"
+    "<li>Open the card creator.</li>"
+    "<li>Under <b>Card settings &gt; Send card to</b>, choose <b>Anki</b>.</li>"
+    "<li>{deck_step}</li>"
+    "</ol>"
+)
+FIRST_CARD_DECK_IN_CARD_CREATOR = "Choose a deck and create your card."
+FIRST_CARD_DECK_IN_ANKI = "In Anki, open <b>Migaku &gt; Map Fields…</b> and choose a note type and a deck."
+
 # The Global Hotkeys settings page, when the hotkeys could not start, such as on a Linux desktop without an X server.
 HOTKEYS_UNAVAILABLE_TEXT = "Global hotkeys could not start on this computer. The rest of Migaku works without them."
 
