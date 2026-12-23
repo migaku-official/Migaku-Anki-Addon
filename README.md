@@ -220,6 +220,7 @@ ls -la .git/hooks/pre-push
    - Add `.changeset/<descriptive-name>.md` for shipped behavior, packaging, compatibility, or user-facing documentation changes.
    - Use the `migaku-anki-addon` package and choose `patch`, `minor`, or `major`.
    - Do not edit `CHANGELOG.md` manually; the release workflow consumes Changesets.
+   - For a release with headings of its own, put the whole text into one Changeset that starts with a `###` heading. When it is the only pending one, the changelog and the GitHub release show it as written.
 
 2. **Merge feature work into `develop`.** This is the integration branch, and the test workflow validates every pull request and branch push.
 
