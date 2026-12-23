@@ -116,6 +116,12 @@ class KeyboardHandler(QObject):
             return None
         return self.listener.base_char(pressed_key)
 
+    def key_for_code(self, code):
+        """
+        Returns the key of a Windows virtual key code, as a key sequence has it when the listener reports that key.
+        """
+        return self.parse_raw_key(self.listener.canonical(self.listener.key_from_vk(code)))
+
     def add_action(
         self,
         action: str,

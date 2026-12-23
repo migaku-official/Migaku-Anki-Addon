@@ -1,10 +1,12 @@
 import logging
 from aqt.qt import QGridLayout, QWidget, QLabel, QPushButton, Qt
 from aqt import mw
+from anki.utils import is_win
 
 from .. import config
 
 from .key_sequence import KeySequence
+from .typing_filter import TypingFilter
 
 logger = logging.getLogger("migaku.hotkeys")
 
@@ -18,6 +20,8 @@ try:
     logger.info("Initializing global hotkey handler...")
     hotkey_handler = HotkeyHandler(mw)
     logger.info(f"Hotkey handler initialized successfully. Available: {hotkey_handler.is_available()}")
+    if is_win:
+        mw.app.installEventFilter(TypingFilter(hotkey_handler.keyboard_handler, mw))
 except Exception as e:
     logger.error(f"Failed to initialize hotkey handler: {type(e).__name__}: {e}", exc_info=True)
     # Continue without hotkeys rather than crashing the entire addon

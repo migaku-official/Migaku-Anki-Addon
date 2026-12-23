@@ -286,6 +286,18 @@ class Listener(ListenerMixin, _base.Listener):
         elif msg in self._RELEASE_MESSAGES:
             self.on_release(key)
 
+    def key_from_vk(self, vk):
+        """Finds the key that this listener reports for a virtual key code.
+
+        :param int vk: The virtual key code.
+
+        :return: the key, as passed to the listener's callbacks
+        :rtype: Key or KeyCode
+
+        :raises OSError: if the code could not be converted
+        """
+        return self._event_to_key(self._WM_KEYDOWN, vk)
+
     # pylint: disable=R0201
     @contextlib.contextmanager
     def _receive(self):
