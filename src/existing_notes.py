@@ -1,6 +1,6 @@
 """
 Finds the notes the user already has for a word, and fills one of them, for the /anki-find-notes and /anki-fill-note
-routes.
+routes, and reads the requests of /anki-open-notes, which shows them.
 
 Migaku's core decides which notes match: it sends an Anki search, and checks the fields of the notes the search finds,
 so the rule can change without an add-on update. Filling a note writes the fields Migaku rendered through the same
@@ -77,6 +77,18 @@ def parse_fill_request(body: bytes) -> dict:
         "media": add_note.parse_media(request.get("media", []), ""),
         "overwrite": overwrite,
     }
+
+
+def parse_open_request(body: bytes) -> list:
+    """
+    The note ids of an /anki-open-notes request, or raises RequestError naming the part that is wrong.
+    """
+    note_ids = json_object(body).get("noteIds")
+    if not isinstance(note_ids, list) or not 1 <= len(note_ids) <= MAX_FOUND:
+        raise invalid("noteIds")
+    if not all(add_note.is_count(note_id) for note_id in note_ids):
+        raise invalid("noteIds")
+    return note_ids
 
 
 def fill_note_by_id(col: Collection, note_id, fields, media, overwrite):

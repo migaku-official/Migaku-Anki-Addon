@@ -1,4 +1,6 @@
-from .. import anki_decks, config, review_data, review_days
+from anki.collection import OpChanges
+
+from .. import anki_decks, anki_note_types, config, review_data, review_days
 from ..default_choice import default_choice
 from ..request_error import RequestError
 from ..review_picks import are_pick_tags
@@ -46,6 +48,31 @@ def find_or_create(col, request):
     result, changes = anki_decks.deck_for_name(col, **request)
     if changes is not None:
         announce_changes(changes)
+    return result
+
+
+class NoteTypesHandler(CollectionHandler):
+    """
+    POST finds or installs the Migaku note type of a language, for the first card a new user sends.
+    """
+
+    async def post(self):
+        try:
+            lang = anki_note_types.parse_note_type_request(self.request.body)
+            await self.use_collection(lambda col: note_type_and_announce(col, lang))
+        except RequestError as error:
+            self.set_status(error.status)
+            self.finish(error.answer())
+
+
+def note_type_and_announce(col, lang):
+    """
+    The note type for `lang`, telling Anki's open screens, such as the Add window's note type list, when it was installed.
+    Installing it under its fixed id also clears Anki's undo history, as the setup's install does.
+    """
+    result = anki_note_types.note_type_for_language(col, lang)
+    if result["created"]:
+        announce_changes(OpChanges(notetype=True))
     return result
 
 
