@@ -7,6 +7,7 @@ from anki.notes import Note
 
 from .. import config
 from .. import util
+from ..field_rules import apply_field_rules
 from ..inplace_editor import reviewer_reshow
 from ..editor.current_editor import get_current_note_info
 
@@ -16,7 +17,6 @@ from .handle_files import handle_files
 
 class CardCreator(MigakuHTTPHandler):
     TO_MP3_RE = re.compile(r"\[sound:(.*?)\.(wav|ogg)\]")
-    BR_RE = re.compile(r"<br\s*/?>")
 
     def post(self):
         if not self.check_version():
@@ -200,20 +200,7 @@ class CardCreator(MigakuHTTPHandler):
         if config.get("convert_audio_mp3", True):
             text = self.TO_MP3_RE.sub(conv_mp3, text)
 
-        if (
-            config.get("remove_sentence_linebreaks", False)
-            and "sentence" in field_name.lower()
-        ):
-            repl = config.get("sentence_linebreak_replacement", "")
-            text = self.BR_RE.sub(repl, text)
-
-        for data in config.get("field_regex", []):
-            if field_name in data["field_names"]:
-                regex = data["regex"]
-                repl = data["replacement"]
-                text = re.sub(regex, repl, text)
-
-        return text
+        return apply_field_rules(text, field_name)
 
 
 def template_find_field_name_and_syntax_for_data_type(template, data_type):

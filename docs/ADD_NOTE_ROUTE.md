@@ -1,6 +1,6 @@
 # Routes for adding notes Migaku rendered
 
-Migaku core renders a card into an Anki note: every field's HTML, the name of each media file, the note's GUID and its tags. `POST /anki-add-note` writes such notes into the collection as given. The add-on maps no fields, converts no audio and renames no files, so a card comes out the same whichever Migaku app sends it. One request carries one card from the card creator, or a page of a whole deck sent from Migaku, and `POST /anki-decks` finds or creates the deck such a page goes to. Older add-ons answer these routes with 404 or 405, which a client reports as "update the add-on".
+Migaku core renders a card into an Anki note: every field's HTML, the name of each media file, the note's GUID and its tags. `POST /anki-add-note` writes such notes into the collection. The add-on maps no fields, converts no audio and renames no files. A card made with the browser extension gets the user's [Field Settings](#field-settings) rules, and a deck sent from Migaku is written as given. One request carries one card from the card creator, or a page of a whole deck sent from Migaku, and `POST /anki-decks` finds or creates the deck such a page goes to. Older add-ons answer these routes with 404 or 405, which a client reports as "update the add-on".
 
 ## Request
 
@@ -37,7 +37,7 @@ Migaku core renders a card into an Anki note: every field's HTML, the name of ea
 - `media` carries every file's bytes in base64. The add-on never downloads a file a request names.
 - A file name is letters, digits, `-` and `_`, then an extension, as core names them.
 - `migakuDay` is optional and is Migaku's date, as `YYYY-MM-DD`, that the days in every `schedule` count from. Without it they count from Migaku's today when the request arrives, so a client that sends a deck in several requests names the day it counted from. Otherwise the pages that arrive after 4am would be a day late.
-- `schedule` is optional and is core's `AnkiCardSchedule`. It is used only for the cards of a note the request creates.
+- `schedule` is optional and is core's `AnkiCardSchedule`. It is used only for the cards of a note the request creates. A client sends it for every card of a deck, a new card too, and leaves it out for a card made with the browser extension, because the Field Settings rules run only on notes without one.
 
 ## Answer
 
@@ -56,6 +56,16 @@ There is one result for each note, in order: the note's answer, or an error for 
 - Everything about a note is checked before its first file is written. When saving the note still fails, the files written for it are removed.
 - Each note is written in a task of its own on Anki's main thread, so Anki stays responsive while a deck arrives, and each note is one step in Anki's Undo.
 - Anki is told what changed the way its own Add window and editor tell it, so the Browser shows the note as it is now and Edit > Undo names the Migaku write. Filling fields redraws a card under review on the side it shows. A new note changes the study queue, so the reviewer shows its next card from the question, as after adding a note in Anki's Add window.
+
+## Field Settings
+
+The add-on's Field Settings page has two kinds of rules: replacing line breaks, which are `<br>` or the place where one `<p>` ends and the next starts, in every field with "sentence" in its name except those for examples and audio, and regular expression substitutions in the fields the user names. They run on each note without a `schedule`, before its media and empty fields are checked. `src/field_rules.py` holds them for this route and for `/create`. `/receive` does not apply them.
+
+- The rules change what the request carries and never what is already in Anki, so sending a card again does not run them on its note a second time.
+- A rule that cannot run, such as one with a broken pattern, is left out and logged, and the card is written without it.
+- A rule is also left out for a field where it would name a file that neither the request nor the media folder has, such as one that removes digits from a file name. Removing a whole image or sound works.
+- When the rules leave every field of a new note empty, the note is written without them.
+- `/anki-fill-note` does not apply them.
 
 ## A new card's schedule
 

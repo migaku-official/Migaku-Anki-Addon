@@ -1,15 +1,18 @@
 """
-Writes notes Migaku rendered into the collection as given, for the /anki-add-note route.
+Writes notes Migaku rendered into the collection, for the /anki-add-note route.
 
-Migaku's core renders every field, picks each media file's name and the note's GUID, so the add-on only writes them:
-no field mapping, no audio conversion, no new names. Sending a card again finds its note instead of adding a second
-one, and only fills the fields that are still empty, so nothing the user wrote in Anki is overwritten. That note keeps
-its deck, note type and the schedule of its cards.
+Migaku's core renders every field, picks each media file's name and the note's GUID, so the add-on maps no fields,
+converts no audio and picks no names. A deck sent from Migaku is written as given, and a card made with the browser
+extension gets the user's Field Settings rules first.
+
+Sending a card again finds its note instead of adding a second one, and only fills the fields that are still empty, so
+nothing the user wrote in Anki is overwritten. That note keeps its deck, note type and the schedule of its cards.
 
 Errors are answered as codes, which the client turns into text in the user's language.
 """
 
 import base64
+import logging
 import math
 import os
 import re
@@ -21,8 +24,11 @@ from anki.notes import Note
 
 from .card_notes import existing_note_ids, parse_guid_and_tags
 from .empty_field import is_empty_field
+from .field_rules import apply_field_rules
 from .migaku_day import due_in_anki, time_on_migaku_day
 from .request_error import RequestError, invalid, json_object
+
+logger = logging.getLogger("migaku.add_note")
 
 # Each note is written in a task of its own on Anki's main thread, and this keeps one request to a few seconds.
 MAX_NOTES = 100
@@ -187,12 +193,21 @@ def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media, 
     so a card never shows a file that is not its own. When saving the note fails, the files this request wrote are
     removed again, and so is a new note whose schedule failed to save.
     """
+    from_browser = is_from_browser_extension(schedule)
     note = _existing_note(col, guid, tags)
     if note is not None:
+        if from_browser:
+            fields = _with_field_rules(col, note.mid, fields, media)
         filled, changes = fill_note(col, note, fields, media, tags)
         return _answer(note, created=False, changed=changes is not None, filled=filled), changes
 
     note = _new_note(col, deck_id, note_type_id, guid, fields)
+    if from_browser:
+        changed_fields = _with_field_rules(col, note.mid, fields, media)
+        if is_blank(changed_fields.values()):
+            logger.warning("Added a card without the Field Settings rules, which left all its fields empty")
+        else:
+            fields = changed_fields
     written_fields = [name for name, html in fields.items() if not is_empty_field(html)]
 
     def save():
@@ -203,6 +218,36 @@ def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media, 
 
     changes = _save_with_media(col, note, fields, written_fields, media, save)
     return _answer(note, created=True, changed=True, filled=written_fields), changes
+
+
+def is_from_browser_extension(schedule) -> bool:
+    """
+    Whether a note was made with the browser extension's card creator, by the `schedule` of its request.
+
+    Migaku sends every card of a deck with its schedule, a new card too, and the card creator has none to send.
+    """
+    return schedule is None
+
+
+def _with_field_rules(col: Collection, note_type_id, fields, media) -> dict:
+    """
+    The fields with the user's Field Settings rules applied to those with content.
+
+    A rule is left out for a field where it would name a file that neither the request nor the media folder has, such
+    as one that removes digits from a file name, since the note would be refused for it.
+    """
+
+    def names_only_files_there(html):
+        try:
+            _media_to_write(col, col.media.files_in_str(note_type_id, html), media)
+        except RequestError:
+            return False
+        return True
+
+    return {
+        name: html if is_empty_field(html) else apply_field_rules(html, name, names_only_files_there)
+        for name, html in fields.items()
+    }
 
 
 def fill_note(col: Collection, note: Note, fields, media, tags=(), overwrite=False):
