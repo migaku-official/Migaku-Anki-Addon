@@ -170,6 +170,7 @@
 }
 
 .word-pos {
+    white-space: nowrap;
     color: #808080;
     padding-right: 15px;
 }
@@ -200,6 +201,7 @@
 }
 
 .ipa {
+    word-break: normal;
     margin-top: 5px;
     font-size: 14px;
 }

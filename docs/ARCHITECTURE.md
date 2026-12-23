@@ -136,6 +136,8 @@ addition to its visual changes:
   line, its box is at the first line. A closed box takes no part in the layout,
   because an invisible one can still make the page scroll. Opening a box never
   moves the text.
+- The part of speech in the box of a word stays on one line, also when the word is
+  shorter. Pronunciations wrap between them or before a stress mark.
 
 These behaviors and media references are intentional contract state, not
 accidental cosmetic drift. The approved hashes in

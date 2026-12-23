@@ -165,6 +165,7 @@
 }
 
 .word-pos {
+    white-space: nowrap;
     color: #808080;
     padding-right: 15px;
 }

@@ -158,6 +158,19 @@ const run = async () => {
       }
     }
 
+    // A short word must not make its box so narrow that the part of speech breaks into single letters.
+    for (const language of Object.keys(texts).filter((name) => name !== 'ja')) {
+      await showCard(client, language, screens[0], { text: texts[language].replace(/\[[^,]*/g, '[a') })
+      const { lines, label } = await evaluate(client, `(() => {
+        document.querySelector('.word').click()
+        const range = document.createRange()
+        range.selectNodeContents(document.querySelector('.popup-active .word-pos'))
+        return { lines: range.getClientRects().length, label: range.toString() }
+      })()`)
+      assert(label, `${language}: the box names no part of speech`)
+      if (lines !== 1) failures.push(`${language}: "${label}" takes ${lines} lines in the box of a short word`)
+    }
+
     // A word with its reading above it that ends a line opens its box there, and not at the start of the next line.
     // The first line is at the top of the page, so its boxes open below.
     for (let width = 320; width <= 420; width += 20) {
@@ -167,6 +180,23 @@ const run = async () => {
       })`)
       const { faults } = await findFaults(client, 'click')
       if (faults.length) failures.push(`readings above the words, ${width}px wide: ${faults.slice(0, 3).join('\n  ')}`)
+    }
+
+    // Several long pronunciations wrap between them.
+    const ipa = 'ˌɪntɚˌnæʃənələˈzeɪʃən;ˌɪntəˌnæʃnəlaɪˈzeɪʃən;ˌɪnɚˌnæʃənələˈzeɪʃən'
+    for (const language of ['en', 'vi']) {
+      await showCard(client, language, screens[0], { text: `is[a,adv,${ipa}] `.repeat(30) })
+      const { faults } = await findFaults(client, screens[0].event)
+      if (faults.length) failures.push(`${language} with long pronunciations: ${faults.slice(0, 3).join('\n  ')}`)
+      await showCard(client, language, screens[0], { text: 'is[a,,ɹɛspɑnsəbɪləti]' })
+      const lines = await evaluate(client, `(() => {
+        document.querySelector('.word').click()
+        const pronunciation = document.querySelector('.popup-active .ipa')
+        const height = pronunciation.offsetHeight
+        pronunciation.style.whiteSpace = 'nowrap'
+        return Math.round(height / pronunciation.offsetHeight)
+      })()`)
+      if (lines !== 1) failures.push(`${language}: a pronunciation breaks between its letters`)
     }
 
     // A box wider than the card cannot fit, but the beginning of its reading has to show.
