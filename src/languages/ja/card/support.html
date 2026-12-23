@@ -919,8 +919,60 @@
         return
       }
 
+      // Measured off the left side, because a box past the right edge can bring scroll bars that move the word.
+      popup_elem.style.transform = 'translateX(-9999px)'
       elem.classList.add('popup-active')
+      const scale = cardScale(popup_elem)
+      placeAtFirstLine(elem, scale)
+      choosePopupSide(elem, popup_elem)
+      keepPopupInCard(elem, popup_elem, scale)
+    }
 
+    // The user's own CSS can zoom or scale a card. Returns how many pixels on the screen one pixel of the card takes.
+    function cardScale(popup_elem) {
+      const left = popup_elem.getBoundingClientRect().left
+      popup_elem.style.transform = 'translateX(-19998px)'
+      const farther_left = popup_elem.getBoundingClientRect().left
+      popup_elem.style.transform = 'translateX(-9999px)'
+      return (left - farther_left) / 9999
+    }
+
+    // A word can continue on the next line. Its box and the way to it belong to the first line, which this returns.
+    function placeAtFirstLine(elem, scale) {
+      const line = elem.getClientRects()[0]
+      elem.style.setProperty('--popup-word-height', `${line.height / scale}px`)
+      elem.style.setProperty('--popup-word-width', `${line.width / scale}px`)
+      return line
+    }
+
+    // Moves a box above or below its word sideways into the card. Its arrow stays at the word.
+    function keepPopupInCard(elem, popup_elem, scale) {
+      const is_above = elem.classList.contains('popup-direction-u')
+      const is_below = elem.classList.contains('popup-direction-d')
+      if (!is_above && !is_below) {
+        return
+      }
+
+      let shift = -9999
+      popup_elem.style.transform = `translateX(${shift}px)`
+      // A box wider than the card brings scroll bars, which can move the word, so its place is measured again.
+      for (let pass = 0; pass < 2; pass++) {
+        const word_line = placeAtFirstLine(elem, scale)
+        // A note type with the user's own HTML may have no `.migaku-card`.
+        const card = (elem.closest('.migaku-card') || document.documentElement).getBoundingClientRect()
+        const popup = popup_elem.getBoundingClientRect()
+        // The margin gives way when the box is nearly as wide as the card.
+        const margin = Math.max(0, Math.min(8 * scale, (card.width - popup.width) / 2))
+        const left = Math.max(card.left + margin, Math.min(word_line.left, card.right - margin - popup.width))
+        // The arrow is 20px wide and stays clear of the rounded corners.
+        const arrow_left = Math.max(5, Math.min((word_line.left - left) / scale + 5, popup.width / scale - 25))
+        shift += (left - popup.left) / scale
+        popup_elem.style.transform = `translateX(${shift}px)`
+        popup_elem.style.setProperty('--popup-arrow-left', `${arrow_left}px`)
+      }
+    }
+
+    function choosePopupSide(elem, popup_elem) {
       function isTooHigh() {
         return popup_elem.getBoundingClientRect().top < 0
       }
@@ -962,6 +1014,7 @@
       }
       elem.classList.remove('popup-direction-d')
 
+      popup_elem.style.transform = ''
       elem.classList.add('popup-direction-l')
       if (!isTooLeft()) {
         return

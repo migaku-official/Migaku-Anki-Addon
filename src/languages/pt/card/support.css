@@ -3,7 +3,7 @@
 }
 
 .popup {
-    visibility: hidden;
+    display: none;
     position: absolute;
 
     z-index: 100;
@@ -24,7 +24,7 @@
 }
 
 .popup-active .popup {
-    visibility: visible;
+    display: block;
 }
 
 .popup-direction-u .popup {
@@ -34,7 +34,7 @@
 
 .popup-direction-d .popup {
     left: 0;
-    top: calc(100% + 10px);
+    top: calc(var(--popup-word-height, 100%) + 10px);
 }
 
 .popup-direction-l .popup {
@@ -50,7 +50,7 @@
 .popup-direction-u .popup:after {
     content: " ";
     position: absolute;
-    left: 5px;
+    left: var(--popup-arrow-left, 5px);
     bottom: -10px;
     border-top: 10px solid #e5f9ff;
     border-right: 10px solid transparent;
@@ -66,7 +66,7 @@
 .popup-direction-d .popup:after {
     content: " ";
     position: absolute;
-    left: 5px;
+    left: var(--popup-arrow-left, 5px);
     top: -10px;
     border-top: none;
     border-right: 10px solid transparent;
@@ -113,26 +113,33 @@
 
 
 .popup-hover-box {
-    visibility: hidden;
     position: absolute;
     z-index: 50;
 }
 
-.popup-active .popup-hover-box {
-    visibility: visible;
+/*
+ * Not display: none, because the letters on both sides of it would then move closer until the box opens.
+ * Hidden as well as empty, because the user's own CSS can give every div padding or a border.
+ */
+.word:not(.popup-active) .popup-hover-box {
+    visibility: hidden;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
 }
 
 .popup-direction-u .popup-hover-box {
     left: 0;
     bottom: 100%;
-    width: 100%;
+    width: var(--popup-word-width, 100%);
     height: calc(10px + 5px);
 }
 
 .popup-direction-d .popup-hover-box {
     left: 0;
-    top: 100%;
-    width: 100%;
+    top: var(--popup-word-height, 100%);
+    width: var(--popup-word-width, 100%);
     height: calc(10px + 5px);
 }
 
@@ -158,6 +165,7 @@
 }
 
 .word-pos {
+    white-space: nowrap;
     color: #808080;
     padding-right: 15px;
 }
