@@ -3,6 +3,9 @@ Which ffmpeg build is downloaded for a computer, and that a build which cannot r
 """
 
 import importlib.util
+import os
+import tempfile
+import zipfile
 from pathlib import Path
 
 root = Path(__file__).parents[1]
@@ -118,5 +121,25 @@ assert program_download.cannot_run_message(True) == (
     "Migaku couldn't set up audio conversion on this Mac. Updating macOS should fix this."
 )
 assert program_download.cannot_run_message(False) == "Migaku couldn't set up audio conversion on this computer."
+
+# ffmpeg and ffprobe unpack into the same new folder, and one can create it right after the other found it missing.
+with tempfile.TemporaryDirectory() as base:
+    archive, folder = os.path.join(base, "windows.zip"), os.path.join(base, "MigakuShared")
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("ffprobe.exe", "ffprobe")
+    really_exists = os.path.exists
+
+    def exists_until_the_other_creates_it(path):
+        answer = really_exists(path)
+        if os.path.normpath(path) == folder and not answer:
+            os.mkdir(folder)
+        return answer
+
+    os.path.exists = exists_until_the_other_creates_it
+    try:
+        program_download.unpack(archive, folder)
+    finally:
+        os.path.exists = really_exists
+    assert os.listdir(folder) == ["ffprobe.exe"], os.listdir(folder)
 
 print("program_download_test passed")
