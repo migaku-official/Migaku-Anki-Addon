@@ -13,6 +13,8 @@ from . import util
 from .languages import Languages, Language
 from .note_fields import NOTE_TYPE_MARK_CSS, NOTE_TYPE_PREFIX, append_missing_fields
 
+TEMPLATE_NAME = "Standard"
+
 FIELD_RE = re.compile(
     r"<div class=\"field\" (.*?)>{{(?!#|/|\^|FrontSide|Tags)(.*?)}}</div>|{{(?!#|/|\^|FrontSide|Tags)(.*?)}}"
 )
@@ -113,24 +115,12 @@ def nt_update(nt: NotetypeDict, lang: Language) -> None:
 
         nt["css"] = NOTE_TYPE_MARK_CSS + "\n\n" + css_data
 
-    # Assure standard template
-    template_name = "Standard"
-    template = None
-    template_idx = -1
-
-    for idx, tmpl in enumerate(nt["tmpls"]):
-        if tmpl["name"] == template_name:
-            template = tmpl
-            template_idx = idx
-            break
-
-    if is_base_tmpl and not template:
-        template = nt_mgr.new_template(template_name)
-        nt["tmpls"].append(template)
-        template_idx = len(nt["tmpls"]) - 1
+    if not nt["tmpls"]:
+        nt["tmpls"].append(nt_mgr.new_template(TEMPLATE_NAME))
+    template_idx = migaku_template_index(nt, is_base_tmpl)
 
     # Set template html
-    if template:
+    if template_idx is not None:
         for fmt, html_name in [("qfmt", "front.html"), ("afmt", "back.html")]:
             # The base template is always reset to the default:
             # User may not change it, except for setting Migaku Options which are applied by the nt_set_tmpl_lang call below
@@ -167,6 +157,22 @@ def nt_update(nt: NotetypeDict, lang: Language) -> None:
         target = util.col_media_path(os.path.basename(source))
         if not os.path.exists(target) or not filecmp.cmp(source, target, shallow=False):
             shutil.copy(source, target)
+
+
+def migaku_template_index(nt: NotetypeDict, is_base_tmpl: bool) -> Optional[int]:
+    """
+    Finds the card template the add-on keeps up to date: the one with its name or, after the user renamed it in the
+    add-on's own note type, the one with its scripts. Returns None when the user removed it, since adding a card template changes the schema.
+    """
+    templates = nt["tmpls"]
+    for index, template in enumerate(templates):
+        if template["name"] == TEMPLATE_NAME:
+            return index
+    if is_base_tmpl:
+        for index, template in enumerate(templates):
+            if FORMAT_RE.search(template["qfmt"]):
+                return index
+    return None
 
 
 def nt_get_lang(nt: NotetypeDict) -> Optional[Language]:

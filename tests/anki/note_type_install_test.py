@@ -115,5 +115,36 @@ Path(changed_path).write_bytes(b"an older version")
 note_type_mgr.update_all_installed()
 assert Path(changed_path).read_bytes() == shipped
 
+# A renamed card template is still the add-on's: it gets the current design under the user's name, and none is added.
+template_owner = col.models.by_name("Migaku Korean")
+current_front = template_owner["tmpls"][0]["qfmt"]
+template_owner["tmpls"][0]["name"] = "Mine"
+template_owner["tmpls"][0]["qfmt"] = current_front.replace("{{", "outdated {{", 1)
+col.models.update_dict(template_owner)
+col.db.execute("UPDATE col SET ls = scm")
+note_type_mgr.update_all_installed()
+[template] = col.models.by_name("Migaku Korean")["tmpls"]
+assert template["name"] == "Mine" and template["qfmt"] == current_front, template["name"]
+assert not col.schema_changed()
+
+# With the add-on's template gone, the user's own one stays as it is.
+template_owner = col.models.by_name("Migaku Korean")
+template_owner["tmpls"][0]["qfmt"] = "{{Sentence}}"
+col.models.update_dict(template_owner)
+note_type_mgr.update_all_installed()
+[template] = col.models.by_name("Migaku Korean")["tmpls"]
+assert template["name"] == "Mine" and template["qfmt"] == "{{Sentence}}" and not col.schema_changed()
+
+# In a copy, a card template with a name of the user's own is theirs, also when it still has the add-on's scripts.
+copied = col.models.copy(col.models.by_name("Migaku Korean"))
+copied["tmpls"][0]["name"] = "Mine"
+own_front = current_front.replace("SUPPORT JS STARTS###-->", "SUPPORT JS STARTS###--><!-- old -->")
+assert own_front != current_front
+copied["tmpls"][0]["qfmt"] = own_front
+col.models.update_dict(copied)
+note_type_mgr.update_all_installed()
+[template] = col.models.get(copied["id"])["tmpls"]
+assert template["name"] == "Mine" and template["qfmt"] == own_front
+
 col.close()
 print("note_type_install_test passed")
