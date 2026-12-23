@@ -5,6 +5,7 @@ from . import util
 from . import config
 
 from .tutorial_widgets import TUTORIAL_WIDGETS
+from .user_text import SETUP_TITLE
 
 
 class WelcomeWizard(QWizard):
@@ -15,7 +16,7 @@ class WelcomeWizard(QWizard):
 
         self.setWizardStyle(QWizard.WizardStyle.ModernStyle)
 
-        self.setWindowTitle("Welcome! - Migaku Anki")
+        self.setWindowTitle(SETUP_TITLE)
         self.setWindowIcon(util.default_icon())
 
         self.setMinimumSize(*self.INITIAL_SIZE)

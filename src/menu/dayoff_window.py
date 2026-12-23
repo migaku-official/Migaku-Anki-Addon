@@ -26,6 +26,7 @@ class BalanceSchedulerDayOffWindow(QDialog):
         )
 
         self.list = QListWidget()
+        util.style_list_checkboxes(self.list)
         lyt.addWidget(self.list)
 
         for g in aqt.mw.col.decks.all_config():

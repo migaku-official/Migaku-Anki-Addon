@@ -49,6 +49,7 @@ class AddRemoveSyntaxDialog(QDialog):
         lyt.addWidget(QLabel(text))
 
         self.field_list = QListWidget()
+        util.style_list_checkboxes(self.field_list)
         last_checked = config.get("syntax_fields_last_checked", {})
         for field_name in aqt.mw.col.field_names_for_note_ids(note_ids):
             itm = QListWidgetItem(field_name)

@@ -25,27 +25,27 @@ anki_version = importlib.import_module("addon.anki_version")
 user_text = importlib.import_module("addon.user_text")
 
 assert anki_version.message_for("23.12.1") is None
-assert anki_version.message_for("26.09.5") is None
+assert anki_version.message_for("26.11") is None
 assert anki_version.message_for("25.02.7") is None
 
 assert anki_version.message_for("2.1.66") == (
     "You are using Anki 2.1.66. "
-    "This Migaku add-on is tested with Anki 23.12.1 to 26.09.5, so some features may not work. "
+    "This Migaku add-on is tested with Anki 23.12.1 to 26.11, so some features may not work. "
     "Update Anki to 23.12.1 or newer.\n\n"
     "Hide this message for Anki 2.1.66?"
 ), anki_version.message_for("2.1.66")
 assert anki_version.message_for("23.10.1") == user_text.ANKI_VERSION_OLDER_TEXT.format(version="23.10.1")
 
-assert anki_version.message_for("26.11b1") == (
-    "You are using Anki 26.11b1, "
-    "which is newer than the versions this Migaku add-on is tested with (23.12.1 to 26.09.5). "
+assert anki_version.message_for("26.12b1") == (
+    "You are using Anki 26.12b1, "
+    "which is newer than the versions this Migaku add-on is tested with (23.12.1 to 26.11). "
     "If something in Migaku does not work, check for an add-on update in Tools > Add-ons.\n\n"
-    "Hide this message for Anki 26.11b1?"
-), anki_version.message_for("26.11b1")
+    "Hide this message for Anki 26.12b1?"
+), anki_version.message_for("26.12b1")
 
 assert anki_version.message_for("dev") == (
     "Couldn't tell which Anki version this is. "
-    "Migaku is tested with Anki 23.12.1 to 26.09.5.\n\n"
+    "Migaku is tested with Anki 23.12.1 to 26.11.\n\n"
     "Hide this message?"
 )
 

@@ -66,7 +66,7 @@ jobs:
           - { anki: "23.12.1", python: "3.9", qt: "qt6" }
           - { anki: "25.2.7", python: "3.9", qt: "qt6" }
           - { anki: "25.7.5", python: "3.13", qt: "qt" }
-          - { anki: "26.9.5", python: "3.13", qt: "qt" }
+          - { anki: "26.11", python: "3.13", qt: "qt" }
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
