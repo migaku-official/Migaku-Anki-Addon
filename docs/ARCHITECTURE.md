@@ -130,6 +130,12 @@ addition to its visual changes:
   a mark such as `?` from the Japanese words around it, as older syntax does.
   `remove_syntax` in `src/languages/ja/__init__.py` has the same rule for the text
   of a field, and `tests/fixtures/japanese-syntax.json` tests both.
+- The box of a word opens above or below it, or beside it when neither fits.
+  Above or below, it moves sideways to stay inside the card, 8 px from its edges
+  where that fits, with its arrow at the word. When a word continues on the next
+  line, its box is at the first line. A closed box takes no part in the layout,
+  because an invisible one can still make the page scroll. Opening a box never
+  moves the text.
 
 These behaviors and media references are intentional contract state, not
 accidental cosmetic drift. The approved hashes in

@@ -341,6 +341,7 @@ The card-specific suites are:
 | `tests/card-preview-server.test.js` | Lab shell, preview route, state parameters, and invalid-input responses |
 | `tests/card-hover-layout.test.js` | Browser layout stability, audio-count control behavior, mobile control visibility, native Japanese reading layout, and WebKit fallback markup selection |
 | `tests/card-readings.test.js` | Which text each Japanese reading stands over, which spaces a Japanese card shows, and text staying in place when a reading shows on hover |
+| `tests/card-popup.test.js` | The box of a word staying inside the card, with its arrow at the word, in every language that has one |
 | `tests/inplace-editor-paste.test.js` | Pasting into a field edited on the card, inside and outside a word's brackets |
 
 `run-tests.sh` invokes the same complete npm test command. The pre-push workflow can therefore continue using the repository's shell runner.
