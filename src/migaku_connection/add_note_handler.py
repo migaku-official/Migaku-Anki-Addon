@@ -11,7 +11,7 @@ logger = logging.getLogger("migaku.connection.add_note")
 
 class AddNoteHandler(LimitedBodyHandler):
     """
-    Writes notes Migaku rendered, with their media, into the collection as given, and answers for each note.
+    Writes notes Migaku rendered, with their media, into the collection, and answers for each note.
     """
 
     async def post(self):
