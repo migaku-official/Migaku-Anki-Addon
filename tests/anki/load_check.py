@@ -9,10 +9,12 @@ Run it with the Python of an Anki install from PyPI, for example `pip install "a
 """
 
 import argparse
+import ast
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -25,6 +27,8 @@ LOADED_LINE = "Migaku Anki Addon loaded successfully"
 # A line the root logger would write for the add-on's loggers, such as "INFO:migaku.addon:...".
 ADDON_LOG_LINE = re.compile(r"\b(DEBUG|INFO|WARNING|ERROR|CRITICAL):migaku[.:]")
 TIMEOUT_SECONDS = 180
+# Read from the add-on's source, because importing it needs a running Anki.
+PORTS = ast.literal_eval(re.search(r"^PORTS = (.+)$", (root / "src" / "util.py").read_text(), re.MULTILINE)[1])
 
 CHECKER = '''
 import json
@@ -65,6 +69,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--expect-tested", choices=["true", "false", "any"], required=True)
     expect_tested = parser.parse_args().expect_tested
+
+    if taken := taken_ports():
+        fail(f"a program already listens on port {' and '.join(map(str, taken))}, maybe an open Anki. Close it first")
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from anki.buildinfo import version as anki_version
@@ -125,6 +132,20 @@ def main():
     print(f"load_check passed on Anki {anki_version}")
 
 
+def taken_ports():
+    """
+    The add-on's ports that a program on this computer already listens on. With one taken, the check could read the
+    answer of an Anki that was open before, or the started add-on would listen on another port than the one asked.
+    """
+    taken = []
+    for port in PORTS:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.settimeout(5)
+            if probe.connect_ex(("127.0.0.1", port)) == 0:
+                taken.append(port)
+    return taken
+
+
 def own_instance(name):
     """
     Environment that gives the started Anki a single instance of its own. Anki runs one instance per user and hands a
@@ -135,7 +156,7 @@ def own_instance(name):
     return {key: f"migaku-load-check-{name}" for key in ("ANKI_SINGLE_INSTANCE_KEY", "LOGNAME", "USER", "LNAME", "USERNAME")}
 
 
-def fail(reason, output):
+def fail(reason, output=""):
     print(output[-6000:])
     print(f"load_check failed: {reason}")
     sys.exit(1)
