@@ -3,6 +3,7 @@ from aqt.qt import *
 
 from .settings_widget import SettingsWidget
 from .languages import Languages
+from .browser_choice import BrowserChoice
 from .migaku_connection import ConnectionStatusLabel
 from .global_hotkeys import HotkeyConfigWidget, hotkey_handler
 
@@ -74,7 +75,7 @@ class ExtensionWidget(SettingsWidget):
         self.add_label(user_text.EXTENSION_TEXT.format(url=self.EXTENSION_URL))
 
         self.lyt.addStretch()
-        self.lyt.addWidget(ConnectionStatusLabel(user_text.EXTENSION_NOT_CONNECTED_SHORT))
+        self.lyt.addWidget(BrowserChoice())
 
 
 class GlobalHotkeysWidget(SettingsWidget):

@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import tornado
+from contextlib import contextmanager
 from pathlib import Path
 
 import aqt
@@ -20,6 +21,7 @@ from .review_data_handlers import DecksHandler, NoteTypesHandler, ReviewDaysHand
 from .add_note_handler import AddNoteHandler
 from .existing_notes_handlers import CardNotesHandler, FindNotesHandler, FillNoteHandler, OpenNotesHandler
 from . import sync_status
+from . import browsers
 from . import card_creator_mode
 from .srs_import import (
     SrsCheckHandler,
@@ -57,6 +59,7 @@ def with_connector_msg_callback(func):
             on_error=kwargs.get("on_error"),
             on_timeout=kwargs.get("on_timeout"),
             callback_on_main_thread=kwargs.get("callback_on_main_thread", False),
+            connector=self.connector,
         )
 
         self.msg_handlers[msg_id] = msg_handler
@@ -104,11 +107,14 @@ class MigakuConnection(QObject):
             on_error=None,
             on_timeout=None,
             callback_on_main_thread=False,
+            connector=None,
         ):
             self.on_done = on_done
             self.on_error = on_error
             self.on_timeout = on_timeout
             self.callback_on_main_thread = callback_on_main_thread
+            # The browser the request goes to. When it closes, only its own requests fail.
+            self.connector = connector
 
         def _call(self, func, *args, **kwargs):
             if func:
@@ -130,7 +136,10 @@ class MigakuConnection(QObject):
                 self.error(*args, **kwargs)
 
     connected = pyqtSignal()
+    # The last connected browser closed.
     disconnected = pyqtSignal()
+    # A browser connected, closed or got its name.
+    browsers_changed = pyqtSignal()
 
     handlers = [
         ("/anki-connect", MigakuConnector),
@@ -172,7 +181,7 @@ class MigakuConnection(QObject):
         sync_status.register_hooks()
 
         self.connector_lock = QMutex()
-        self.connector = None
+        self.browsers = browsers.Browsers(saved=config.get(browsers.CONFIG_KEY))
 
         self.msg_id = 0
         self.msg_handlers = {}
@@ -200,32 +209,95 @@ class MigakuConnection(QObject):
             logger.error(f"Failed to start web server: {type(e).__name__}: {e}", exc_info=True)
             raise
 
+    @property
+    def connector(self):
+        """
+        The connection of the browser requests go to, or None. Read while holding `connector_lock`.
+        """
+        browser = self.browsers.in_use()
+        return browser and browser.connector
+
+    def connected_browsers(self):
+        """
+        Every connected browser, and the one requests go to.
+        """
+        with self._locked():
+            return self.browsers.connected(), self.browsers.in_use()
+
+    def use_browser(self, browser) -> None:
+        with self._locked():
+            self.browsers.choose(browser.connector)
+        self._follow_browser_in_use()
+
+    def show_browser(self, browser) -> None:
+        """
+        Opens the Migaku dictionary in this browser, whichever one is in use.
+        """
+        browser.connector.send_data({"msg": "Migaku-Open"})
+
+    @contextmanager
+    def _locked(self):
+        """
+        Holds `connector_lock`. Nothing inside may call `run_on_main`: on the main thread it runs every waiting task at
+        once, and one that needs this lock would freeze Anki.
+        """
+        self.connector_lock.lock()
+        try:
+            yield
+        finally:
+            self.connector_lock.unlock()
+
+    def _follow_browser_in_use(self):
+        """
+        Tells the card creator mode which browser is in use, and keeps the user's choice in the config.
+        """
+        def follow():
+            # Read when it runs, since the user can choose another browser while it waits for the main thread.
+            with self._locked():
+                connector = self.connector
+                saved = self.browsers.saved
+            self.card_creator_mode.on_browser_in_use(connector)
+            if saved != config.get(browsers.CONFIG_KEY):
+                config.set(browsers.CONFIG_KEY, saved, do_write=True)
+
+        aqt.mw.taskman.run_on_main(follow)
+
     def _get_msg_id(self):
         self.msg_id += 1
         return self.msg_id
 
-    def _set_connector(self, connector):
-        self.connector_lock.lock()
-        self.connector = connector
-        logger.info("Browser extension WebSocket connected")
-        aqt.mw.taskman.run_on_main(self.card_creator_mode.on_connected)
+    def _set_connector(self, connector, name=None):
+        with self._locked():
+            self.browsers.add(connector, name)
+            logger.info("Browser extension WebSocket connected")
+        aqt.mw.taskman.run_on_main(lambda: self.card_creator_mode.on_connected(connector))
+        self._follow_browser_in_use()
         self.connected.emit()
-        self.connector_lock.unlock()
+        self.browsers_changed.emit()
 
     def _unset_connector(self, connector):
-        self.connector_lock.lock()
-        # A caller's error callback that raises must not leave the lock held, or the next request freezes Anki.
-        try:
-            if self.connector == connector:
-                self.connector = None
-                logger.info("Browser extension WebSocket disconnected")
-                for msg_handler in self.msg_handlers.values():
-                    msg_handler.error("Browser Extension disconnected.")
-                # Each request has had its answer, so its timeout must not answer it a second time.
-                self.msg_handlers.clear()
-                self.disconnected.emit()
-        finally:
-            self.connector_lock.unlock()
+        with self._locked():
+            self.browsers.remove(connector)
+            logger.info("Browser extension WebSocket disconnected")
+            is_last = self.connector is None
+            lost = [msg_id for msg_id, handler in self.msg_handlers.items() if handler.connector is connector]
+        aqt.mw.taskman.run_on_main(lambda: self.card_creator_mode.on_disconnected(connector))
+        self._follow_browser_in_use()
+        if is_last:
+            self.disconnected.emit()
+        self.browsers_changed.emit()
+        for msg_id in lost:
+            # Taken out just before its answer, so its timeout does not answer it again. A callback that raises ends
+            # this loop, and the requests left are then answered by their timeouts.
+            self.msg_handlers.pop(msg_id).error("Browser Extension disconnected.")
+
+    def _set_browser_name(self, connector, name):
+        if name is None:
+            return
+        with self._locked():
+            self.browsers.rename(connector, name)
+        self._follow_browser_in_use()
+        self.browsers_changed.emit()
 
     def _msg_request_timed_out(self, msg_id):
         self.connector_lock.lock()
@@ -237,10 +309,14 @@ class MigakuConnection(QObject):
         finally:
             self.connector_lock.unlock()
 
-    def _recv_data(self, data):
+    def _recv_data(self, data, connector=None):
+        if data.get("msg") == browsers.MESSAGE:
+            self._set_browser_name(connector, browsers.name_from_message(data.get("data")))
+            return
+
         if data.get("msg") == card_creator_mode.MESSAGE:
             report = data.get("data")
-            aqt.mw.taskman.run_on_main(lambda: self.card_creator_mode.on_report(report))
+            aqt.mw.taskman.run_on_main(lambda: self.card_creator_mode.on_report(connector, report))
             return
 
         if "id" in data and "msg" in data:
@@ -261,8 +337,9 @@ class MigakuConnection(QObject):
 
     def card_creator_uses_migaku_settings(self) -> bool:
         """
-        Whether the browser extension last connected uses Migaku's own Anki settings, so this add-on's settings for
-        where and how its cards go do nothing. False before any extension reported, and for an older one.
+        Whether the extension in the browser Anki uses, or used last, follows Migaku's own Anki settings, so this
+        add-on's settings for where and how its cards go do nothing. False before any extension reported, and for an
+        older one.
         """
         return self.card_creator_mode.uses_migaku_settings()
 
@@ -353,9 +430,8 @@ aqt.mw.migaku_connection = MigakuConnection(aqt.mw)
 
 
 class ConnectionStatusLabel(QLabel):
-    def __init__(self, not_connected_text=user_text.EXTENSION_NOT_CONNECTED):
+    def __init__(self):
         super().__init__()
-        self.not_connected_text = not_connected_text
         self.setWordWrap(True)
         aqt.mw.migaku_connection.connected.connect(self.set_connected)
         aqt.mw.migaku_connection.disconnected.connect(self.set_disconnected)
@@ -372,5 +448,5 @@ class ConnectionStatusLabel(QLabel):
         self.setStyleSheet("color: green")
 
     def set_disconnected(self):
-        self.setText(self.not_connected_text)
+        self.setText(user_text.EXTENSION_NOT_CONNECTED)
         self.setStyleSheet("color: red")
