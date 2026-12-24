@@ -147,12 +147,23 @@ CARD_EMPTY_TOOLTIP = "Couldn't add the card. It's empty."
 
 # The status line on setup pages and dialogs that need the browser extension.
 EXTENSION_CONNECTED = "● Connected to the Migaku extension"
-# The page that lists the steps to connect shows the short one.
+# The page that lists the steps to connect names the browser, when its name is known, and shows the short text below.
+BROWSER_CONNECTED = "● Connected to the Migaku extension in {name}"
+BROWSERS_CONNECTED = "● Connected to the Migaku extension in {count} browsers"
 EXTENSION_NOT_CONNECTED_SHORT = "● Not connected"
 EXTENSION_NOT_CONNECTED = (
     "● Not connected. Open your browser, sign in to the Migaku extension, and choose Anki under Card settings > Send "
     "card to."
 )
+
+# The same page, with two or more browsers connected.
+BROWSERS_TEXT = (
+    "Choose the browser Anki uses for hotkeys, syntax and definitions. You can create cards from all of them.<br>"
+    "Not sure which one is which? Click <b>Show</b> to open the Migaku dictionary in that browser."
+)
+BROWSER_SHOW_BUTTON = "Show"
+BROWSER_UNNAMED = "Browser {number}"
+BROWSER_SAME_NAME = "{name} ({number})"
 
 # Add Migaku Note Type, when no language is chosen.
 NOTE_TYPE_TITLE = "Add Migaku Note Type"

@@ -19,14 +19,24 @@ class Fake:
 
     def __init__(self, stored=None):
         self.stored = stored
-        self.timers = []
-        self.mode = CardCreatorMode(lambda: self.stored, self.write, lambda ms, fn: self.timers.append((ms, fn)))
+        self.timers = {}
+        self.mode = CardCreatorMode(lambda: self.stored, self.write, self.start_timer)
 
     def write(self, mode):
         self.stored = mode
 
-    def fire(self, index=-1):
-        self.timers[index][1]()
+    def start_timer(self, ms, callback):
+        assert ms == WAIT == 10_000
+        self.timers[self.connecting] = callback
+
+    def connect(self, browser, in_use=True):
+        self.connecting = browser
+        self.mode.on_connected(browser)
+        if in_use:
+            self.mode.on_browser_in_use(browser)
+
+    def report(self, browser, uses):
+        self.mode.on_report(browser, {"usesMigakuSettings": uses})
 
 
 # Absent until an extension connects
@@ -37,44 +47,65 @@ assert fake.mode.uses_migaku_settings() is False
 # A report is stored either way
 for uses, expected in ((True, MIGAKU), (False, OLD)):
     fake = Fake()
-    fake.mode.on_connected()
-    fake.mode.on_report({"usesMigakuSettings": uses})
+    fake.connect("a")
+    fake.report("a", uses)
     assert fake.stored == expected, (uses, fake.stored)
     assert fake.mode.uses_migaku_settings() is uses
     # The wait ending after a report changes nothing
-    fake.fire()
+    fake.timers["a"]()
     assert fake.stored == expected
 
 # No report within the wait means an older extension
 fake = Fake(stored=MIGAKU)
-fake.mode.on_connected()
-assert fake.timers[0][0] == WAIT == 10_000
-fake.fire()
+fake.connect("a")
+assert fake.stored == MIGAKU
+fake.timers["a"]()
 assert fake.stored == OLD
 
 # A newer extension's report does not carry over to an older one that connects after it and never reports
 fake = Fake()
-fake.mode.on_connected()
-fake.mode.on_report({"usesMigakuSettings": True})
-fake.mode.on_connected()
-fake.fire()
+fake.connect("a")
+fake.report("a", True)
+fake.connect("b")
+fake.timers["b"]()
 assert fake.stored == OLD
 
 # A report without a true or false is left out
 fake = Fake(stored=OLD)
-fake.mode.on_report({"usesMigakuSettings": "yes"})
-fake.mode.on_report({})
-fake.mode.on_report(None)
+fake.connect("a")
+fake.report("a", "yes")
+fake.mode.on_report("a", {})
+fake.mode.on_report("a", None)
 assert fake.stored == OLD
 
 # The wait of an earlier connection says nothing about a later one that has not reported yet
 fake = Fake(stored=MIGAKU)
-fake.mode.on_connected()
-fake.mode.on_connected()
-fake.fire(0)
+fake.connect("a")
+fake.connect("b")
+fake.timers["a"]()
 assert fake.stored == MIGAKU
-fake.fire(1)
+fake.timers["b"]()
 assert fake.stored == OLD
+
+# With several browsers the one in use counts, and its mode is known at once when the user switches to it
+fake = Fake()
+fake.connect("a")
+fake.report("a", True)
+fake.connect("b", in_use=False)
+fake.report("b", False)
+assert fake.stored == MIGAKU
+fake.mode.on_browser_in_use("b")
+assert fake.stored == OLD
+fake.report("a", True)
+assert fake.stored == OLD
+
+# The mode stays when the last browser closes, also when its wait was still running
+fake = Fake(stored=MIGAKU)
+fake.connect("a")
+fake.mode.on_disconnected("a")
+fake.timers["a"]()
+fake.mode.on_browser_in_use(None)
+assert fake.stored == MIGAKU
 
 # A stored value this add-on does not know reads as none
 fake = Fake(stored="something-new")

@@ -71,7 +71,11 @@ installed = set()
 aqt.mw = QWidget()
 aqt.mw.pm = types.SimpleNamespace(get_widget_style=lambda: WidgetStyle.ANKI)
 aqt.mw.addonManager = AddonManager()
-aqt.mw.migaku_connection = types.SimpleNamespace(card_creator_uses_migaku_settings=lambda: False)
+aqt.mw.migaku_connection = types.SimpleNamespace(
+    card_creator_uses_migaku_settings=lambda: False,
+    connected_browsers=lambda: ([], None),
+    browsers_changed=types.SimpleNamespace(connect=lambda slot: None),
+)
 aqt.mw.col = Collection(str(folder / "collection.anki2"))
 aqt.mw.col.decks.id("Other deck")
 aqt.mw.col.decks.add_config("Other group")

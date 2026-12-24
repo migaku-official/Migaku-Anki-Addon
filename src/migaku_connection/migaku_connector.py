@@ -3,6 +3,7 @@ import logging
 import tornado.ioloop
 import tornado.websocket
 
+from . import browsers
 from .migaku_http_handler import refuse_unless_allowed
 
 logger = logging.getLogger("migaku.connection.websocket")
@@ -16,7 +17,8 @@ class MigakuConnector(tornado.websocket.WebSocketHandler):
         self.io_loop = tornado.ioloop.IOLoop.current()
         self.connection = self.application.settings["connection"]
         logger.info(f"WebSocket connection opened from {self.request.remote_ip}")
-        self.connection._set_connector(self)
+        name = browsers.name_from_user_agent(self.request.headers.get("User-Agent", ""))
+        self.connection._set_connector(self, name)
 
     def on_close(self):
         logger.info("WebSocket connection closed")
@@ -35,7 +37,7 @@ class MigakuConnector(tornado.websocket.WebSocketHandler):
             if self.DEBUG:
                 print("<<<", data)
             logger.debug(f"Received message: {data.get('msg', 'unknown')}")
-            self.connection._recv_data(data)
+            self.connection._recv_data(data, self)
         except json.JSONDecodeError as e:
             logger.error(f"Failed to decode WebSocket message: {e}")
         except Exception as e:
