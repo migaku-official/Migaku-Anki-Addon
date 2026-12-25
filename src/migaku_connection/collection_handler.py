@@ -39,14 +39,32 @@ class CollectionHandler(MigakuHTTPHandler):
         self.finish({"error": reason})
 
 
+class OpenCollectionHandler(CollectionHandler):
+    """
+    For routes that read `aqt.mw.col` themselves. A request that fails because no collection is open, or because it was
+    closed meanwhile, is answered 503 instead of 500.
+    A sync is waited for instead of refused, since the clients of these routes go on without what was refused.
+    """
+
+    def write_error(self, status_code, **kwargs):
+        if status_code == 500 and is_collection_closed():
+            self.refuse(CLOSED)
+        else:
+            super().write_error(status_code, **kwargs)
+
+
+def is_collection_closed():
+    # A full sync leaves the collection object in place with its database closed.
+    col = aqt.mw.col
+    return col is None or col.db is None
+
+
 def run_unless_busy(work):
     if sync_status.syncing:
         return SYNCING
-    col = aqt.mw.col
-    # A full sync leaves the collection object in place with its database closed.
-    if col is None or col.db is None:
+    if is_collection_closed():
         return CLOSED
-    return work(col)
+    return work(aqt.mw.col)
 
 
 def announce_changes(changes):

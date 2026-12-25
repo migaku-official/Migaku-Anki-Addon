@@ -9,12 +9,13 @@ import aqt
 from anki.consts import QUEUE_TYPE_SUSPENDED
 from anki.decks import DEFAULT_DECK_ID
 
+from .collection_handler import OpenCollectionHandler
 from .migaku_http_handler import MigakuHTTPHandler
 from .. import util
 from ..review_picks import HOME_DECK_SQL
 
 from . import srs_util
-from .srs_util import handle_card, nt_migaku_lang
+from .srs_util import handle_card, is_remote, nt_migaku_lang
 
 
 def cards_of_deck(col, deck_id):
@@ -36,14 +37,9 @@ class SrsCheckHandler(MigakuHTTPHandler):
         )
 
 
-class SrsImportInfoHandler(MigakuHTTPHandler):
+class SrsImportInfoHandler(OpenCollectionHandler):
     def get(self):
         col = aqt.mw.col
-        if col is None:
-            self.clear()
-            self.set_status(503)
-            self.finish("Collection not loaded")
-            return
 
         # Only on request, since released versions of Migaku fail on a field they do not know
         with_suspended_counts = self.get_query_argument("withSuspendedCounts", "") == "1"
@@ -122,7 +118,7 @@ class SrsImportInfoHandler(MigakuHTTPHandler):
         self.write({"decks": decks})
 
 
-class SrsSampleCardHandler(MigakuHTTPHandler):
+class SrsSampleCardHandler(OpenCollectionHandler):
     last_cid = None
 
     SRC_RE = re.compile(r"src=\"(.*?)\"")
@@ -192,19 +188,19 @@ class SrsSampleCardHandler(MigakuHTTPHandler):
     def fix_src(self, string):
         def repl_src(match):
             src = match.group(1)
-            if not src.startswith("http"):
+            if not is_remote(src):
                 src = aqt.mw.serverURL() + src
             return f'src="{src}"'
 
         def repl_url1(match):
             src = match.group(1)
-            if not src.startswith("http"):
+            if not is_remote(src):
                 src = aqt.mw.serverURL() + src
             return f'url("{src}")'
 
         def repl_url2(match):
             src = match.group(1)
-            if not src.startswith("http"):
+            if not is_remote(src):
                 src = aqt.mw.serverURL() + src
             return f"url({src})"
 
@@ -214,13 +210,6 @@ class SrsSampleCardHandler(MigakuHTTPHandler):
         return string
 
     async def post(self):
-        col = aqt.mw.col
-        if col is None:
-            self.clear()
-            self.set_status(503)
-            self.finish("Collection not loaded")
-            return
-
         data = json.loads(self.request.body)
 
         deckId = int(data["deckId"])
@@ -288,7 +277,7 @@ class SrsSampleCardHandler(MigakuHTTPHandler):
         )
 
 
-class SrsImportHandler(MigakuHTTPHandler):
+class SrsImportHandler(OpenCollectionHandler):
     async def post(self):
         data = json.loads(self.request.body)
 

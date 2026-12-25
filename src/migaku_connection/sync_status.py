@@ -3,7 +3,8 @@ Tracks whether Anki is syncing with AnkiWeb.
 
 A normal sync holds the collection for its whole run, so a read on the main thread would freeze Anki,
 its sync dialog included, until the sync ends. A full sync closes the collection. Routes that read the
-collection check this first and answer at once instead of waiting.
+collection check this first and answer at once instead of waiting. Those of the import into Migaku wait, see
+OpenCollectionHandler.
 """
 
 import aqt

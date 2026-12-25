@@ -25,6 +25,7 @@
 - Note types: the add-on now asks before it adds back a field you deleted
 - Import to Migaku: fixed due dates that were a day off if your day in Anki doesn't start at 4am
 - Import to Migaku: suspended cards no longer count towards the free trial limit
+- Import to Migaku: fixed cards being left out when their picture or audio could no longer be downloaded
 - First start: fixed "Downloading ffprobe failed" showing on new computers
 - Connection: works when another program uses the add-on's port. This also needs the next browser extension update
 - Dark mode: empty checkboxes are visible now

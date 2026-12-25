@@ -1,26 +1,21 @@
+import hashlib
 import os
-import uuid
 import re
-import ssl
-import urllib3
 import requests
 import time
 import urllib.parse
-import subprocess
 from threading import Lock
 from concurrent.futures import ThreadPoolExecutor
 import tornado.ioloop
-import shutil
 
 import aqt
-from anki.utils import is_mac
 
 from .. import note_type_mgr
 from ..note_fields import ADDED_FIELDS
 from ..languages import Languages
 from ..migaku_day import migaku_days_until
 from ..review_data import CARD_TYPES
-from ..util import temporary_workspace, tmp_path
+from ..util import temporary_workspace
 
 # supports both src="" and src=''
 IMG_RE = re.compile(r"<img (.*?)src=(?:\"|')(.*?)(?:\"|')(.*?)>", re.IGNORECASE)
@@ -124,103 +119,108 @@ upload_host = "https://file-sync-worker-api.migaku.com/data/SRSMEDIA"
 upload_num_threads = 25
 upload_data_size = 0
 
-# THe bundled version of requests on macOS causes issues with SSL :/
-ssl_verify = False
-ssl_warnings_disabled = False
-
-use_curl = None
-curl_path = None
+first_timeout = 10
 
 
-def request_retry(method, url, **kwargs):
-    global ssl_warnings_disabled
-
-    if not ssl_verify and not ssl_warnings_disabled:
-        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-        ssl_warnings_disabled = True
-
+def request_retry(method, url, max_retries=5, retry_on=requests.exceptions.Timeout, **kwargs):
+    """
+    The answer to a request, which is asked again after a failure in `retry_on` or an error of the server.
+    A failure on the last try is raised, and any other failure at once.
+    """
     sleep_time = 0.25
-    timeout_time = 10
-
-    max_retries = kwargs.pop("max_retries", 5)
+    timeout_time = first_timeout
 
     for i in range(max_retries):
+        is_last_try = i == max_retries - 1
         try:
-            r = requests.request(
-                method=method,
-                url=url,
-                timeout=timeout_time,
-                verify=ssl.CERT_NONE if not ssl_verify else None,
-                **kwargs,
-            )
-        except requests.exceptions.Timeout:
-            print(f"Request timeout ({i+1}): {method} {url}")
-            time.sleep(sleep_time)
-            sleep_time *= 2
+            r = requests.request(method=method, url=url, timeout=timeout_time, **kwargs)
+        except retry_on as e:
+            print(f"Request failed ({i+1}): {method} {url} -> {e}")
+            if is_last_try:
+                raise
             timeout_time *= 1.5
-            continue
+        else:
+            if r.ok:
+                return r
 
-        if r.ok:
-            return r
+            # no point in retrying on client errors
+            if r.status_code >= 400 and r.status_code < 500:
+                print(f"Request failed (client error): {method} {url} -> {r.status_code}")
+                return r
 
-        # no point in retrying on client errors
-        if r.status_code >= 400 and r.status_code < 500:
-            print(f"Request failed (client error): {method} {url} -> {r.status_code}")
-            return r
+            print(f"Request failed ({i+1}): {method} {url} -> {r.status_code}")
+            if is_last_try:
+                return r
 
-        print(f"Request failed ({i+1}): {method} {url} -> {r.status_code}")
         time.sleep(sleep_time)
         sleep_time *= 2
 
-    return r
+
+def is_remote(fname):
+    return fname.startswith(("http://", "https://"))
 
 
-def put_with_curl(url, data):
-    tmp = tmp_path(uuid.uuid4().hex)
+def download_remote_media(url):
+    """
+    The content of a file a card links to on another website, or None when it can't be fetched for whatever reason.
+    A website that is gone must not keep the card from being imported.
+    """
+    try:
+        r = request_retry("GET", url, max_retries=2, retry_on=requests.exceptions.RequestException)
+    # Some addresses fail in the parser below requests, with errors that are not its own
+    except Exception as e:
+        print(f"Request failed: GET {url} -> {e}")
+        return None
+    return r.content if r.ok else None
 
-    with open(tmp, "wb") as f:
-        f.write(data)
 
-    cmd = [curl_path, "-X", "PUT", "-T", tmp, url]
-    r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def remote_media_name(url):
+    """
+    The name for a file from another website: the last part of its address, or a made up one when that is empty or too
+    long for a file name.
+    """
+    name = os.path.basename(urllib.parse.urlparse(url).path)
+    if name and len(name) <= MAX_NAME_LENGTH:
+        return name
+    return hashlib.sha1(url.encode()).hexdigest()
 
-    os.remove(tmp)
 
-    return r.returncode
+MAX_NAME_LENGTH = 200
+SAFE_ENDING_RE = re.compile(r"\.[a-zA-Z0-9]{1,10}$")
+
+
+def without_remote_media(pattern, src_group, text):
+    """
+    A field without the pictures or sounds it links to on other websites, for when none of them could be fetched.
+    It is empty when only markup is left, such as the line break between two pictures.
+    """
+    left = pattern.sub(lambda tag: "" if is_remote(tag[src_group]) else tag[0], text)
+    if left == text or re.sub(r"<[^>]*>", "", left).strip():
+        return left.strip()
+    return ""
 
 
 def _upload_media_single_attempt(fname, user_token, is_audio=False):
-    global curl_path
-    global use_curl
-
-    if use_curl is None:
-        use_curl = False
-        if is_mac:
-            curl_path = shutil.which("curl")
-            if curl_path:
-                use_curl = True
-
     headers = {"Authorization": f"Bearer {user_token}"}
 
-    if fname.startswith("http"):
-        r = request_retry("GET", fname, max_retries=2)
-        if not r.ok:
-            # ignore remote media that doesn't download correctly
+    if is_remote(fname):
+        data = download_remote_media(fname)
+        if data is None:
             return None
-        data = r.content
-        url = urllib.parse.urlparse(fname)
-        fname = os.path.basename(url.path)
+        fname = remote_media_name(fname)
     else:
         media_dir = aqt.mw.col.media.dir()
         path = os.path.join(media_dir, fname)
-        if not os.path.exists(path):
+        if not os.path.isfile(path):
             # ignore missing media
             return None
         with open(path, "rb") as file:
             data = file.read()
 
     with temporary_workspace() as workspace:
-        in_path = os.path.join(workspace, os.path.basename(fname))
+        # Not under the file's own name, which this computer may not allow. The ending helps ffmpeg to read it.
+        ending = SAFE_ENDING_RE.search(fname)
+        in_path = os.path.join(workspace, "source" + (ending[0] if ending else ""))
         with open(in_path, "wb") as file:
             file.write(data)
 
@@ -231,7 +231,7 @@ def _upload_media_single_attempt(fname, user_token, is_audio=False):
                     data = file.read()
             elif is_audio:
                 fname = os.path.splitext(fname)[0] + ".m4a"
-                out_path = os.path.join(workspace, os.path.basename(fname))
+                out_path = os.path.join(workspace, "converted.m4a")
                 # The arguments to ffmpeg are the same as in MM
                 r = aqt.mw.migaku_connection.ffmpeg.call(
                     "-y",
@@ -252,7 +252,7 @@ def _upload_media_single_attempt(fname, user_token, is_audio=False):
             else:
                 # We assume that if something is not audio, it is a picture
                 fname = os.path.splitext(fname)[0] + ".webp"
-                out_path = os.path.join(workspace, os.path.basename(fname))
+                out_path = os.path.join(workspace, "converted.webp")
 
                 # The arguments to ffmpeg are the same as in MM
                 r = aqt.mw.migaku_connection.ffmpeg.call(
@@ -530,8 +530,9 @@ async def handle_card(
                     hashes.append(aqt.mw.serverURL() + src)
                 else:
                     if gather_media is None:
-                        hash_ = media_cache.get(src)
-                        if hash_ is None:
+                        if src in media_cache:
+                            hash_ = media_cache[src]
+                        else:
                             hash_ = await upload_media(src, user_token)
                         if hash_:
                             hashes.append(hash_)
@@ -539,6 +540,8 @@ async def handle_card(
                         gather_media.add((src, False))
             if hashes:
                 data[i] = "|".join(hashes)
+            else:
+                data[i] = without_remote_media(IMG_RE, 2, data[i])
 
         elif field["type"].startswith("AUDIO"):
             hashes = []
@@ -549,8 +552,9 @@ async def handle_card(
                     hashes.append(aqt.mw.serverURL() + src)
                 else:
                     if gather_media is None:
-                        hash_ = media_cache.get(src)
-                        if hash_ is None:
+                        if src in media_cache:
+                            hash_ = media_cache[src]
+                        else:
                             hash_ = await upload_media(src, user_token, is_audio=True)
                         if hash_:
                             hashes.append(hash_)
@@ -558,6 +562,8 @@ async def handle_card(
                         gather_media.add((src, True))
             if hashes:
                 data[i] = "|".join(hashes)
+            else:
+                data[i] = without_remote_media(SOUND_RE, 1, data[i])
 
         elif field["type"] == "SYNTAX":
             if data[i].strip() and not "[" in data[i]:
