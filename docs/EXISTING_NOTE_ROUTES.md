@@ -12,7 +12,7 @@ Migaku's core decides which notes match a word: it sends an Anki search and chec
 
 - `search` is any search Anki's own search bar takes. An empty one would find every note, so it is refused.
 - `limit` runs from 1 to 100, and is 20 when left out.
-- A request over 64 KB answers 413 `too_large` with `maxBytes`. With a `Content-Length` it is refused before the body is read.
+- A request over 50 MB answers 413 `too_large` with `maxBytes` before its body is read.
 
 ```json
 {

@@ -172,21 +172,6 @@ tricky_other_field["Other"] = "x"
 col.add_note(tricky_other_field, mined)
 
 
-async def post_chunked(path, body):
-    """
-    Sends the body in chunks with no Content-Length, so its size is only known once it has arrived.
-    """
-    payload = json.dumps(body).encode()
-
-    async def produce(write):
-        for start in range(0, len(payload), 1000):
-            await write(payload[start : start + 1000])
-
-    request = tornado.httpclient.HTTPRequest(f"http://127.0.0.1:{port}{path}", method="POST", body_producer=produce)
-    response = await tornado.httpclient.AsyncHTTPClient().fetch(request, raise_error=False)
-    return response.code, json.loads(response.body)
-
-
 async def post(path, body, headers=None):
     """
     The status and the answer, which is JSON unless the request guard refused the request.
@@ -241,13 +226,11 @@ async def check_find():
         ]
     }, body
 
-    # A search request is small, and a larger body is refused before it is read.
-    code, body = await post("/anki-find-notes", {"search": "x" * (64 * 1024)})
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 64 * 1024}, (code, body)
-
-    # A body sent in chunks declares no size, and is refused once it has arrived.
-    code, body = await post_chunked("/anki-find-notes", {"search": "x" * (64 * 1024)})
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 64 * 1024}, (code, body)
+    # A body over the limit is refused from its declared size.
+    limited_body.MAX_REQUEST_BYTES = 64
+    code, body = await post("/anki-find-notes", {"search": "x" * 64})
+    limited_body.MAX_REQUEST_BYTES = 50 * 1024 * 1024
+    assert code == 413 and body == {"error": "too_large", "maxBytes": 64}, (code, body)
 
     # A card in a deck that is gone lists no deck for it.
     lost = add(japanese, mined, 1_700_000_010, Sentence="s", Target_Word="学ぶ")
@@ -395,12 +378,12 @@ async def check_read_failure():
     assert code == 500 and body == {"error": "read_failed"}, (code, body)
 
     # A failure outside the search, which only Tornado catches, answers the same code.
-    within_limit = handlers.FindNotesHandler.body_within_limit
-    handlers.FindNotesHandler.body_within_limit = lambda self: (_ for _ in ()).throw(RuntimeError("unforeseen"))
+    whole_body = handlers.FindNotesHandler.whole_body
+    handlers.FindNotesHandler.whole_body = lambda self: (_ for _ in ()).throw(RuntimeError("unforeseen"))
     try:
         code, body = await post("/anki-find-notes", {"search": SEARCH})
     finally:
-        handlers.FindNotesHandler.body_within_limit = within_limit
+        handlers.FindNotesHandler.whole_body = whole_body
     assert code == 500 and body == {"error": "read_failed"}, (code, body)
 
 

@@ -10,10 +10,6 @@ from .limited_body import LimitedBodyHandler
 logger = logging.getLogger("migaku.connection.existing_notes")
 
 
-# A search request holds a search and a limit, so anything larger is not one.
-MAX_SEARCH_BYTES = 64 * 1024
-
-
 class FindNotesHandler(LimitedBodyHandler):
     """
     Answers the notes an Anki search finds, for Migaku to tell the user a word already has a note.
@@ -21,15 +17,9 @@ class FindNotesHandler(LimitedBodyHandler):
 
     failure_code = "read_failed"
 
-    def max_bytes(self):
-        return MAX_SEARCH_BYTES
-
     async def post(self):
-        body = self.body_within_limit()
-        if body is None:
-            return
         try:
-            request = existing_notes.parse_find_request(body)
+            request = existing_notes.parse_find_request(self.whole_body())
             await self.use_collection(lambda col: existing_notes.find_notes(col, **request))
         except RequestError as error:
             self.set_status(error.status)
@@ -48,11 +38,8 @@ class OpenNotesHandler(LimitedBodyHandler):
     failure_code = "open_failed"
 
     async def post(self):
-        body = self.body_within_limit()
-        if body is None:
-            return
         try:
-            note_ids = existing_notes.parse_open_request(body)
+            note_ids = existing_notes.parse_open_request(self.whole_body())
             await self.use_collection(lambda col: open_in_browser(col, note_ids))
         except RequestError as error:
             self.set_status(error.status)

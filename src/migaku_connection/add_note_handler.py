@@ -14,11 +14,8 @@ class AddNoteHandler(LimitedBodyHandler):
     """
 
     async def post(self):
-        body = self.body_within_limit()
-        if body is None:
-            return
         try:
-            notes = add_note.parse_request(body)
+            notes = add_note.parse_request(self.whole_body())
         except RequestError as error:
             self.set_status(error.status)
             self.finish(error.answer())

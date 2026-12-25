@@ -98,7 +98,7 @@ Every error answers `{"error": "<code>"}` with the details below, and the client
 | Status | Code | Details | When |
 |---|---|---|---|
 | 400 | `invalid_request` | `part`, and `fileName` for a media file | The request cannot be read: `part` names the piece, such as `notes[3].media.data` or `notes[0].schedule.queue`. |
-| 413 | `too_large` | `maxBytes` or `maxNotes` | The request is over 50 MB or 100 notes. With a `Content-Length` it is refused before the body is read. |
+| 413 | `too_large` | `maxBytes` or `maxNotes` | The request is over 50 MB, which is refused before the body is read, or over 100 notes. |
 | 503 | `anki_busy` | `Retry-After` header | Anki is syncing, as for the word status routes. |
 | 503 | `collection_closed` | `Retry-After` header | No collection is open. |
 
