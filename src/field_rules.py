@@ -1,6 +1,6 @@
 """
 The rules of the add-on's Field Settings page: line breaks replaced in sentence fields, and text substitutions in the
-fields the user names. `/anki-add-note` and `/create` apply them to a new card. `/receive` does not.
+fields the user names. `/anki-add-note` applies them to a new card. `/receive` does not.
 """
 
 import logging
@@ -16,7 +16,7 @@ LINE_BREAK = r"<br\s*/?>|</p>\s*<p>"
 KEEPS_LINE_BREAKS = ("example", "audio")
 
 
-def apply_field_rules(text, field_name, accepts=lambda changed: True):
+def apply_field_rules(text, field_name, accepts):
     """
     The text of the field `field_name` with the user's rules applied: line breaks first, then each substitution naming
     the field, in the user's order.

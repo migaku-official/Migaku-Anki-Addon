@@ -58,7 +58,7 @@ There is one result for each note, in order: the note's answer, or an error for 
 
 ## Field Settings
 
-The add-on's Field Settings page has two kinds of rules: replacing line breaks, which are `<br>` or the place where one `<p>` ends and the next starts, in every field with "sentence" in its name except those for examples and audio, and regular expression substitutions in the fields the user names. They run on each note without a `schedule`, before its media and empty fields are checked. `src/field_rules.py` holds them for this route and for `/create`. `/receive` does not apply them.
+The add-on's Field Settings page has two kinds of rules: replacing line breaks, which are `<br>` or the place where one `<p>` ends and the next starts, in every field with "sentence" in its name except those for examples and audio, and regular expression substitutions in the fields the user names. They run on each note without a `schedule`, before its media and empty fields are checked. `src/field_rules.py` holds them. `/receive` does not apply them.
 
 - The rules change what the request carries and never what is already in Anki, so sending a card again does not run them on its note a second time.
 - A rule that cannot run, such as one with a broken pattern, is left out and logged, and the card is written without it.

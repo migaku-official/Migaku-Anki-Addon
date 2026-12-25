@@ -111,7 +111,7 @@ def handle_inplace_edit(reviewer: Reviewer, message: str):
             reviewer.card.load()
 
             if should_reload or config.get("inplace_editor_always_reload", False):
-                reviewer_reshow(reviewer, mute=True, reload_card=False)
+                reviewer_reshow(reviewer)
 
     def set_content(new_field_content, checkpoint_name=None):
         if field_name == "Tags":
@@ -200,20 +200,16 @@ def handle_js_message(
 aqt.gui_hooks.webview_did_receive_js_message.append(handle_js_message)
 
 
-def reviewer_reshow(reviewer: Reviewer, mute=False, reload_card=True) -> None:
+def reviewer_reshow(reviewer: Reviewer) -> None:
     if reviewer.mw.state != "review":
         return
 
-    if reviewer.card and reload_card:
-        reviewer.card.load()
-
-    elif reviewer.state == "question":
+    if reviewer.state == "question":
         reviewer._showQuestion()
     if reviewer.state == "answer":
         reviewer._showAnswer()
 
-    if mute:
-        av_player.stop_and_clear_queue()
+    av_player.stop_and_clear_queue()
 
 
 # Copied from aqt.editor.Editor and aqt.editor.EditorWebView with minimal changes
