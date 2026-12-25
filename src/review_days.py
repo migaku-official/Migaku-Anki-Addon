@@ -11,7 +11,7 @@ from anki.collection import Collection
 
 from .request_error import invalid, json_object
 from .review_data import MAX_SQLITE_INTEGER, STUDIED_IN_WINDOW_SQL
-from .review_picks import MAX_PICKS, PickLookup, are_pick_tags, find_picks, have_too_many_tags
+from .review_picks import MAX_PICKS, PickLookup, find_picks
 
 # UTC offsets are whole quarter hours, so a quarter hour of real time falls on one local date in any time zone. Since
 # 2000 the only exceptions in the time zone database are a few past clock changes at one minute after midnight.
@@ -90,7 +90,8 @@ def parse_review_days_request(body):
     for index, pick in enumerate(picks):
         if not isinstance(pick, dict):
             raise invalid(f"picks[{index}]")
-        if not are_pick_tags(pick.get("tags", [])):
+        tags = pick.get("tags", [])
+        if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
             raise invalid(f"picks[{index}].tags")
 
     picks = [
@@ -101,8 +102,6 @@ def parse_review_days_request(body):
         }
         for index, pick in enumerate(picks)
     ]
-    if have_too_many_tags(picks):
-        raise invalid("picks")
 
     return {
         "since": since,

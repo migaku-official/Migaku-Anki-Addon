@@ -6,7 +6,6 @@ them. It can also name tags its notes must have. The word status and study days 
 marked from a review and the day of that review always come from the same cards.
 """
 
-import re
 from collections import defaultdict
 
 from anki.collection import Collection
@@ -14,14 +13,6 @@ from anki.collection import Collection
 from .card_tag import CARD_TAG_PATTERN
 
 MAX_PICKS = 500
-MAX_PICK_TAGS = 10
-# How many tags the picks of one request can name together, a list several picks share counted once. Each is compared
-# with the tags of every card a run looks at, so a request with hundreds of them would hold Anki for many seconds.
-MAX_REQUEST_TAGS = 20
-MAX_TAG_LENGTH = 200
-
-# Anki stores a note's tags between spaces, and SQLite reads neither a NUL nor half of a surrogate pair as written.
-NOT_IN_A_TAG = re.compile(r"[\s\0\ud800-\udfff]")
 
 # A card sitting in a filtered deck belongs to its home deck, because that is the deck the user picked.
 HOME_DECK_SQL = "CASE WHEN c.odid != 0 THEN c.odid ELSE c.did END"
@@ -135,22 +126,3 @@ def _rows_sql(rows, columns):
 
 def _escape_like(text):
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
-def are_pick_tags(tags):
-    """
-    Whether `tags` is a list a pick can name: whole tags without whitespace, at most MAX_PICK_TAGS of them.
-    """
-    return (
-        isinstance(tags, list)
-        and len(tags) <= MAX_PICK_TAGS
-        and all(isinstance(tag, str) and _is_pick_tag(tag) for tag in tags)
-    )
-
-
-def _is_pick_tag(tag):
-    return 0 < len(tag) <= MAX_TAG_LENGTH and not NOT_IN_A_TAG.search(tag)
-
-
-def have_too_many_tags(picks):
-    return sum(len(tags) for tags in {frozenset(pick["tags"]) for pick in picks}) > MAX_REQUEST_TAGS

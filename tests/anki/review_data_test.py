@@ -402,12 +402,7 @@ while True:
 assert paged == together["cards"], paged
 
 # The largest request SQLite has to take.
-full = [
-    pick_of(None, basic, tags=["x" * (review_picks.MAX_TAG_LENGTH - 2) + f"{index:02}"])
-    for index in range(review_picks.MAX_REQUEST_TAGS)
-]
-full += [pick_of(col.decks.id(f"Many::{index}"), basic) for index in range(review_picks.MAX_PICKS - len(full) - 1)]
-assert not review_picks.have_too_many_tags([*full, anywhere])
+full = [pick_of(col.decks.id(f"Many::{index}"), basic) for index in range(review_picks.MAX_PICKS - 1)]
 together = read_tagged([*full, anywhere])
 assert card_ids(together) == [japanese, elsewhere, spanish, crammed] and not together["missingPicks"], together
 assert {tuple(card["picks"]) for card in together["cards"]} == {(review_picks.MAX_PICKS - 1,)}, together
@@ -461,17 +456,8 @@ assert refused(picks=[{"deckId": 1, "noteTypeId": 2}])
 assert refused(picks=[{"deckId": 1, "noteTypeId": 2, "fieldNames": [3]}])
 assert refused(picks=[{"deckId": "1", "noteTypeId": 2, "fieldNames": []}])
 assert refused(picks=[{"deckId": 2**63, "noteTypeId": 2, "fieldNames": []}])
-assert not refused(picks=[{**valid["picks"][0], "tags": ["a" * review_picks.MAX_TAG_LENGTH] * review_picks.MAX_PICK_TAGS}])
-for tags in (None, "Migaku::ja", [1], [""], ["two words"], [" ja"], ["ja"] * (review_picks.MAX_PICK_TAGS + 1)):
+for tags in (None, "Migaku::ja", [1]):
     assert refused(picks=[{**valid["picks"][0], "tags": tags}]), tags
-# SQLite ends a pattern at a NUL, cannot take half of a character pair, and refuses a very long pattern.
-for tag in ("\0", "\ud800", "a" * (review_picks.MAX_TAG_LENGTH + 1)):
-    assert refused(picks=[{**valid["picks"][0], "tags": [tag]}]), ascii(tag[:10])
-different = [{**valid["picks"][0], "tags": [str(index)]} for index in range(review_picks.MAX_REQUEST_TAGS + 1)]
-assert refused(picks=different) and not refused(picks=different[1:] * 2)
-# Picks that share a list of tags count it once, in a deck or without one, and in any order.
-shared = [{**pick, "deckId": deck, "tags": tags} for pick in different[1:3] for deck in (1, None) for tags in (list("abcdefghij"), list("jihgfedcba"))]
-assert not refused(picks=[*shared, {**pick, "tags": list("klmnopqrst")}])
 
 # A card a damaged collection keeps in deck 0 is in a pick without a deck once.
 home = col.db.scalar("SELECT did FROM cards WHERE id = ?", japanese)

@@ -39,7 +39,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 - Both ids name a deck and a note type in the `?all=true` listing, the one a card creator asks for. Without it the listing can leave out the deck, if it holds no cards, or the note type, if it has no notes.
 - An id in the add-on's config beyond Anki's 64-bit range, which only editing the config by hand can put there, fails the whole listing.
 - With `?all=true`, for choosing where a new card goes, the listing also has every other deck a note can be added to, with `cardCount` 0 and no `noteTypeCounts`, and every note type. Filtered decks are never listed, since they hold no notes of their own.
-- With `?tag=Migaku::language::ja`, each deck also has `taggedCardCount`: how many of its cards are from Migaku's own notes that carry this tag, 0 included. They are the cards a [pick without a `deckId`](#reading-reviewed-cards) naming the tag covers, for every note type together, a card in a filtered deck counted in its home deck. A tag a pick could not name gets a 400 with `{"error": "invalid_request", "part": "tag"}`. An add-on that does not know the parameter leaves `taggedCardCount` out.
+- With `?tag=Migaku::language::ja`, each deck also has `taggedCardCount`: how many of its cards are from Migaku's own notes that carry this tag, 0 included. They are the cards a [pick without a `deckId`](#reading-reviewed-cards) naming the tag covers, for every note type together, a card in a filtered deck counted in its home deck. An add-on that does not know the parameter leaves `taggedCardCount` out.
 
 ## Reading reviewed cards
 
@@ -82,7 +82,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 
 - A pick with a `deckId` matches cards by deck (or home deck) and note type. Subdecks are not included.
 - A pick without a `deckId` matches Migaku's own notes of its note type in every deck, those with a `Migaku::card::<cardId>` tag whose id is all digits. Notes made by add-ons before 1.0, and notes the user already had that Migaku only filled, carry no such tag.
-- A pick can name up to 10 `tags`, such as `"tags": ["Migaku::language::ja"]`, and then matches only notes that carry all of them. They are whole tags of up to 200 characters, without spaces. The letters a to z match in either case, and every other character has to be the same. The picks of one request can name up to 20 tags together, where a list that several picks share counts once.
+- A pick can name `tags`, such as `"tags": ["Migaku::language::ja"]`, and then matches only notes that carry all of them. They are whole tags. The letters a to z match in either case, and every other character has to be the same.
 - A card that belongs to several picks is returned once, with the picked fields of all of them. `picks` holds the places of those picks in the request's list, counted from 0.
 - `deckId` is the card's deck, or its home deck while it sits in a filtered one.
 - `type` is the card's own type: `NEW`, `LEARNING`, `REVIEW` or `RELEARNING`. A card reset to new comes back as `NEW`.
@@ -136,5 +136,5 @@ The restart relies on a full upload setting a new schema time, which current Ank
 - A card counts under the deck and note type it has now. Anki keeps the reviews of a deleted card, but the route no longer counts them, so a later answer leaves out the quarter hours whose only reviews were of cards since deleted. A client keeps the days it already recorded.
 - A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks` as in the reviewed-cards route.
 - A request that cannot be read answers 400 with `{"error": "invalid_request", "part": "<the part>"}`, such as `picks` or `picks[0].deckId`. While Anki syncs or has no collection open, it answers 503 like the other routes here.
-- Reading every review of a large collection, `since` 0 on years of reviews, holds Anki for about a second when the picks name decks and one tag, measured with 60,000 cards and 800,000 reviews. Several long tags that every note carries can take a few seconds. Later runs read only the reviews in their window.
+- Reading every review of a large collection, `since` 0 on years of reviews, holds Anki for about a second when the picks name decks and one tag, measured with 60,000 cards and 800,000 reviews. Later runs read only the reviews in their window.
 - Reviews an import brings in on this computer, as Anki's "Import any learning progress" does, keep their old review times and are found once they sync.

@@ -5,7 +5,6 @@ Needs Anki's Python package: run it with a Python that has `anki` installed, for
 """
 
 import importlib
-import json
 import os
 import sys
 import tempfile
@@ -174,8 +173,7 @@ for body, part in (
     (b'{"since": 1, "until": 2, "picks": [3]}', "picks[0]"),
     (b'{"since": 1, "until": 2, "picks": [{"deckId": true, "noteTypeId": 4}]}', "picks[0].deckId"),
     (b'{"since": 1, "until": 2, "picks": [{"deckId": 3}]}', "picks[0].noteTypeId"),
-    (b'{"since": 1, "until": 2, "picks": [{"noteTypeId": 4, "tags": ["two words"]}]}', "picks[0].tags"),
-    (json.dumps({"since": 1, "until": 2, "picks": [{"noteTypeId": 4, "tags": [str(tag)]} for tag in range(21)]}).encode(), "picks"),
+    (b'{"since": 1, "until": 2, "picks": [{"noteTypeId": 4, "tags": "Migaku::ja"}]}', "picks[0].tags"),
 ):
     assert refused(body) == (400, {"error": "invalid_request", "part": part}), (body, refused(body))
 

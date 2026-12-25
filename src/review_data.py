@@ -12,13 +12,9 @@ from anki.collection import Collection
 
 from .review_picks import (
     HOME_DECK_SQL,
-    MAX_PICK_TAGS,
     MAX_PICKS,
-    MAX_REQUEST_TAGS,
     PickLookup,
-    are_pick_tags,
     find_picks,
-    have_too_many_tags,
     tagged_sql,
 )
 
@@ -255,16 +251,12 @@ def parse_reviewed_cards_request(body):
     if not isinstance(picks, list) or not 1 <= len(picks) <= MAX_PICKS:
         raise ValueError(f"picks must be a list of 1 to {MAX_PICKS} picks.")
 
-    picks = [parse_pick(pick) for pick in picks]
-    if have_too_many_tags(picks):
-        raise ValueError(f"picks must not name more than {MAX_REQUEST_TAGS} tags together.")
-
     return {
         "since": since,
         "until": until,
         "after_usn": after_usn,
         "until_usn": until_usn,
-        "picks": picks,
+        "picks": [parse_pick(pick) for pick in picks],
         "after_card_id": optional(data, "afterCardId"),
         "limit": limit,
     }
@@ -277,8 +269,8 @@ def parse_pick(pick):
     if not isinstance(field_names, list) or not all(isinstance(name, str) for name in field_names):
         raise ValueError("fieldNames must be a list of field names.")
     tags = pick.get("tags", [])
-    if not are_pick_tags(tags):
-        raise ValueError(f"tags must be a list of up to {MAX_PICK_TAGS} whole tags.")
+    if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
+        raise ValueError("tags must be a list of tags.")
     return {
         "deckId": optional(pick, "deckId"),
         "noteTypeId": whole_number(pick.get("noteTypeId"), "noteTypeId"),

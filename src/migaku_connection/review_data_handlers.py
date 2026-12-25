@@ -3,7 +3,6 @@ from anki.collection import OpChanges
 from .. import anki_decks, anki_note_types, config, review_data, review_days
 from ..default_choice import default_choice
 from ..request_error import RequestError
-from ..review_picks import are_pick_tags
 from .collection_handler import CollectionHandler, announce_changes
 
 
@@ -22,12 +21,7 @@ class DecksHandler(CollectionHandler):
             self.set_status(400)
             self.finish({"error": "invalid_request", "part": "all"})
             return
-        # Left as sent, since a tag with a space around it is not one Anki stores
-        tag = self.get_query_argument("tag", None, strip=False)
-        if tag is not None and not are_pick_tags([tag]):
-            self.set_status(400)
-            self.finish({"error": "invalid_request", "part": "tag"})
-            return
+        tag = self.get_query_argument("tag", None)
         await self.use_collection(
             lambda col: {
                 **review_data.list_decks(col, include_empty=include_empty == "true", tag=tag),
