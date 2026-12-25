@@ -181,21 +181,17 @@ class MigakuConnection(QObject):
             start_timer=lambda ms, callback: QTimer.singleShot(ms, callback),
         )
 
-        try:
-            logger.info("Starting Tornado web server thread...")
-            self.server = tornado.web.Application(
-                self.handlers,
-                connection=self,
-                anki_version=anki.buildinfo.version,
-                extra_browser_extension_ids=frozenset(config.get(request_guard.CONFIG_KEY, [])),
-                anki_port=aqt.mw.mediaServer.getPort(),
-            )
-            self.thread = MigakuServerThread(self.server)
-            self.thread.start()
-            logger.info("Web server thread started successfully")
-        except Exception as e:
-            logger.error(f"Failed to start web server: {type(e).__name__}: {e}", exc_info=True)
-            raise
+        logger.info("Starting Tornado web server thread...")
+        self.server = tornado.web.Application(
+            self.handlers,
+            connection=self,
+            anki_version=anki.buildinfo.version,
+            extra_browser_extension_ids=frozenset(config.get(request_guard.CONFIG_KEY, [])),
+            anki_port=aqt.mw.mediaServer.getPort(),
+        )
+        self.thread = MigakuServerThread(self.server)
+        self.thread.start()
+        logger.info("Web server thread started successfully")
 
     def _get_msg_id(self):
         self.msg_id += 1

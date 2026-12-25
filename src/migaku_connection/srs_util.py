@@ -412,13 +412,10 @@ async def handle_card(
     nt_lang = nt_migaku_lang(note_type)  # only set if note type is a Migaku note type
     if nt_lang:
         sub_id = 0
-        try:
-            if note["Is Vocabulary Card"]:
-                sub_id += 1
-            if note["Is Audio Card"]:
-                sub_id += 2
-        except KeyError:
-            pass
+        if note["Is Vocabulary Card"]:
+            sub_id += 1
+        if note["Is Audio Card"]:
+            sub_id += 2
         for ctype in card_types:
             if (
                 ctype["lang"] == nt_lang.code.split("_")[0]
