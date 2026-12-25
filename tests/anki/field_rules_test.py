@@ -1,5 +1,5 @@
 """
-Runs the user's Field Settings rules on cards from both routes, /create and /anki-add-note, in a real collection.
+Runs the user's Field Settings rules on cards sent to /anki-add-note, in a real collection.
 Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for example
 `pip install "aqt[qt]==26.9.5"`, then `python tests/anki/field_rules_test.py`.
 """
@@ -27,26 +27,15 @@ connection.__path__ = [str(root / "src" / "migaku_connection")]
 settings = {}
 config = types.ModuleType("addon.config")
 config.get = lambda key, default=None: settings.get(key, default)
-inplace_editor = types.ModuleType("addon.inplace_editor")
-inplace_editor.reviewer_reshow = None
-editor = types.ModuleType("addon.editor")
-editor.__path__ = []
-current_editor = types.ModuleType("addon.editor.current_editor")
-current_editor.get_current_note_info = None
-current_editor.get_add_cards_info = current_editor.map_to_add_cards = current_editor.add_cards_add_to_history = None
 sys.modules.update(
     {
         "addon": addon,
         "addon.migaku_connection": connection,
         "addon.config": config,
-        "addon.inplace_editor": inplace_editor,
-        "addon.editor": editor,
-        "addon.editor.current_editor": current_editor,
     }
 )
 add_note = importlib.import_module("addon.add_note")
 field_rules = importlib.import_module("addon.field_rules")
-card_creator = importlib.import_module("addon.migaku_connection.card_creator")
 
 logged = []
 
@@ -128,26 +117,6 @@ def send(fields, guid=None, media=None, **entry):
     return answer, written(answer["noteId"])
 
 
-def create(fields):
-    """
-    Adds one card as /create does.
-    """
-    replies = []
-    handler = card_creator.CardCreator.__new__(card_creator.CardCreator)
-    handler.request = types.SimpleNamespace(files={})
-    handler.finish = replies.append
-    handler.create_card(
-        json.dumps(
-            {
-                "noteTypeId": note_type["id"],
-                "deckId": deck,
-                "fields": [{"name": name, "content": html} for name, html in fields.items()],
-            }
-        )
-    )
-    return written(json.loads(replies[0])["id"])
-
-
 def written(note_id):
     return {name: html for name, html in col.get_note(note_id).items() if html}
 
@@ -168,7 +137,6 @@ CASES = [
 for name, rules, expected in CASES:
     use(*rules)
     assert send(CARD)[1] == expected, (name, send(CARD)[1])
-    assert create(CARD) == expected, (name, create(CARD))
     assert not logged, (name, logged)
 
 # Sentences of several lines as the browser extension sends them: typed ones with `<br>`, pasted ones in paragraphs.
@@ -192,11 +160,10 @@ for html, joined in [
     ("<p>一</p>", "<p>一</p>"),
 ]:
     lines = {"Word": html, "Sentence": html}
-    for route in (lambda: send(lines)[1], lambda: create(lines)):
-        use(" / ")
-        assert route() == {"Word": html, "Sentence": joined}, (html, route())
-        use(None)
-        assert route() == lines, (html, route())
+    use(" / ")
+    assert send(lines)[1] == {"Word": html, "Sentence": joined}, (html, send(lines)[1])
+    use(None)
+    assert send(lines)[1] == lines, (html, send(lines)[1])
 
 # An example, as the extension sends it, stays apart from its translation, and so do two recordings.
 APART = {
@@ -204,7 +171,7 @@ APART = {
     "Sentence Audio": "[sound:aud_1.m4a]<br>[sound:aud_2.m4a]",
 }
 use(" / ")
-assert send(APART, media=["aud_1.m4a", "aud_2.m4a"])[1] == APART and create(APART) == APART
+assert send(APART, media=["aud_1.m4a", "aud_2.m4a"])[1] == APART
 
 # A rule that cannot run costs neither the card nor the rules after it.
 for broken in [
@@ -218,15 +185,13 @@ for broken in [
     None,
 ]:
     use(None, broken, rule(["Word"], "ぶ", "び"))
-    for route in (lambda: send({"Word": "学ぶ"})[1], lambda: create({"Word": "学ぶ"})):
-        logged.clear()
-        assert route() == {"Word": "学び"}, broken
-        assert len(logged) == 1, (broken, logged)
+    logged.clear()
+    assert send({"Word": "学ぶ"})[1] == {"Word": "学び"}, broken
+    assert len(logged) == 1, (broken, logged)
 settings["field_regex"] = None
-assert send(CARD)[1] == CARD and create(CARD) == CARD
+assert send(CARD)[1] == CARD
 use("\\", rule(["Sentence"], "一", "1"))
-for sentence in (send(CARD)[1]["Sentence"], create(CARD)["Sentence"]):
-    assert sentence == "1<br>二<br />三<BR>四", sentence
+assert send(CARD)[1]["Sentence"] == "1<br>二<br />三<BR>四"
 
 # On /anki-add-note, which refuses a note naming a file nobody has, a rule that breaks a file name is left out for that
 # field only.

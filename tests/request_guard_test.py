@@ -77,23 +77,6 @@ assert unknown_extension.startswith(f"Refused: chrome-extension://{UNPACKED} is 
 assert "extra_browser_extension_ids" in unknown_extension
 
 
-# Extension ids from the add-on config
-
-from_config = request_guard.extension_ids_from_config
-assert from_config(None) == frozenset()
-assert from_config(3) == frozenset()
-assert from_config([]) == frozenset()
-assert from_config([UNPACKED]) == {UNPACKED}
-assert from_config([UNPACKED.upper()]) == {UNPACKED}
-assert from_config([f" chrome-extension://{UNPACKED}/ "]) == {UNPACKED}
-assert from_config([f"CHROME-EXTENSION://{UNPACKED.upper()}"]) == {UNPACKED}
-assert from_config(UNPACKED) == frozenset()
-assert from_config({"id": UNPACKED}) == frozenset()
-assert from_config([None, 3, "abc", "https://study.migaku.com", UNPACKED]) == {UNPACKED}
-# A plain string must not match an origin by substring.
-assert not request_guard.is_allowed_origin(f"chrome-extension://{UNPACKED[:10]}", from_config(UNPACKED))
-
-
 # The handlers on a running server
 
 handled = []

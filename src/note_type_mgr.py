@@ -155,7 +155,6 @@ def nt_update(nt: NotetypeDict, lang: Language) -> None:
                 template_idx,
                 fmt,
                 fields_settings,
-                settings_mismatch_ignore=True,
                 commit=False,
             )
 
@@ -231,7 +230,6 @@ def nt_set_tmpl_lang(
     fields_settings: Union[
         List[Dict[str, str]], Dict[str, Dict[str, str]]
     ],
-    settings_mismatch_ignore=False,
     commit=True,
 ) -> None:
     if not fmt in ["qfmt", "afmt"]:
@@ -242,23 +240,9 @@ def nt_set_tmpl_lang(
     # Remove Formatting
     fmt_data = unwrap_fields(FORMAT_RE.sub("", fmt_data).rstrip())
 
-    field_count = len(FIELD_RE.findall(fmt_data))
-
-    skip_field_replacement = False
-
     settings_by_name = isinstance(fields_settings, dict)
 
-    if settings_by_name and not fields_settings:
-        skip_field_replacement = True
-    elif not settings_by_name and len(fields_settings) != field_count:
-        if settings_mismatch_ignore:
-            skip_field_replacement = True
-        else:
-            raise ValueError(
-                f"Expected {field_count} fields, got {len(fields_settings)}"
-            )
-
-    if not skip_field_replacement:
+    if fields_settings:
         field_i = 0
         text_i = 0
         while True:

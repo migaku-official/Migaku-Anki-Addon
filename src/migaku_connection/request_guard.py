@@ -10,12 +10,8 @@ The server reads and writes the user's collection, so it answers only this compu
   requests such as an image tag, whose response a website cannot read.
 """
 
-import logging
-import re
 from typing import Iterable, Optional
 from urllib.parse import urlsplit
-
-logger = logging.getLogger("migaku.connection")
 
 LISTEN_ADDRESS = "127.0.0.1"
 
@@ -28,8 +24,6 @@ EXTENSION_IDS = {
     "lkhiljgmbeecmljiogckofcalncmfnfo",
     "dmeppfcidcpcocleneopiblmpnbokhep",
 }
-
-EXTENSION_ID_RE = re.compile(r"[a-p]{32}")
 
 WEB_APP_ORIGINS = {
     "https://study.migaku.com",
@@ -96,25 +90,3 @@ def is_allowed_origin(origin, extra_extension_ids: Iterable[str] = ()) -> bool:
     if parts.scheme == "http":
         return parts.hostname in LOCAL_HOSTNAMES
     return False
-
-
-def extension_ids_from_config(value) -> frozenset:
-    """
-    Reads the extension ids a developer listed in the add-on config, as bare lower-case ids.
-    An entry may also be written as a full chrome-extension:// origin. Anything else is ignored with a warning.
-    """
-    if not isinstance(value, list):
-        logger.warning(f"Ignoring {CONFIG_KEY}: it must be a list of extension ids.")
-        return frozenset()
-
-    prefix = EXTENSION_SCHEME + "://"
-    ids = set()
-    for entry in value:
-        extension_id = entry.strip().lower() if isinstance(entry, str) else ""
-        if extension_id.startswith(prefix):
-            extension_id = extension_id[len(prefix) :].rstrip("/")
-        if EXTENSION_ID_RE.fullmatch(extension_id):
-            ids.add(extension_id)
-        else:
-            logger.warning(f"Ignoring {entry!r} in {CONFIG_KEY}: it is not an extension id.")
-    return frozenset(ids)

@@ -23,12 +23,8 @@ class MigakuServerThread(QThread):
 
     def run(self):
         logger.info("Web server thread starting...")
-        try:
-            self.loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(self.loop)
-        except Exception as e:
-            logger.error(f"Failed to initialize event loop: {type(e).__name__}: {e}", exc_info=True)
-            return
+        self.loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self.loop)
 
         if not self.listen_on_first_free_port():
             aqt.mw.taskman.run_on_main(

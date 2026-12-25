@@ -84,31 +84,21 @@ def request(guid="guid-1", deck_id=words, note_type_id=None, fields=None, tags=N
     }
 
 
-async def post(entry, chunked=False):
+async def post(entry):
     """
     Sends one note as a request of its own, and returns the status with that note's result, or with the whole answer
     when the request itself was refused.
     """
-    code, body = await send(entry if isinstance(entry, bytes) else {"notes": [entry]}, chunked)
+    code, body = await send(entry if isinstance(entry, bytes) else {"notes": [entry]})
     return (code, body["results"][0]) if code == 200 else (code, body)
 
 
-async def send(body, chunked=False, headers=None):
+async def send(body, headers=None):
     client = tornado.httpclient.AsyncHTTPClient()
     payload = body if isinstance(body, bytes) else json.dumps(body).encode()
-    if chunked:
-        # A body producer is sent in chunks, with no Content-Length.
-        async def produce(write):
-            for start in range(0, len(payload), 1000):
-                await write(payload[start : start + 1000])
-
-        request = tornado.httpclient.HTTPRequest(
-            f"http://127.0.0.1:{port}/anki-add-note", method="POST", body_producer=produce
-        )
-    else:
-        request = tornado.httpclient.HTTPRequest(
-            f"http://127.0.0.1:{port}/anki-add-note", method="POST", body=payload, headers=headers
-        )
+    request = tornado.httpclient.HTTPRequest(
+        f"http://127.0.0.1:{port}/anki-add-note", method="POST", body=payload, headers=headers
+    )
     response = await client.fetch(request, raise_error=False)
     try:
         return response.code, json.loads(response.body)
@@ -131,29 +121,13 @@ def media_names():
 
 async def check_write_failure():
     # A failure only Tornado catches answers write_failed rather than a page.
-    within_limit = handler.AddNoteHandler.body_within_limit
-    handler.AddNoteHandler.body_within_limit = lambda self: (_ for _ in ()).throw(RuntimeError("unforeseen"))
+    whole_body = handler.AddNoteHandler.whole_body
+    handler.AddNoteHandler.whole_body = lambda self: (_ for _ in ()).throw(RuntimeError("unforeseen"))
     try:
         code, body = await post(request(guid="guid-failure"))
     finally:
-        handler.AddNoteHandler.body_within_limit = within_limit
+        handler.AddNoteHandler.whole_body = whole_body
     assert code == 500 and body == {"error": "write_failed"}, (code, body)
-
-
-async def check_deck_read_failure():
-    # Reading the decks comes after the note is saved and Anki's screens are told, so a failure there costs neither.
-    home_decks = handler.home_decks
-    handler.home_decks = lambda *args: (_ for _ in ()).throw(RuntimeError("database locked"))
-    notices.clear()
-    try:
-        code, body = await post(request(guid="guid-decks", tags=[]))
-    finally:
-        handler.home_decks = home_decks
-    assert code == 200 and body == {"error": "write_failed"}, (code, body)
-    assert notes_with_guid("guid-decks") == 1 and len(notices) == 1 and notices[0].study_queues, notices
-    # Sending the note again finds it.
-    code, body = await post(request(guid="guid-decks", tags=[]))
-    assert code == 200 and body["created"] is False and body["decks"] == [{"id": words, "name": "Words"}], (code, body)
 
 
 async def check_guard():
@@ -175,7 +149,6 @@ async def check():
     code, body = await post(request())
     assert code == 200, (code, body)
     assert body["created"] is True and body["filledFields"] == ["Front", "Back"], body
-    assert body["decks"] == [{"id": words, "name": "Words"}], body
     note = note_by_guid("guid-1")
     assert note.id == body["noteId"], body
     assert note["Front"] == '学ぶ<img src="word_1.png">' and note["Back"] == "[sound:word_1.mp3]", note.fields
@@ -200,7 +173,6 @@ async def check():
         "created": False,
         "changed": True,
         "filledFields": ["Back"],
-        "decks": [{"id": words, "name": "Words"}],
     }, body
     note = note_by_guid("guid-1")
     assert note["Front"] == "edited by the user" and note["Back"] == "[sound:word_1.mp3]", note.fields
@@ -266,7 +238,6 @@ async def check():
         "created": False,
         "changed": True,
         "filledFields": ["Back"],
-        "decks": [{"id": words, "name": "Words"}],
     }, body
     assert notes_with_guid("guid-77") == 0
     assert col.get_note(from_phone.id).tags == ["migaku::card::77"], col.get_note(from_phone.id).tags
@@ -289,8 +260,6 @@ async def check():
     )
     assert code == 200, (code, body)
     assert body["created"] is False and body["filledFields"] == ["Back Extra"], body
-    # The answer names the deck the note is in, not the one the request asked for.
-    assert body["decks"] == [{"id": sentences, "name": "Sentences"}], body
     existing = note_by_guid("guid-2")
     assert existing.note_type()["id"] == cloze["id"], existing.note_type()["name"]
     assert {card.did for card in existing.cards()} == {sentences}, existing.cards()
@@ -425,36 +394,28 @@ async def check():
         code, body = await post(payload)
         assert code == 400 and body == error, (code, body)
 
-    # A card larger than the server's own limit but within the route's is written.
-    code, body = await post(
-        request(guid="guid-11", tags=["Migaku::card::11"], fields={"Front": '<img src="big_11.png">'}, media=[("big_11.png", b"x" * 8192)])
-    )
-    assert code == 200 and (media_dir / "big_11.png").stat().st_size == 8192, (code, body)
-
-    # An oversized card is refused from its declared size, before its body is read, even past the server's own limit,
-    # where the server would otherwise drop the connection.
+    # An oversized card is refused from its declared size, before its body is read.
     limited_body.MAX_REQUEST_BYTES = 1024
+    chunks_read = []
+    data_received = limited_body.LimitedBodyHandler.data_received
+    limited_body.LimitedBodyHandler.data_received = lambda self, chunk: chunks_read.append(len(chunk))
     code, body = await post(request(guid="guid-4", media=[("big_4.png", b"x" * 8192)]))
+    limited_body.LimitedBodyHandler.data_received = data_received
     assert code == 413 and body == {"error": "too_large", "maxBytes": 1024}, (code, body)
-    assert notes_with_guid("guid-4") == 0
-    # A body sent in chunks declares no size, and is refused once it has arrived, still past the server's own limit.
-    code, body = await post(request(guid="guid-4", media=[("big_4.png", b"x" * 8192)]), chunked=True)
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 1024}, (code, body)
+    assert chunks_read == [], chunks_read
     assert notes_with_guid("guid-4") == 0
 
 
 async def main():
     global port
     application = tornado.web.Application([("/anki-add-note", handler.AddNoteHandler)], connection=None)
-    # A server limit below the request's size stands in for the server's default limit and a card larger than it.
-    server = application.listen(0, address="127.0.0.1", max_body_size=4096)
+    server = application.listen(0, address="127.0.0.1")
     (sock,) = server._sockets.values()
     port = sock.getsockname()[1]
     try:
         await check()
         await check_guard()
         await check_write_failure()
-        await check_deck_read_failure()
     finally:
         server.stop()
 

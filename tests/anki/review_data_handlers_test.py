@@ -101,9 +101,6 @@ async def check():
     # With a tag, each deck also counts Migaku's own cards with it.
     code, body = await fetch("/anki-decks?tag=Migaku::language::ja")
     assert code == 200 and [deck["taggedCardCount"] for deck in body["decks"]] == [0], body["decks"]
-    for tag in ("", "two%20words", "%20ja"):
-        code, body = await fetch(f"/anki-decks?tag={tag}")
-        assert code == 400 and body == {"error": "invalid_request", "part": "tag"}, (tag, code, body)
 
     # The deck and note type the add-on would put the next Migaku card in, from its config, for Migaku to start there.
     code, body = await fetch("/anki-decks?all=true")
@@ -131,7 +128,7 @@ async def check():
 
     code, body = await fetch("/anki-reviewed-cards", "POST", json.dumps({**request, "since": "0"}))
     assert code == 400, (code, body)
-    assert body == {"error": "since must be a whole number."}, body
+    assert body == {"error": "invalid_request", "part": "since"}, body
 
     # Days studied: answered from the collection, and a request it cannot read is refused with why.
     days_request = {"since": 0, "until": 2**53, "picks": [{"deckId": col.decks.id("Words"), "noteTypeId": basic["id"]}]}

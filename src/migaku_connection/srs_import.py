@@ -1,7 +1,6 @@
 import json
 import re
 import random
-import time
 from collections import defaultdict
 import asyncio
 
@@ -295,7 +294,6 @@ class SrsImportHandler(OpenCollectionHandler):
         is_free_trial = data.get("isFreeTrial", False)
         # Below 0 once a batch went past the end of the trial
         free_trial_remaining_cards = max(0, data.get("freeTrialRemainingCards", 999999999))
-        debug = data.get("debug", False)
 
         card_ids = cards_of_deck(aqt.mw.col, deck_id)
 
@@ -353,7 +351,6 @@ class SrsImportHandler(OpenCollectionHandler):
         else:
             card_ids = card_ids[offset : offset + limit]
 
-        srs_util.upload_data_size = 0
         media_gather = set()
         syntax_gather = set()
 
@@ -373,18 +370,11 @@ class SrsImportHandler(OpenCollectionHandler):
             )
             gather_tasks.append(task)
 
-        t0 = time.time()
         await asyncio.gather(*gather_tasks)
-        t_gather = time.time() - t0
 
         # Build caches
-        t0 = time.time()
         syntax_cache = await srs_util.build_syntax_cache(syntax_gather)
-        t_syntax = time.time() - t0
-
-        t0 = time.time()
         media_cache = await srs_util.build_media_cache(media_gather, user_token)
-        t_media = time.time() - t0
 
         # Create actual card data
         tasks = []
@@ -402,10 +392,8 @@ class SrsImportHandler(OpenCollectionHandler):
             )
             tasks.append(task)
 
-        t0 = time.time()
         card_infos = await asyncio.gather(*tasks)
         card_infos = [ci for ci in card_infos if ci]
-        t_cards = time.time() - t0
 
         # A batch without cards has no name, so Migaku skips it. With a name, Migaku would make an empty deck, and in a
         # free trial it would fail on adding no cards.
@@ -418,12 +406,5 @@ class SrsImportHandler(OpenCollectionHandler):
             "cards": card_infos,
             "deckName": deck_name,
         }
-
-        if debug:
-            response["tGather"] = t_gather
-            response["tSyntax"] = t_syntax
-            response["tMedia"] = t_media
-            response["tCards"] = t_cards
-            response["uploadSize"] = srs_util.upload_data_size
 
         self.write(response)

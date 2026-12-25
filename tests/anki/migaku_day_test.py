@@ -87,24 +87,14 @@ assert migaku_day.migaku_day(datetime(2026, 3, 8, 8, 30, tzinfo=timezone.utc)) =
 assert migaku_day.migaku_day(datetime(2026, 3, 8, 9, 30, tzinfo=timezone.utc)) == date(2026, 3, 8)
 use_time_zone("UTC")
 
-# A last review counts whole days back from now, from the day the caller names or else Migaku's today, which is still
-# the day before at 2am, and is never later than now.
+# A last review counts whole days back from now.
 real_now = migaku_day._now
 try:
-    for hour, days, counted_from, days_back in [
-        (2, -3, None, 3),
-        (2, -3, date(2026, 3, 1), 3),
-        (2, 0, date(2026, 3, 1), 0),
-        (5, -3, None, 3),
-        (5, -3, date(2026, 3, 1), 4),
-        (5, 0, date(2026, 3, 1), 1),
-        (2, 0, date(2026, 3, 2), 0),
-        (5, -1, date(2026, 3, 4), 0),
-    ]:
-        now = datetime(2026, 3, 2, hour, tzinfo=timezone.utc)
-        migaku_day._now = lambda: now
-        reviewed = migaku_day.time_on_migaku_day(days, counted_from)
-        assert reviewed == int(now.timestamp()) - days_back * 86400, (hour, days, counted_from, reviewed)
+    now = datetime(2026, 3, 2, 5, tzinfo=timezone.utc)
+    migaku_day._now = lambda: now
+    for days in (0, -3):
+        reviewed = migaku_day.time_on_migaku_day(days)
+        assert reviewed == int(now.timestamp()) + days * 86400, (days, reviewed)
 finally:
     migaku_day._now = real_now
 
@@ -121,10 +111,6 @@ try:
             in_anki = migaku_day.due_in_anki(col, due)
             assert in_anki == col.sched.today + due + shift, (shift, due, in_anki)
             assert migaku_day.migaku_days_until(col, in_anki) == due, (shift, due)
-            # Counted from a day the caller names, today's date on either side makes no difference.
-            for named in (-2, 0, 1):
-                in_anki = migaku_day.due_in_anki(col, due, anki_today + timedelta(days=named))
-                assert in_anki == col.sched.today + due + named, (shift, due, named, in_anki)
 finally:
     migaku_day._now = real_now
 col.close()

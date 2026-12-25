@@ -1,12 +1,11 @@
 """
-Runs /anki-card-notes, /anki-find-notes, /anki-fill-note and /anki-open-notes on a real server and collection, with the
-collection work on a stand-in for Anki's main thread.
+Runs /anki-find-notes and /anki-open-notes on a real server and collection, with the collection work on a stand-in for
+Anki's main thread, and looks up the note a card already has.
 Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for example
 `pip install "aqt[qt]==26.9.5"`, then `python tests/anki/existing_notes_test.py`.
 """
 
 import asyncio
-import base64
 import importlib
 import json
 import logging
@@ -35,7 +34,6 @@ config = types.ModuleType("addon.config")
 config.get = lambda key, default=None: default
 sys.modules.update({"addon": addon, "addon.migaku_connection": connection, "addon.config": config})
 handlers = importlib.import_module("addon.migaku_connection.existing_notes_handlers")
-add_note = importlib.import_module("addon.add_note")
 card_notes = importlib.import_module("addon.card_notes")
 sync_status = importlib.import_module("addon.migaku_connection.sync_status")
 limited_body = importlib.import_module("addon.migaku_connection.limited_body")
@@ -50,9 +48,8 @@ class MainThread:
         threading.Thread(target=task, name="main").start()
 
 
-undo_labels = []
 aqt.mw = types.SimpleNamespace(
-    col=None, taskman=MainThread(), update_undo_actions=lambda: undo_labels.append(aqt.mw.col.undo_status().undo)
+    col=None, taskman=MainThread()
 )
 notices = []
 aqt.gui_hooks.operation_did_execute.append(lambda changes, handler: notices.append(changes))
@@ -91,7 +88,6 @@ def open_dialog(name, mw, **kwargs):
 aqt.dialogs = types.SimpleNamespace(open=open_dialog)
 
 col = Collection(os.path.join(tempfile.mkdtemp(), "collection.anki2"))
-media_dir = Path(col.media.dir())
 
 japanese = col.models.new("Migaku Japanese")
 for name in ("Sentence", "Target Word", "Sentence Audio", "Notes"):
@@ -109,8 +105,6 @@ japanese = col.models.by_name("Migaku Japanese")
 basic = col.models.by_name("Basic")
 mined = col.decks.id("Japanese::Mined")
 core = col.decks.id("Japanese::Core")
-
-AUDIO = b"ID3 audio bytes"
 
 
 def add(note_type, deck, mod, **fields):
@@ -178,21 +172,6 @@ tricky_other_field["Other"] = "x"
 col.add_note(tricky_other_field, mined)
 
 
-async def post_chunked(path, body):
-    """
-    Sends the body in chunks with no Content-Length, so its size is only known once it has arrived.
-    """
-    payload = json.dumps(body).encode()
-
-    async def produce(write):
-        for start in range(0, len(payload), 1000):
-            await write(payload[start : start + 1000])
-
-    request = tornado.httpclient.HTTPRequest(f"http://127.0.0.1:{port}{path}", method="POST", body_producer=produce)
-    response = await tornado.httpclient.AsyncHTTPClient().fetch(request, raise_error=False)
-    return response.code, json.loads(response.body)
-
-
 async def post(path, body, headers=None):
     """
     The status and the answer, which is JSON unless the request guard refused the request.
@@ -206,18 +185,6 @@ async def post(path, body, headers=None):
         return response.code, json.loads(response.body)
     except ValueError:
         return response.code, response.body.decode()
-
-
-def fill(note_id, fields, media=(), **extra):
-    return post(
-        "/anki-fill-note",
-        {
-            "noteId": note_id,
-            "fields": [{"name": name, "html": html, "mediaIds": []} for name, html in fields.items()],
-            "media": [{"fileName": name, "data": base64.b64encode(data).decode()} for name, data in media],
-            **extra,
-        },
-    )
 
 
 async def check_find():
@@ -259,13 +226,11 @@ async def check_find():
         ]
     }, body
 
-    # A search request is small, and a larger body is refused before it is read.
-    code, body = await post("/anki-find-notes", {"search": "x" * (64 * 1024)})
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 64 * 1024}, (code, body)
-
-    # A body sent in chunks declares no size, and is refused once it has arrived.
-    code, body = await post_chunked("/anki-find-notes", {"search": "x" * (64 * 1024)})
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 64 * 1024}, (code, body)
+    # A body over the limit is refused from its declared size.
+    limited_body.MAX_REQUEST_BYTES = 64
+    code, body = await post("/anki-find-notes", {"search": "x" * 64})
+    limited_body.MAX_REQUEST_BYTES = 50 * 1024 * 1024
+    assert code == 413 and body == {"error": "too_large", "maxBytes": 64}, (code, body)
 
     # A card in a deck that is gone lists no deck for it.
     lost = add(japanese, mined, 1_700_000_010, Sentence="s", Target_Word="学ぶ")
@@ -330,50 +295,11 @@ def tagged(guid, tags, deck):
     return note.id
 
 
-async def card_notes_of(*cards):
-    code, body = await post("/anki-card-notes", {"notes": [{"guid": guid, "tags": tags} for guid, tags in cards]})
-    assert code == 200, (code, body)
-    return [entry and entry["noteId"] for entry in body["notes"]]
-
-
-async def check_card_notes():
-    # Every card gets the note it already has and that note's decks, in the order asked for, or null when it has none.
-    # A deck the user renamed answers its new name, a card in a filtered deck its home deck, and a card in a deck that
-    # is gone none.
-    renamed = col.decks.id("Sent from Migaku")
-    by_guid = tagged("guid-a", ["Migaku::card::1"], renamed)
+def check_card_notes():
+    # A card's note is the one with its GUID, or else the one with its card tag. The tag is matched whole, and only the
+    # letters a to z match in any case.
+    by_guid = tagged("guid-a", ["Migaku::card::1"], mined)
     by_tag = tagged("guid-phone", ["first", "migaku::CARD::2", "last"], mined)
-    lost = tagged("guid-lost", ["Migaku::card::3"], mined)
-    col.decks.rename(col.decks.get(renamed), "My own name")
-    col.db.execute("UPDATE cards SET did = ?, odid = ? WHERE nid = ?", filtered, mined, by_tag)
-    col.db.execute("UPDATE cards SET did = 999999 WHERE nid = ?", lost)
-    notices.clear()
-    changed = col.mod
-    code, body = await post(
-        "/anki-card-notes",
-        {
-            "notes": [
-                {"guid": "guid-c", "tags": ["Migaku::card::2"]},
-                {"guid": "guid-none", "tags": ["Migaku::card::9"]},
-                {"guid": "guid-a"},
-                {"guid": "guid-lost", "tags": []},
-                {"guid": "guid-a", "tags": ["Migaku::card::2"]},
-            ]
-        },
-    )
-    in_renamed = {"noteId": by_guid, "decks": [{"id": renamed, "name": "My own name"}]}
-    assert code == 200 and body == {
-        "notes": [
-            {"noteId": by_tag, "decks": [{"id": mined, "name": "Japanese::Mined"}]},
-            None,
-            in_renamed,
-            {"noteId": lost, "decks": []},
-            in_renamed,
-        ]
-    }, (code, body)
-    assert notices == [] and col.mod == changed, (notices, col.mod, changed)
-
-    # A tag is matched whole, whether one card is looked up or several, and only the letters a to z match in any case.
     longer = tagged("guid-long", ["Migaku::card::777"], mined)
     tagged("guid-dotless", ["M\u0131gaku::card::55"], mined)
     # Anki itself writes the Kelvin sign as a plain K.
@@ -381,174 +307,29 @@ async def check_card_notes():
     col.db.execute("UPDATE notes SET tags = ' Migaku::card::56 Miga\u212au::card::57 ' WHERE id = ?", kelvin)
     tagged("guid-under", ["x::Migaku::card::66", "Migaku::card::66::x"], mined)
     tagged("guid-digit", ["Migaku::card::\u0667"], mined)
-    for cards, expected in (
-        ([("n1", ["Migaku::card::77"])], [None]),
-        ([("n1", ["Migaku::card::77"]), ("n2", ["other", "Migaku::card::777"])], [None, longer]),
-        ([("n1", ["Migaku::card::55"])], [None]),
-        ([("n1", ["Migaku::card::55"]), ("n2", ["Migaku::card::777"])], [None, longer]),
-        ([("n1", ["Migaku::card::57"])], [None]),
-        ([("n1", ["Migaku::card::57"]), ("n2", ["Migaku::card::777"])], [None, longer]),
-        ([("n1", ["Migaku::card::66"])], [None]),
-        ([("n1", ["Migaku::card::66"]), ("n2", ["Migaku::card::777"])], [None, longer]),
-        ([("n1", ["Migaku::card::\u0667"])], [None]),
-        ([("n1", ["Migaku::card::%"]), ("n2", ["Migaku::language::ja"])], [None, None]),
-        ([("n1", ["Migaku::card::777"]), ("n2", ["Migaku::card::777"])], [longer, longer]),
-        ([("n1", ["Migaku::card::66::x", "Migaku::card::777"])], [longer]),
+    for guid, tags, expected in (
+        ("guid-a", [], by_guid),
+        ("guid-a", ["Migaku::card::2"], by_guid),
+        ("new", ["Migaku::card::2"], by_tag),
+        ("new", [], None),
+        ("new", ["Migaku::card::9"], None),
+        ("new", ["Migaku::card::77"], None),
+        ("new", ["other", "Migaku::card::777"], longer),
+        ("new", ["Migaku::card::55"], None),
+        ("new", ["Migaku::card::57"], None),
+        ("new", ["Migaku::card::66"], None),
+        ("new", ["Migaku::card::\u0667"], None),
+        ("new", ["Migaku::card::%"], None),
+        ("new", ["Migaku::card::66::x", "Migaku::card::777"], longer),
     ):
-        assert await card_notes_of(*cards) == expected, (cards, expected)
+        assert card_notes.existing_note_id(col, guid, tags) == expected, (guid, tags, expected)
 
-    # Of several notes with a card's tag, the oldest is the card's note, one card at a time or many.
+    # Of several notes with a card's tag, or with its GUID, the oldest is the card's note.
     newer = tagged("guid-twin", ["Migaku::card::777"], core)
-    assert newer > longer
-    assert await card_notes_of(("n1", ["Migaku::card::777"])) == [longer]
-    assert await card_notes_of(("n1", ["Migaku::card::777"]), ("n2", ["Migaku::card::2"])) == [longer, by_tag]
-
-    # So is the oldest of several notes with the card's GUID.
+    assert newer > longer and card_notes.existing_note_id(col, "new", ["Migaku::card::777"]) == longer
     first = tagged("guid-copied", [], mined)
     col.db.execute("UPDATE notes SET guid = 'guid-copied' WHERE id = ?", newer)
-    assert newer < first
-    assert await card_notes_of(("guid-copied", [])) == [newer]
-    col.db.execute("UPDATE notes SET guid = 'guid-twin' WHERE id = ?", newer)
-
-    # The notes are the ones sending the cards would find.
-    for guid, tags in (("n1", ["Migaku::card::777"]), ("guid-twin", ["Migaku::card::2"]), ("n1", ["Migaku::card::77"])):
-        sent_to = add_note._existing_note(col, guid, tags)
-        assert await card_notes_of((guid, tags)) == [sent_to and sent_to.id], (guid, tags)
-
-    full = [{"guid": f"new-{index}", "tags": [f"Migaku::card::{index + 1000}"]} for index in range(card_notes.MAX_CARD_NOTES)]
-    code, body = await post("/anki-card-notes", {"notes": full})
-    assert code == 200 and body == {"notes": [None] * len(full)}, code
-    code, body = await post("/anki-card-notes", {"notes": full + full[:1]})
-    assert code == 413 and body == {"error": "too_large", "maxNotes": card_notes.MAX_CARD_NOTES}, (code, body)
-    code, body = await post_chunked("/anki-card-notes", {"notes": [{"guid": "x" * (1024 * 1024)}]})
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 1024 * 1024}, (code, body)
-
-    for payload, part in (
-        (b"not json", "body"),
-        ({}, "notes"),
-        ({"notes": []}, "notes"),
-        ({"notes": {}}, "notes"),
-        ({"notes": ["guid-a"]}, "notes[0]"),
-        ({"notes": [{"guid": "guid-a"}, {"tags": []}]}, "notes[1].guid"),
-        ({"notes": [{"guid": ""}]}, "notes[0].guid"),
-        ({"notes": [{"guid": "guid-a", "tags": "Migaku::card::1"}]}, "notes[0].tags"),
-        ({"notes": [{"guid": "guid-a", "tags": ["two words"]}]}, "notes[0].tags"),
-    ):
-        code, body = await post("/anki-card-notes", payload)
-        assert code == 400 and body == {"error": "invalid_request", "part": part}, (payload, code, body)
-
-
-async def check_fill():
-    # Only the fields that are empty in the note are written, a field holding only markup counting as empty, and only
-    # the files those fields use are saved. The note keeps its tags, deck and type, and the write is one Undo step.
-    notices.clear()
-    files_before = sorted(os.listdir(media_dir))
-    code, body = await fill(
-        furigana.id,
-        {
-            "Sentence": "<b>学ぶ</b>のが好き",
-            "Target Word": "学ぶ",
-            "Sentence Audio": "[sound:aud_1.m4a]",
-            "Notes": "A note from Migaku",
-            "Reading": "まなぶ",
-        },
-        media=[("aud_1.m4a", AUDIO), ("unused_1.webp", b"image")],
-    )
-    assert code == 200, (code, body)
-    assert body == {"noteId": furigana.id, "changed": True, "filledFields": ["Sentence Audio", "Notes"]}, body
-    note = col.get_note(furigana.id)
-    assert note["Sentence"] == "毎日学ぶ" and note["Target Word"] == " 学[まな]ぶ", note.fields
-    assert note["Sentence Audio"] == "[sound:aud_1.m4a]" and note["Notes"] == "A note from Migaku", note.fields
-    assert note.tags == [] and [card.did for card in note.cards()] == [core, mined], (note.tags, note.cards())
-    assert sorted(os.listdir(media_dir)) == sorted(files_before + ["aud_1.m4a"]), os.listdir(media_dir)
-    assert (media_dir / "aud_1.m4a").read_bytes() == AUDIO
-    assert len(notices) == 1 and notices[0].note_text, notices
-    assert undo_labels[-1] == "Update Note", undo_labels
-
-    # Nothing left to fill leaves the note alone and sends no change notice.
-    notices.clear()
-    modified = col.get_note(furigana.id).mod
-    code, body = await fill(furigana.id, {"Sentence": "other", "Notes": "other"})
-    assert code == 200 and body == {"noteId": furigana.id, "changed": False, "filledFields": []}, (code, body)
-    assert col.get_note(furigana.id).mod == modified and notices == []
-
-    # A given field that is empty by the same rule is not written, so it fills nothing with markup alone.
-    code, body = await fill(plain.id, {"Notes": "<div><br></div>", "Sentence Audio": " "})
-    assert code == 200 and body == {"noteId": plain.id, "changed": False, "filledFields": []}, (code, body)
-
-    # Overwriting writes every given field the note has, and a given field with no value clears nothing.
-    code, body = await fill(
-        plain.id, {"Sentence": "新しい文", "Target Word": "<br>", "Sentence Audio": "", "Notes": "Migaku"}, overwrite=True
-    )
-    assert code == 200 and body["filledFields"] == ["Sentence", "Notes"], (code, body)
-    note = col.get_note(plain.id)
-    assert note["Sentence"] == "新しい文" and note["Target Word"] == "<b>学ぶ</b>" and note["Notes"] == "Migaku", note.fields
-
-    # A note deleted since it was found is answered as gone, not as a route an older add-on lacks.
-    for note_id in (1, 2**63 - 1):
-        code, body = await fill(note_id, {"Notes": "x"})
-        assert code == 410 and body == {"error": "note_missing"}, (note_id, code, body)
-
-    # A field the note already has is skipped, and so is its media: while another field is written, a file only the
-    # skipped field names is not written.
-    code, body = await fill(
-        other_word.id, {"Sentence": '<img src="skipped_9.png">', "Notes": "probe"}, media=[("skipped_9.png", b"image")]
-    )
-    assert code == 200 and body["filledFields"] == ["Notes"], (code, body)
-    assert not (media_dir / "skipped_9.png").exists()
-    reset = col.get_note(other_word.id)
-    reset["Notes"] = ""
-    col.update_note(reset)
-
-    # Media is checked as for a new note, before anything is written.
-    (media_dir / "Mine.m4a").write_bytes(b"the user's own recording")
-    code, body = await fill(other_word.id, {"Sentence Audio": "[sound:mine.m4a]"}, media=[("mine.m4a", AUDIO)])
-    assert code == 409 and body == {"error": "media_name_taken", "fileName": "Mine.m4a"}, (code, body)
-    code, body = await fill(other_word.id, {"Sentence Audio": "[sound:gone_2.m4a]"})
-    assert code == 400 and body == {"error": "media_missing", "files": ["gone_2.m4a"]}, (code, body)
-    assert col.get_note(other_word.id)["Sentence Audio"] == ""
-
-    # When saving fails, the files written for the note are removed, and the client gets a code.
-    update = col.update_note
-    col.update_note = lambda note: (_ for _ in ()).throw(RuntimeError("disk full"))
-    try:
-        code, body = await fill(other_word.id, {"Sentence Audio": "[sound:new_3.m4a]"}, media=[("new_3.m4a", AUDIO)])
-    finally:
-        col.update_note = update
-    assert code == 500 and body == {"error": "write_failed"}, (code, body)
-    assert not (media_dir / "new_3.m4a").exists() and col.get_note(other_word.id)["Sentence Audio"] == ""
-
-    for payload, part in (
-        (b"not json", "body"),
-        ({"noteId": "1", "fields": [{"name": "Notes", "html": "x"}]}, "noteId"),
-        ({"noteId": 0, "fields": [{"name": "Notes", "html": "x"}]}, "noteId"),
-        # Anki stores ids as 64-bit numbers.
-        ({"noteId": 2**63, "fields": [{"name": "Notes", "html": "x"}]}, "noteId"),
-        (b"[" * 10_000, "body"),
-        ({"noteId": plain.id, "fields": []}, "fields"),
-        ({"noteId": plain.id, "fields": [{"name": "Notes"}]}, "fields"),
-        ({"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}], "overwrite": "yes"}, "overwrite"),
-        ({"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}], "media": [{"fileName": "../x.png", "data": ""}]}, "media.fileName"),
-        ({"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}], "media": [{"fileName": "x.png", "data": "é"}]}, "media.data"),
-    ):
-        code, body = await post("/anki-fill-note", payload)
-        assert code == 400 and body["error"] == "invalid_request" and body["part"] == part, (payload, code, body)
-
-    limited_body.MAX_REQUEST_BYTES = 64
-    # A body over the limit is refused from its declared size, before any of it is read.
-    chunks_read = []
-    data_received = limited_body.LimitedBodyHandler.data_received
-    limited_body.LimitedBodyHandler.data_received = lambda self, chunk: chunks_read.append(len(chunk))
-    try:
-        code, body = await fill(other_word.id, {"Notes": "x" * 100})
-    finally:
-        limited_body.LimitedBodyHandler.data_received = data_received
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 64}, (code, body)
-    assert chunks_read == [], chunks_read
-    code, body = await post_chunked("/anki-fill-note", {"noteId": other_word.id, "fields": [{"name": "Notes", "html": "x" * 100}]})
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 64}, (code, body)
-    assert col.get_note(other_word.id)["Notes"] == ""
-    limited_body.MAX_REQUEST_BYTES = 50 * 1024 * 1024
+    assert newer < first and card_notes.existing_note_id(col, "guid-copied", []) == newer
 
 
 class ServerErrors(logging.Handler):
@@ -570,9 +351,8 @@ async def check_guard():
     logging.getLogger("tornado.application").addHandler(server_errors)
     try:
         for path, payload in (
-            ("/anki-card-notes", {"notes": [{"guid": "guid-a"}]}),
             ("/anki-find-notes", {"search": SEARCH}),
-            ("/anki-fill-note", {"noteId": other_word.id, "fields": [{"name": "Notes", "html": "from a website"}]}),
+            ("/anki-open-notes", {"noteIds": [plain.id]}),
         ):
             for headers in ({"Origin": "https://evil.example"}, {"Host": "evil.example"}):
                 code, body = await post(path, payload, headers)
@@ -582,21 +362,9 @@ async def check_guard():
             code, body = await post(path, {**payload, "padding": "x" * (64 * 1024)}, {"Origin": "https://evil.example"})
             limited_body.MAX_REQUEST_BYTES = 50 * 1024 * 1024
             assert code == 403, (path, code, body)
-        assert col.get_note(other_word.id)["Notes"] == ""
         assert server_errors.records == [], [record.getMessage() for record in server_errors.records]
     finally:
         logging.getLogger("tornado.application").removeHandler(server_errors)
-
-
-async def check_write_failure():
-    # A failure only Tornado catches answers the fill route's own code.
-    within_limit = handlers.FillNoteHandler.body_within_limit
-    handlers.FillNoteHandler.body_within_limit = lambda self: (_ for _ in ()).throw(RuntimeError("unforeseen"))
-    try:
-        code, body = await fill(other_word.id, {"Notes": "x"})
-    finally:
-        handlers.FillNoteHandler.body_within_limit = within_limit
-    assert code == 500 and body == {"error": "write_failed"}, (code, body)
 
 
 async def check_read_failure():
@@ -609,22 +377,13 @@ async def check_read_failure():
         col.find_notes = find_notes
     assert code == 500 and body == {"error": "read_failed"}, (code, body)
 
-    # So does a lookup of cards that fails.
-    find_card_notes = card_notes.find_card_notes
-    card_notes.find_card_notes = lambda *args: (_ for _ in ()).throw(RuntimeError("database locked"))
-    try:
-        code, body = await post("/anki-card-notes", {"notes": [{"guid": "guid-a"}]})
-    finally:
-        card_notes.find_card_notes = find_card_notes
-    assert code == 500 and body == {"error": "read_failed"}, (code, body)
-
     # A failure outside the search, which only Tornado catches, answers the same code.
-    within_limit = handlers.FindNotesHandler.body_within_limit
-    handlers.FindNotesHandler.body_within_limit = lambda self: (_ for _ in ()).throw(RuntimeError("unforeseen"))
+    whole_body = handlers.FindNotesHandler.whole_body
+    handlers.FindNotesHandler.whole_body = lambda self: (_ for _ in ()).throw(RuntimeError("unforeseen"))
     try:
         code, body = await post("/anki-find-notes", {"search": SEARCH})
     finally:
-        handlers.FindNotesHandler.body_within_limit = within_limit
+        handlers.FindNotesHandler.whole_body = whole_body
     assert code == 500 and body == {"error": "read_failed"}, (code, body)
 
 
@@ -661,7 +420,7 @@ async def check_open():
     assert code == 200 and body == {"missing": [deleted.id]}, (code, body)
     assert kwargs == {"search": (f"nid:{kept.id},{other.id}",)}, kwargs
 
-    # When none is left, nothing opens, as filling a deleted note answers.
+    # When none is left, nothing opens.
     code, body, windows = await open_notes([deleted.id, 999])
     assert code == 410 and body == {"error": "note_missing"}, (code, body)
     assert windows == [], windows
@@ -689,9 +448,7 @@ async def check_busy():
     aqt.gui_hooks.sync_will_start()
     try:
         for path, payload in (
-            ("/anki-card-notes", {"notes": [{"guid": "guid-a"}]}),
             ("/anki-find-notes", {"search": SEARCH}),
-            ("/anki-fill-note", {"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}]}),
             ("/anki-open-notes", {"noteIds": [plain.id]}),
         ):
             code, body = await post(path, payload)
@@ -704,9 +461,7 @@ async def main():
     global port
     application = tornado.web.Application(
         [
-            ("/anki-card-notes", handlers.CardNotesHandler),
             ("/anki-find-notes", handlers.FindNotesHandler),
-            ("/anki-fill-note", handlers.FillNoteHandler),
             ("/anki-open-notes", handlers.OpenNotesHandler),
         ],
         connection=None,
@@ -716,11 +471,9 @@ async def main():
     port = sock.getsockname()[1]
     try:
         await check_find()
-        await check_card_notes()
-        await check_fill()
+        check_card_notes()
         await check_guard()
         await check_read_failure()
-        await check_write_failure()
         await check_open()
         await check_busy()
     finally:

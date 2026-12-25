@@ -30,8 +30,6 @@ import anki
 from anki.utils import is_win
 from .config import get, set
 
-from inspect import signature
-
 # Set up early logging with memory buffer to capture logs before profile loads
 from logging.handlers import MemoryHandler
 _early_log_buffer = None
@@ -155,34 +153,16 @@ def setup_hooks():
         editor.current_editor.on_addcards_did_change_deck(id)
         toolbar.refresh_migaku_toolbar()
 
-    if getattr(aqt.gui_hooks, "add_cards_did_change_deck", None):
-        aqt.gui_hooks.add_cards_did_change_deck.append(deck_change)
-    else:
-        aqt.addcards.AddCards.on_deck_changed = anki.hooks.wrap(
-            aqt.addcards.AddCards.on_deck_changed,
-            lambda _, id: deck_change(id),
-            "before",
-        )
+    aqt.gui_hooks.add_cards_did_change_deck.append(deck_change)
 
     ### MODEL CHANGE
     def notetype_change(id):
         editor.current_editor.on_addcards_did_change_note_type(id)
         toolbar.refresh_migaku_toolbar()
 
-    if getattr(aqt.gui_hooks, "add_cards_did_change_note_type", None):
-        aqt.gui_hooks.add_cards_did_change_note_type.append(
-            lambda _, id: notetype_change(id)
-        )
-    elif getattr(aqt.addcards.AddCards, "on_notetype_change", None):
-        aqt.addcards.AddCards.on_notetype_change = anki.hooks.wrap(
-            aqt.addcards.AddCards.on_notetype_change,
-            lambda _, id: notetype_change(id),
-        )
-    else:
-        aqt.addcards.AddCards.onModelChange = anki.hooks.wrap(
-            aqt.addcards.AddCards.onModelChange,
-            notetype_change,
-        )
+    aqt.gui_hooks.add_cards_did_change_note_type.append(
+        lambda _, id: notetype_change(id)
+    )
 
     aqt.gui_hooks.editor_did_init.append(editor.current_editor.set_current_editor)
     aqt.editor.Editor.cleanup = anki.hooks.wrap(
@@ -212,20 +192,12 @@ def setup_hooks():
 
     aqt.gui_hooks.collection_did_load.append(overwrite_defaults_for_adding)
 
-    sig = signature(aqt.addcards.AddCards.on_notetype_change)
-
-    if len(sig.parameters) == 2:
-        aqt.addcards.AddCards.on_notetype_change = anki.hooks.wrap(
-            aqt.addcards.AddCards.on_notetype_change,
-            lambda addcards, _1: editor.reset_migaku_mode(addcards.editor),
-            "before",
-        )
-    else:
-        aqt.addcards.AddCards.on_notetype_change = anki.hooks.wrap(
-            aqt.addcards.AddCards.on_notetype_change,
-            lambda addcards, _1, _2: editor.reset_migaku_mode(addcards.editor),
-            "before",
-        )
+    # Newer Anki also passes whether to change the deck.
+    aqt.addcards.AddCards.on_notetype_change = anki.hooks.wrap(
+        aqt.addcards.AddCards.on_notetype_change,
+        lambda addcards, *_: editor.reset_migaku_mode(addcards.editor),
+        "before",
+    )
 
     aqt.gui_hooks.add_cards_did_init.append(
         lambda _: toolbar.refresh_migaku_toolbar_opened_addcards()
