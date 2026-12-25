@@ -12,24 +12,32 @@
 ### Enhancements
 
 - Cards: new Source, Frequency and Frequency Rank fields. They are filled after the next browser extension update
+- Syntax: one Undo takes back adding or removing syntax, even for many cards
+- Reset Card Ease: now asks first, and no longer removes reviews from your other devices
+- Note types: the add-on now asks before it adds back a field you deleted
+- Connection: works when another program uses the add-on's port. This also needs the next browser extension update
+- Anki 26.11 is now supported, so the message about an untested version no longer shows
+
+### Bug fixes
+
 - Cards: fixed furigana after line breaks and commas, and above numbers such as 2022年
 - Cards: word popups are no longer cut off at the edge
 - Cards: text no longer moves when a reading appears on hover
-- Syntax: one Undo takes back adding or removing syntax, even for many cards
+- Cards: English text on Japanese cards now keeps its spaces
+- Cards: fixed the part of speech breaking into single letters in the popup of short words
 - Syntax: removing Japanese syntax now keeps spaces, images and your own notes in brackets
 - Hotkeys: no longer replace the text you selected
 - Hotkeys: the settings now show the right key, such as Shift+2 instead of Shift+@
 - Editing: fixed Ctrl+V not working when you edit a card during a review
+- Editing: fixed word popups breaking after you paste text into a word's brackets
 - Settings: fixed some changes in Settings/Help not being saved
-- Reset Card Ease: now asks first, and no longer removes reviews from your other devices
-- Note types: the add-on now asks before it adds back a field you deleted
 - Note types: CSS and HTML you added to a copy of a Migaku note type now stay when the add-on updates
+- Note types: fixed an error at every start after you renamed a card template
 - Migaku Options: your choices for the front of a card now take effect, including choices you made in an older version
 - Import to Migaku: fixed due dates that were a day off if your day in Anki doesn't start at 4am
 - Import to Migaku: suspended cards no longer count towards the free trial limit
 - Import to Migaku: fixed cards being left out when their picture or audio could no longer be downloaded
 - First start: fixed "Downloading ffprobe failed" showing on new computers
-- Connection: works when another program uses the add-on's port. This also needs the next browser extension update
 - Dark mode: empty checkboxes are visible now
 
 ### Removed
