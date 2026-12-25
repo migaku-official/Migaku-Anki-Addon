@@ -25,13 +25,7 @@ class BalanceScheduler:
         return int(time.time() * SECOND_MS)
 
     def tomorrow_start_ms(self):
-        sched = self.col.sched
-
-        # <= 2.1.49
-        if hasattr(sched, "dayCutoff"):
-            return sched.dayCutoff * SECOND_MS
-
-        return sched.day_cutoff * SECOND_MS
+        return self.col.sched.day_cutoff * SECOND_MS
 
     def today_start_ms(self):
         return self.tomorrow_start_ms() - DAY_MS

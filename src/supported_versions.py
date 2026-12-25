@@ -3,7 +3,8 @@ The Anki versions this add-on is tested with.
 
 CI loads the add-on in the first and last release of each Python version Anki bundles within the range, and a weekly
 run tries the newest release and beta. Supporting a new Anki release is a green run of that check, a change to
-TESTED_UNTIL, and the same version at the top of the CI matrix, which a test keeps in step. Outside the range the add-on still runs, and the user is told which versions are tested.
+TESTED_UNTIL, and the same version at the top of the CI matrix, which a test keeps in step. On a newer Anki the add-on
+still runs, and the user is told which versions are tested. On an older one it may not load.
 """
 
 import re

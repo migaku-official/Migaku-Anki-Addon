@@ -9,7 +9,6 @@ import json
 from collections import Counter
 
 from anki.collection import Collection
-from anki.errors import DBError
 
 from .review_picks import (
     HOME_DECK_SQL,
@@ -219,13 +218,8 @@ def stability_sql(col: Collection):
     """
     Returns the SQL that reads a card's FSRS stability in days, or NULL while FSRS is off.
     A card keeps the memory state FSRS gave it after FSRS is turned off, and that stability no longer describes the card.
-    Anki versions without FSRS have no extract_fsrs_variable function.
     """
     if not col.get_config("fsrs", False):
-        return "NULL"
-    try:
-        col.db.scalar("SELECT extract_fsrs_variable('', 's')")
-    except DBError:
         return "NULL"
     return "extract_fsrs_variable(c.data, 's')"
 

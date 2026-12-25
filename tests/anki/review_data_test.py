@@ -13,7 +13,6 @@ import types
 from pathlib import Path
 
 from anki.collection import Collection
-from anki.errors import DBError
 
 addon = types.ModuleType("addon")
 addon.__path__ = [str(Path(__file__).parents[2] / "src")]
@@ -252,21 +251,13 @@ twice = read(999, 2000, [pick, {**pick, "fieldNames": ["Gone", "Back"]}])
 assert twice["missingFields"] == [{"noteTypeId": basic["id"], "fieldName": "Gone"}], twice["missingFields"]
 assert {card["cardId"]: card["fields"] for card in twice["cards"]}[learning] == {"Front": "学ぶ", "Back": "to learn"}
 
-# FSRS stability, only while FSRS is on, on the Anki versions that have FSRS.
-try:
-    col.db.scalar("SELECT extract_fsrs_variable('', 's')")
-    has_fsrs = True
-except DBError:
-    has_fsrs = False
+# FSRS stability, only while FSRS is on.
 col.set_config("fsrs", True)
 fsrs_card = add(basic, words, Front="記", Back="memory")
 answer(fsrs_card, 3, 1500)
 answer(fsrs_card, 3, 1501)
 [fsrs] = read(1499, 1501, [pick], until_usn=SYNCED_USN)["cards"]
-if has_fsrs:
-    assert fsrs["stability"] > 0, fsrs
-else:
-    assert fsrs["stability"] is None, fsrs
+assert fsrs["stability"] > 0, fsrs
 col.set_config("fsrs", False)
 [fsrs_off] = read(1499, 1501, [pick], until_usn=SYNCED_USN)["cards"]
 assert fsrs_off["stability"] is None, fsrs_off
