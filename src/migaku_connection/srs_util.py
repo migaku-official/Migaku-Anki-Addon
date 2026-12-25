@@ -117,7 +117,6 @@ async def get_syntax(lang, text):
 
 upload_host = "https://file-sync-worker-api.migaku.com/data/SRSMEDIA"
 upload_num_threads = 25
-upload_data_size = 0
 
 first_timeout = 10
 
@@ -288,9 +287,6 @@ def _upload_media_single_attempt(fname, user_token, is_audio=False):
 
         upload_info = r.json()
         file_path = upload_info["filePath"]
-
-        global upload_data_size
-        upload_data_size += len(data)
 
         return "r2://" + file_path
 
