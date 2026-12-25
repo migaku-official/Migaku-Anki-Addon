@@ -187,9 +187,7 @@ class MigakuConnection(QObject):
                 self.handlers,
                 connection=self,
                 anki_version=anki.buildinfo.version,
-                extra_browser_extension_ids=request_guard.extension_ids_from_config(
-                    config.get(request_guard.CONFIG_KEY)
-                ),
+                extra_browser_extension_ids=frozenset(config.get(request_guard.CONFIG_KEY, [])),
                 anki_port=aqt.mw.mediaServer.getPort(),
             )
             self.thread = MigakuServerThread(self.server)
