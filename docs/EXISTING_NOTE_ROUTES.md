@@ -29,7 +29,7 @@ Migaku's core decides which notes match a word: it sends an Anki search and chec
 ```
 
 - Notes come most recently changed first, at most `limit` of them. `modified` is the note's change time in milliseconds.
-- `decks` lists the decks the note's cards are in, in the order of its cards, each once. A card in a filtered deck counts toward its home deck.
+- `decks` lists the decks the note's cards are in, in the order of its cards, each once. A card in a filtered deck counts toward its home deck, and a deck the collection no longer has is left out.
 - `fields` holds every field of the note, in its note type's order, as Anki stores it.
 - A search Anki cannot read answers 400 `{"error": "invalid_search", "message": "<Anki's reason>"}`. Anything else wrong with the request answers 400 `invalid_request` with `part` naming the piece.
 - Any other failure to read the collection answers 500 `read_failed`, and Anki busy or closed answers 503 as for the other routes.

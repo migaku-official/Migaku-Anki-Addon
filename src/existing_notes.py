@@ -10,10 +10,11 @@ Errors are answered as codes, which the client turns into text in the user's lan
 
 from anki.collection import Collection
 from anki.errors import InvalidInput, SearchError
+from anki.utils import ids2str
 
 from . import add_note
-from .card_notes import home_decks
 from .request_error import RequestError, invalid, json_object
+from .review_picks import HOME_DECK_SQL
 
 DEFAULT_FOUND = 20
 MAX_FOUND = 100
@@ -45,7 +46,7 @@ def find_notes(col: Collection, search, limit):
     except (InvalidInput, SearchError) as error:
         raise RequestError(400, "invalid_search", message=str(error))
     note_ids = note_ids[:limit]
-    decks = home_decks(col, note_ids)
+    decks = _home_decks(col, note_ids)
     return {"notes": [_found(col.get_note(note_id), decks[note_id]) for note_id in note_ids]}
 
 
@@ -56,6 +57,26 @@ def _found(note, decks):
         "modified": note.mod * 1000,
         "decks": decks,
         "fields": [{"name": name, "html": html} for name, html in note.items()],
+    }
+
+
+def _home_decks(col: Collection, note_ids):
+    """
+    The decks the cards of each note are in, by note id: each deck once, in the order of the note's cards.
+
+    A card in a filtered deck counts toward its home deck, and a deck the collection no longer has is left out.
+    """
+    deck_ids = {note_id: [] for note_id in note_ids}
+    cards = col.db.execute(
+        f"SELECT c.nid, {HOME_DECK_SQL} FROM cards AS c WHERE c.nid IN {ids2str(note_ids)} ORDER BY c.nid, c.ord"
+    )
+    for note_id, deck_id in cards:
+        if deck_id not in deck_ids[note_id]:
+            deck_ids[note_id].append(deck_id)
+    decks = {deck_id: col.decks.get(deck_id, default=False) for ids in deck_ids.values() for deck_id in ids}
+    return {
+        note_id: [{"id": deck_id, "name": decks[deck_id]["name"]} for deck_id in ids if decks[deck_id]]
+        for note_id, ids in deck_ids.items()
     }
 
 

@@ -13,7 +13,7 @@ class DecksHandler(CollectionHandler):
     with `all=true` every deck and note type a new card can go to. With `tag`, it also counts each deck's cards from
     Migaku's own notes with that tag. It also names the deck and note type the add-on would put the next Migaku card in,
     by default_choice.
-    POST finds the deck a Migaku deck is sent to, and creates it unless the request says not to.
+    POST finds or creates the deck a Migaku deck is sent to.
     """
 
     async def get(self):
@@ -37,15 +37,15 @@ class DecksHandler(CollectionHandler):
 
     async def post(self):
         try:
-            request = anki_decks.parse_deck_request(self.request.body)
-            await self.use_collection(lambda col: find_or_create(col, request))
+            name = anki_decks.parse_deck_request(self.request.body)
+            await self.use_collection(lambda col: find_or_create(col, name))
         except RequestError as error:
             self.set_status(error.status)
             self.finish(error.answer())
 
 
-def find_or_create(col, request):
-    result, changes = anki_decks.deck_for_name(col, **request)
+def find_or_create(col, name):
+    result, changes = anki_decks.deck_for_name(col, name)
     if changes is not None:
         announce_changes(changes)
     return result

@@ -22,7 +22,7 @@ from anki.cards import FSRSMemoryState
 from anki.collection import Collection
 from anki.notes import Note
 
-from .card_notes import existing_note_ids, parse_guid_and_tags
+from .card_notes import existing_note_id
 from .empty_field import is_empty_field
 from .field_rules import apply_field_rules
 from .migaku_day import due_in_anki, time_on_migaku_day
@@ -90,7 +90,7 @@ def _parse_note(entry, prefix) -> dict:
     note = entry.get("note")
     if not isinstance(note, dict):
         raise invalid(prefix + "note")
-    guid, tags = parse_guid_and_tags(note, prefix + "note.")
+    guid, tags = _parse_guid_and_tags(note, prefix + "note.")
     return {
         "deck_id": deck_id,
         "note_type_id": note_type_id,
@@ -100,6 +100,21 @@ def _parse_note(entry, prefix) -> dict:
         "media": parse_media(entry.get("media", []), prefix),
         "schedule": _parse_schedule(entry.get("schedule"), prefix),
     }
+
+
+def _parse_guid_and_tags(note: dict, prefix):
+    """
+    The GUID and the tags of a note in a request, or raises RequestError naming the part that is wrong.
+    """
+    guid = note.get("guid")
+    if not isinstance(guid, str) or not guid:
+        raise invalid(prefix + "guid")
+    tags = note.get("tags", [])
+    if not isinstance(tags, list) or not all(
+        isinstance(tag, str) and tag and not re.search(r"\s", tag) for tag in tags
+    ):
+        raise invalid(prefix + "tags")
+    return guid, tags
 
 
 def parse_fields(fields, part) -> dict:
@@ -351,7 +366,7 @@ def _answer(note, created, changed, filled):
 
 
 def _existing_note(col: Collection, guid, tags):
-    note_id = existing_note_ids(col, [(guid, tags)])[0]
+    note_id = existing_note_id(col, guid, tags)
     return None if note_id is None else col.get_note(note_id)
 
 

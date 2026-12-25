@@ -1,6 +1,6 @@
 """
-Runs /anki-card-notes, /anki-find-notes and /anki-open-notes on a real server and collection, with the collection work
-on a stand-in for Anki's main thread.
+Runs /anki-find-notes and /anki-open-notes on a real server and collection, with the collection work on a stand-in for
+Anki's main thread, and looks up the note a card already has.
 Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for example
 `pip install "aqt[qt]==26.9.5"`, then `python tests/anki/existing_notes_test.py`.
 """
@@ -34,7 +34,6 @@ config = types.ModuleType("addon.config")
 config.get = lambda key, default=None: default
 sys.modules.update({"addon": addon, "addon.migaku_connection": connection, "addon.config": config})
 handlers = importlib.import_module("addon.migaku_connection.existing_notes_handlers")
-add_note = importlib.import_module("addon.add_note")
 card_notes = importlib.import_module("addon.card_notes")
 sync_status = importlib.import_module("addon.migaku_connection.sync_status")
 limited_body = importlib.import_module("addon.migaku_connection.limited_body")
@@ -313,50 +312,11 @@ def tagged(guid, tags, deck):
     return note.id
 
 
-async def card_notes_of(*cards):
-    code, body = await post("/anki-card-notes", {"notes": [{"guid": guid, "tags": tags} for guid, tags in cards]})
-    assert code == 200, (code, body)
-    return [entry and entry["noteId"] for entry in body["notes"]]
-
-
-async def check_card_notes():
-    # Every card gets the note it already has and that note's decks, in the order asked for, or null when it has none.
-    # A deck the user renamed answers its new name, a card in a filtered deck its home deck, and a card in a deck that
-    # is gone none.
-    renamed = col.decks.id("Sent from Migaku")
-    by_guid = tagged("guid-a", ["Migaku::card::1"], renamed)
+def check_card_notes():
+    # A card's note is the one with its GUID, or else the one with its card tag. The tag is matched whole, and only the
+    # letters a to z match in any case.
+    by_guid = tagged("guid-a", ["Migaku::card::1"], mined)
     by_tag = tagged("guid-phone", ["first", "migaku::CARD::2", "last"], mined)
-    lost = tagged("guid-lost", ["Migaku::card::3"], mined)
-    col.decks.rename(col.decks.get(renamed), "My own name")
-    col.db.execute("UPDATE cards SET did = ?, odid = ? WHERE nid = ?", filtered, mined, by_tag)
-    col.db.execute("UPDATE cards SET did = 999999 WHERE nid = ?", lost)
-    notices.clear()
-    changed = col.mod
-    code, body = await post(
-        "/anki-card-notes",
-        {
-            "notes": [
-                {"guid": "guid-c", "tags": ["Migaku::card::2"]},
-                {"guid": "guid-none", "tags": ["Migaku::card::9"]},
-                {"guid": "guid-a"},
-                {"guid": "guid-lost", "tags": []},
-                {"guid": "guid-a", "tags": ["Migaku::card::2"]},
-            ]
-        },
-    )
-    in_renamed = {"noteId": by_guid, "decks": [{"id": renamed, "name": "My own name"}]}
-    assert code == 200 and body == {
-        "notes": [
-            {"noteId": by_tag, "decks": [{"id": mined, "name": "Japanese::Mined"}]},
-            None,
-            in_renamed,
-            {"noteId": lost, "decks": []},
-            in_renamed,
-        ]
-    }, (code, body)
-    assert notices == [] and col.mod == changed, (notices, col.mod, changed)
-
-    # A tag is matched whole, whether one card is looked up or several, and only the letters a to z match in any case.
     longer = tagged("guid-long", ["Migaku::card::777"], mined)
     tagged("guid-dotless", ["M\u0131gaku::card::55"], mined)
     # Anki itself writes the Kelvin sign as a plain K.
@@ -364,61 +324,29 @@ async def check_card_notes():
     col.db.execute("UPDATE notes SET tags = ' Migaku::card::56 Miga\u212au::card::57 ' WHERE id = ?", kelvin)
     tagged("guid-under", ["x::Migaku::card::66", "Migaku::card::66::x"], mined)
     tagged("guid-digit", ["Migaku::card::\u0667"], mined)
-    for cards, expected in (
-        ([("n1", ["Migaku::card::77"])], [None]),
-        ([("n1", ["Migaku::card::77"]), ("n2", ["other", "Migaku::card::777"])], [None, longer]),
-        ([("n1", ["Migaku::card::55"])], [None]),
-        ([("n1", ["Migaku::card::55"]), ("n2", ["Migaku::card::777"])], [None, longer]),
-        ([("n1", ["Migaku::card::57"])], [None]),
-        ([("n1", ["Migaku::card::57"]), ("n2", ["Migaku::card::777"])], [None, longer]),
-        ([("n1", ["Migaku::card::66"])], [None]),
-        ([("n1", ["Migaku::card::66"]), ("n2", ["Migaku::card::777"])], [None, longer]),
-        ([("n1", ["Migaku::card::\u0667"])], [None]),
-        ([("n1", ["Migaku::card::%"]), ("n2", ["Migaku::language::ja"])], [None, None]),
-        ([("n1", ["Migaku::card::777"]), ("n2", ["Migaku::card::777"])], [longer, longer]),
-        ([("n1", ["Migaku::card::66::x", "Migaku::card::777"])], [longer]),
+    for guid, tags, expected in (
+        ("guid-a", [], by_guid),
+        ("guid-a", ["Migaku::card::2"], by_guid),
+        ("new", ["Migaku::card::2"], by_tag),
+        ("new", [], None),
+        ("new", ["Migaku::card::9"], None),
+        ("new", ["Migaku::card::77"], None),
+        ("new", ["other", "Migaku::card::777"], longer),
+        ("new", ["Migaku::card::55"], None),
+        ("new", ["Migaku::card::57"], None),
+        ("new", ["Migaku::card::66"], None),
+        ("new", ["Migaku::card::\u0667"], None),
+        ("new", ["Migaku::card::%"], None),
+        ("new", ["Migaku::card::66::x", "Migaku::card::777"], longer),
     ):
-        assert await card_notes_of(*cards) == expected, (cards, expected)
+        assert card_notes.existing_note_id(col, guid, tags) == expected, (guid, tags, expected)
 
-    # Of several notes with a card's tag, the oldest is the card's note, one card at a time or many.
+    # Of several notes with a card's tag, or with its GUID, the oldest is the card's note.
     newer = tagged("guid-twin", ["Migaku::card::777"], core)
-    assert newer > longer
-    assert await card_notes_of(("n1", ["Migaku::card::777"])) == [longer]
-    assert await card_notes_of(("n1", ["Migaku::card::777"]), ("n2", ["Migaku::card::2"])) == [longer, by_tag]
-
-    # So is the oldest of several notes with the card's GUID.
+    assert newer > longer and card_notes.existing_note_id(col, "new", ["Migaku::card::777"]) == longer
     first = tagged("guid-copied", [], mined)
     col.db.execute("UPDATE notes SET guid = 'guid-copied' WHERE id = ?", newer)
-    assert newer < first
-    assert await card_notes_of(("guid-copied", [])) == [newer]
-    col.db.execute("UPDATE notes SET guid = 'guid-twin' WHERE id = ?", newer)
-
-    # The notes are the ones sending the cards would find.
-    for guid, tags in (("n1", ["Migaku::card::777"]), ("guid-twin", ["Migaku::card::2"]), ("n1", ["Migaku::card::77"])):
-        sent_to = add_note._existing_note(col, guid, tags)
-        assert await card_notes_of((guid, tags)) == [sent_to and sent_to.id], (guid, tags)
-
-    full = [{"guid": f"new-{index}", "tags": [f"Migaku::card::{index + 1000}"]} for index in range(card_notes.MAX_CARD_NOTES)]
-    code, body = await post("/anki-card-notes", {"notes": full})
-    assert code == 200 and body == {"notes": [None] * len(full)}, code
-    code, body = await post("/anki-card-notes", {"notes": full + full[:1]})
-    assert code == 413 and body == {"error": "too_large", "maxNotes": card_notes.MAX_CARD_NOTES}, (code, body)
-    code, body = await post_chunked("/anki-card-notes", {"notes": [{"guid": "x" * (1024 * 1024)}]})
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 1024 * 1024}, (code, body)
-
-    for payload, part in (
-        (b"not json", "body"),
-        ({}, "notes"),
-        ({"notes": []}, "notes"),
-        ({"notes": {}}, "notes"),
-        ({"notes": ["guid-a"]}, "notes[0]"),
-        ({"notes": [{"guid": "guid-a"}, {"tags": []}]}, "notes[1].guid"),
-        ({"notes": [{"guid": ""}]}, "notes[0].guid"),
-        ({"notes": [{"guid": "guid-a", "tags": "Migaku::card::1"}]}, "notes[0].tags"),
-        ({"notes": [{"guid": "guid-a", "tags": ["two words"]}]}, "notes[0].tags"),
-    ):
-        code, body = await post("/anki-card-notes", payload)
-        assert code == 400 and body == {"error": "invalid_request", "part": part}, (payload, code, body)
+    assert newer < first and card_notes.existing_note_id(col, "guid-copied", []) == newer
 
 
 class ServerErrors(logging.Handler):
@@ -440,8 +368,8 @@ async def check_guard():
     logging.getLogger("tornado.application").addHandler(server_errors)
     try:
         for path, payload in (
-            ("/anki-card-notes", {"notes": [{"guid": "guid-a"}]}),
             ("/anki-find-notes", {"search": SEARCH}),
+            ("/anki-open-notes", {"noteIds": [plain.id]}),
         ):
             for headers in ({"Origin": "https://evil.example"}, {"Host": "evil.example"}):
                 code, body = await post(path, payload, headers)
@@ -464,15 +392,6 @@ async def check_read_failure():
         code, body = await post("/anki-find-notes", {"search": SEARCH})
     finally:
         col.find_notes = find_notes
-    assert code == 500 and body == {"error": "read_failed"}, (code, body)
-
-    # So does a lookup of cards that fails.
-    find_card_notes = card_notes.find_card_notes
-    card_notes.find_card_notes = lambda *args: (_ for _ in ()).throw(RuntimeError("database locked"))
-    try:
-        code, body = await post("/anki-card-notes", {"notes": [{"guid": "guid-a"}]})
-    finally:
-        card_notes.find_card_notes = find_card_notes
     assert code == 500 and body == {"error": "read_failed"}, (code, body)
 
     # A failure outside the search, which only Tornado catches, answers the same code.
@@ -546,7 +465,6 @@ async def check_busy():
     aqt.gui_hooks.sync_will_start()
     try:
         for path, payload in (
-            ("/anki-card-notes", {"notes": [{"guid": "guid-a"}]}),
             ("/anki-find-notes", {"search": SEARCH}),
             ("/anki-open-notes", {"noteIds": [plain.id]}),
         ):
@@ -560,7 +478,6 @@ async def main():
     global port
     application = tornado.web.Application(
         [
-            ("/anki-card-notes", handlers.CardNotesHandler),
             ("/anki-find-notes", handlers.FindNotesHandler),
             ("/anki-open-notes", handlers.OpenNotesHandler),
         ],
@@ -571,7 +488,7 @@ async def main():
     port = sock.getsockname()[1]
     try:
         await check_find()
-        await check_card_notes()
+        check_card_notes()
         await check_guard()
         await check_read_failure()
         await check_open()

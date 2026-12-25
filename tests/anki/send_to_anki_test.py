@@ -155,21 +155,6 @@ async def check():
         code, body = await post("/anki-decks", {"name": name})
         assert code == 200 and body["name"] == created, (name, code, body)
 
-    # Asking without creating answers the deck Anki matches to the name, and a missing one as null, writing nothing.
-    decks_before = len(col.decks.all_names_and_ids())
-    code, body = await post("/anki-decks", {"name": "japanese::sent", "create": False})
-    assert code == 200 and body == {"deckId": sent, "name": "Japanese::Sent", "created": False}, (code, body)
-    code, body = await post("/anki-decks", {"name": "Japanese::Missing", "create": False})
-    assert code == 200 and body == {"deckId": None}, (code, body)
-    code, body = await post("/anki-decks", {"name": "Filtered", "create": False})
-    assert code == 400 and body == {"error": "deck_filtered"}, (code, body)
-    for create in (None, 0, "false"):
-        code, body = await post("/anki-decks", {"name": "Japanese::Missing", "create": create})
-        assert code == 400 and body == {"error": "invalid_request", "part": "create"}, (create, code, body)
-    assert len(col.decks.all_names_and_ids()) == decks_before
-    code, body = await post("/anki-decks", {"name": "Japanese::Explicit", "create": True})
-    assert code == 200 and body["created"] is True, (code, body)
-
     # A language's note type is installed once, and Anki's open screens are told about it only then.
     notices = []
     aqt.gui_hooks.operation_did_execute.append(lambda changes, handler: notices.append(changes))
