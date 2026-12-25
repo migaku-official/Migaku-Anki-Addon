@@ -8,7 +8,8 @@ step with AnkiWeb: after a sync, and after AnkiWeb confirms nothing is left to s
 
 On profile open the dialog waits for the first such sync of the session, automatic or started by the user,
 unless the user skipped all of these fields on this profile before. The menu item starts a sync and asks after it.
-A profile without an AnkiWeb login has nothing to overwrite, and is asked at once.
+A profile without an AnkiWeb login is asked at once. Once it has synced before, the dialog says to log in first when
+there are other devices, because the next sync after adding fields keeps only one of the two copies.
 """
 
 from html import escape
@@ -29,6 +30,7 @@ from .user_text import (
     FIELDS_COLLECTION_CHANGED_TEXT,
     FIELDS_FULL_SYNC_PENDING_TEXT,
     FIELDS_LATER_TEXT,
+    FIELDS_LOGGED_OUT_TEXT,
     FIELDS_MENU_ITEM,
     FIELDS_NOT_IN_SYNC_TOOLTIP,
     FIELDS_NOT_SYNCED_TEXT,
@@ -218,7 +220,7 @@ def ask() -> None:
     uploads = logged_in()
     fields = fields_to_offer()
     by_name = {aqt.mw.col.models.get(note_type_id)["name"]: names for note_type_id, names in fields.items()}
-    parts = [question(by_name), FIELDS_SYNC_TEXT if uploads else "", FIELDS_LATER_TEXT]
+    parts = [question(by_name), sync_text(), FIELDS_LATER_TEXT]
     text = "\n\n".join(part for part in parts if part)
     adds = ask_user(FIELDS_TITLE, text, accept=FIELDS_ADD_BUTTON, reject=FIELDS_SKIP_BUTTON)
     remember_skipped(set() if adds else skipped_fields() | names_in(fields))
@@ -227,6 +229,16 @@ def ask() -> None:
     elif adds:
         add_fields(aqt.mw.col, fields)
         update_all_installed()
+
+
+def sync_text() -> str:
+    """
+    What adding fields means for the user's other devices. Nothing for a collection that never synced.
+    """
+    if logged_in():
+        return FIELDS_SYNC_TEXT
+    has_synced = aqt.mw.col.db.scalar("SELECT ls FROM col") > 0
+    return FIELDS_LOGGED_OUT_TEXT if has_synced else ""
 
 
 def question(fields: Dict[str, List[str]]) -> str:

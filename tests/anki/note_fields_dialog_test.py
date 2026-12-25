@@ -344,6 +344,18 @@ assert shown["dialog"] == f"{new_fields}\n\n{user_text.FIELDS_LATER_TEXT}", show
 assert shown["default"] == user_text.FIELDS_SKIP_BUTTON, shown
 col.close()
 
+# A collection that synced before can have reviews waiting on other devices, so it says to log in first. The fields can
+# still be added.
+col = new_collection()
+col.db.execute("UPDATE col SET ls = 1")
+answer["button"] = user_text.FIELDS_ADD_BUTTON
+open_profile(col, "Logged out", logged_in=False)
+[shown] = dialogs()
+assert shown["dialog"] == f"{new_fields}\n\n{user_text.FIELDS_LOGGED_OUT_TEXT}\n\n{user_text.FIELDS_LATER_TEXT}", shown
+assert note_type_mgr.missing_fields(col, True) == {}, events
+col.close()
+answer["button"] = user_text.FIELDS_SKIP_BUTTON
+
 # The AnkiWeb check never runs on Anki's collection queue.
 assert TaskManager.on_collection_queue and not any(TaskManager.on_collection_queue), TaskManager.on_collection_queue
 

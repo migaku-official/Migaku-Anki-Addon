@@ -27,6 +27,10 @@ FIELDS_SYNC_TEXT = (
     "2. Click Add Fields. This computer syncs, adds the fields and uploads your collection to AnkiWeb.\n"
     "3. Sync the other devices again and choose to download from AnkiWeb. <b>Don't study anywhere else until then.</b>"
 )
+FIELDS_LOGGED_OUT_TEXT = (
+    "You're not logged in to AnkiWeb. If you also study on other devices, log in and sync Anki before you add the "
+    "fields. Otherwise, reviews from those devices could be lost."
+)
 FIELDS_LATER_TEXT = f"You can skip this now and add the fields later from Migaku > {FIELDS_MENU_LABEL}."
 FIELDS_ADD_BUTTON = "Add Fields"
 FIELDS_SKIP_BUTTON = "Skip"
