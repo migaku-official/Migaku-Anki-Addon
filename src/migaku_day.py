@@ -6,32 +6,28 @@ different dates. A card sent to Anki and one read back from it keep the date Mig
 """
 
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional, Tuple
+from typing import Tuple
 
 from anki.collection import Collection
 
 MIGAKU_DAY_START_HOUR = 4
 
 
-def due_in_anki(col: Collection, migaku_due: int, counted_from: Optional[date] = None) -> int:
+def due_in_anki(col: Collection, migaku_due: int) -> int:
     """
-    Anki's day number for the day `migaku_due` days after Migaku's day `counted_from`, which is Migaku's today when left
-    out.
+    Anki's day number for the day `migaku_due` days after Migaku's today.
     """
-    today, days_ahead = _today_and_days_ahead(col, counted_from)
+    today, days_ahead = _today_and_days_ahead(col)
     return today + migaku_due + days_ahead
 
 
-def time_on_migaku_day(migaku_days: int, counted_from: Optional[date] = None) -> int:
+def time_on_migaku_day(migaku_days: int) -> int:
     """
-    A time in epoch seconds for the day `migaku_days` days after Migaku's day `counted_from`, which is Migaku's today
-    when left out. It is whole days of 24 hours before now, as Anki counts the days since a review, and never later than
-    now. Close to 4am, a clock change in between can put it on the day beside the one asked for.
+    A time in epoch seconds for the day `migaku_days` days after Migaku's today. It is whole days of 24 hours before
+    now, as Anki counts the days since a review. Close to 4am, a clock change in between can put it on the day beside
+    the one asked for.
     """
-    now = _now()
-    if counted_from is not None:
-        migaku_days += (counted_from - migaku_day(now)).days
-    return int(now.timestamp()) + min(migaku_days, 0) * 86400
+    return int(_now().timestamp()) + migaku_days * 86400
 
 
 def migaku_days_until(col: Collection, anki_due: int) -> int:
@@ -57,14 +53,14 @@ def anki_day(day_cutoff: int, now: datetime) -> date:
     return datetime.fromtimestamp(day_cutoff - 86400, timezone(now.astimezone().utcoffset())).date()
 
 
-def _today_and_days_ahead(col: Collection, day: Optional[date] = None) -> Tuple[int, int]:
+def _today_and_days_ahead(col: Collection) -> Tuple[int, int]:
     """
-    Anki's day number, and how many days `day`, or else Migaku's today, is ahead of Anki's date, from one reading of the
-    clock and of Anki's day, so the two never come from different days.
+    Anki's day number, and how many days Migaku's today is ahead of Anki's date, from one reading of the clock and of
+    Anki's day, so the two never come from different days.
     """
     timing = col.sched._timing_today()
     now = _now()
-    return timing.days_elapsed, ((day or migaku_day(now)) - anki_day(timing.next_day_at, now)).days
+    return timing.days_elapsed, (migaku_day(now) - anki_day(timing.next_day_at, now)).days
 
 
 def _now() -> datetime:

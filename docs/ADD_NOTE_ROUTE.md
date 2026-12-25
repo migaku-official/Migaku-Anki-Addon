@@ -6,7 +6,6 @@ Migaku core renders a card into an Anki note: every field's HTML, the name of ea
 
 ```json
 {
-  "migakuDay": "2026-12-22",
   "notes": [
     {
       "deckId": 1700000000001,
@@ -36,7 +35,6 @@ Migaku core renders a card into an Anki note: every field's HTML, the name of ea
 - `note` is core's `AnkiNote` as it comes from the builder. The add-on reads `guid`, `tags` and each field's `name` and `html`.
 - `media` carries every file's bytes in base64. The add-on never downloads a file a request names.
 - A file name is letters, digits, `-` and `_`, then an extension, as core names them.
-- `migakuDay` is optional and is Migaku's date, as `YYYY-MM-DD`, that the days in every `schedule` count from. Without it they count from Migaku's today when the request arrives, so a client that sends a deck in several requests names the day it counted from. Otherwise the pages that arrive after 4am would be a day late.
 - `schedule` is optional and is core's `AnkiCardSchedule`. It is used only for the cards of a note the request creates. A client sends it for every card of a deck, a new card too, and leaves it out for a card made with the browser extension, because the Field Settings rules run only on notes without one.
 
 ## Answer
@@ -71,10 +69,10 @@ A note created with a `schedule` gives its cards Migaku's scheduling, so a deck 
 
 - `type` 0 is a new card, which keeps the position Anki gives it, and `type` 2 is a review card. A new card's `queue` is 0 or -1, and a review card's 2 or -1.
 - `queue` -1 suspends the card, whatever its type.
-- A review card is due `due` days after `migakuDay`. Migaku's day starts at 4am local time, whatever hour the user's Anki day starts at. `due` is under 1,000,000, the point past which Anki's Check Database moves a card back to today.
+- A review card is due `due` days after Migaku's today when the request arrives. Migaku's day starts at 4am local time, whatever hour the user's Anki day starts at. `due` is under 1,000,000, the point past which Anki's Check Database moves a card back to today.
 - `interval`, `ease`, `reviews` and `lapses` become the card's interval, ease, review count and lapse count, each a whole number Anki can store in 32 bits. A review card's ease is above 0.
 - `memoryState` becomes the card's FSRS memory state, and none is written when it is null. Stability is above 0 and difficulty runs from 1 to 10.
-- `lastReview`, 0 or less, is the day of the last review in days from `migakuDay`, and sets the card's last review time on Anki versions that keep one. A day after today gives the time the request arrives.
+- `lastReview`, 0 or less, is the day of the last review in days from Migaku's today, and sets the card's last review time on Anki versions that keep one.
 
 ## Errors for one note
 

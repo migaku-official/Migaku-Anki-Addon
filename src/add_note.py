@@ -16,7 +16,6 @@ import logging
 import math
 import os
 import re
-from datetime import date
 
 from anki.cards import FSRSMemoryState
 from anki.collection import Collection
@@ -60,26 +59,7 @@ def parse_request(body: bytes) -> dict:
         raise invalid("notes")
     if len(notes) > MAX_NOTES:
         raise RequestError(413, "too_large", maxNotes=MAX_NOTES)
-    counted_from = _parse_migaku_day(request)
-    return [
-        {**_parse_note(note, f"notes[{index}]."), "counted_from": counted_from} for index, note in enumerate(notes)
-    ]
-
-
-def _parse_migaku_day(request):
-    """
-    Migaku's date the days of every schedule in the request count from, or None when the request names none.
-    """
-    if "migakuDay" not in request:
-        return None
-    day = request["migakuDay"]
-    # Newer Python also reads other ISO forms, such as a week date.
-    if not isinstance(day, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
-        raise invalid("migakuDay")
-    try:
-        return date.fromisoformat(day)
-    except ValueError:
-        raise invalid("migakuDay")
+    return [_parse_note(note, f"notes[{index}].") for index, note in enumerate(notes)]
 
 
 def _parse_note(entry, prefix) -> dict:
@@ -192,7 +172,7 @@ def _parse_schedule(schedule, prefix):
     return schedule
 
 
-def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media, schedule, counted_from=None):
+def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media, schedule):
     """
     Adds the note, or fills the note the card already has, and writes the media files the written fields use.
     Returns the answer and Anki's record of what changed, which is None when nothing did.
@@ -200,8 +180,7 @@ def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media, 
     A card's existing note keeps its deck, note type and the schedule of its cards, gets the given fields that are
     empty, and gains any tags it lacks.
 
-    A new note's cards take `schedule` when there is one, with its days counted from Migaku's date `counted_from`, or
-    from Migaku's today when that is None. Adding the note and its schedule is one step in Anki's Undo.
+    A new note's cards take `schedule` when there is one. Adding the note and its schedule is one step in Anki's Undo.
 
     Everything is checked before anything is written. A written field never points at a file that is not in the
     media folder, and a file already there under the same name, in any case, is used only when it has the same bytes,
@@ -229,7 +208,7 @@ def add_note(col: Collection, deck_id, note_type_id, guid, tags, fields, media, 
         _set_fields_and_tags(note, fields, written_fields, tags)
         if schedule is None:
             return col.add_note(note, deck_id)
-        return _add_with_schedule(col, note, deck_id, schedule, counted_from)
+        return _add_with_schedule(col, note, deck_id, schedule)
 
     changes = _save_with_media(col, note, fields, written_fields, media, save)
     return _answer(note, created=True, changed=True, filled=written_fields), changes
@@ -322,12 +301,12 @@ def _save_with_media(col: Collection, note: Note, fields, written_fields, media,
         raise
 
 
-def _add_with_schedule(col: Collection, note, deck_id, schedule, counted_from):
+def _add_with_schedule(col: Collection, note, deck_id, schedule):
     undo_entry = col.add_custom_undo_entry(col.tr.actions_add_note())
     col.add_note(note, deck_id)
     try:
         for card in note.cards():
-            _schedule_card(col, card, schedule, counted_from)
+            _schedule_card(col, card, schedule)
             col.update_card(card)
     except BaseException:
         # Taking the note away in the same Undo step, so Undo cannot bring it back without its schedule and media.
@@ -337,18 +316,17 @@ def _add_with_schedule(col: Collection, note, deck_id, schedule, counted_from):
     return col.merge_undo_entries(undo_entry)
 
 
-def _schedule_card(col: Collection, card, schedule, counted_from):
+def _schedule_card(col: Collection, card, schedule):
     """
     Gives a new card the scheduling Migaku exported.
 
-    Migaku counts days from its own day `counted_from`, which starts at 4am, or from its today when that is None, so a
-    review card lands on the day Migaku meant, whatever hour the user's Anki day starts at. A new card keeps the
-    position Anki gave it.
+    Migaku counts days from its own today, which starts at 4am, so a review card lands on the day Migaku meant,
+    whatever hour the user's Anki day starts at. A new card keeps the position Anki gave it.
     """
     card.type = schedule["type"]
     card.queue = schedule["queue"]
     if schedule["type"] == REVIEW:
-        card.due = due_in_anki(col, schedule["due"], counted_from)
+        card.due = due_in_anki(col, schedule["due"])
     card.ivl = schedule["interval"]
     card.factor = schedule["ease"]
     card.reps = schedule["reviews"]
@@ -358,7 +336,7 @@ def _schedule_card(col: Collection, card, schedule, counted_from):
         card.memory_state = FSRSMemoryState(stability=memory["stability"], difficulty=memory["difficulty"])
     # Newer Anki keeps a card's last review time on the card, and older Anki has no such field.
     if schedule.get("lastReview") is not None and hasattr(card, "last_review_time"):
-        card.last_review_time = time_on_migaku_day(schedule["lastReview"], counted_from)
+        card.last_review_time = time_on_migaku_day(schedule["lastReview"])
 
 
 def _answer(note, created, changed, filled):
