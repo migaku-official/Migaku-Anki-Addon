@@ -5,7 +5,6 @@ import aqt
 from .. import card_notes, existing_notes
 from ..request_error import RequestError
 from ..util import raise_window
-from .collection_handler import announce_changes
 from .limited_body import LimitedBodyHandler
 
 logger = logging.getLogger("migaku.connection.existing_notes")
@@ -70,27 +69,6 @@ class CardNotesHandler(LimitedBodyHandler):
             self.finish({"error": self.failure_code})
 
 
-class FillNoteHandler(LimitedBodyHandler):
-    """
-    Writes fields Migaku rendered, with their media, into a note the user already has.
-    """
-
-    async def post(self):
-        body = self.body_within_limit()
-        if body is None:
-            return
-        try:
-            request = existing_notes.parse_fill_request(body)
-            await self.use_collection(lambda col: fill_and_announce(col, request))
-        except RequestError as error:
-            self.set_status(error.status)
-            self.finish(error.answer())
-        except Exception:
-            logger.exception("Failed to fill a note")
-            self.set_status(500)
-            self.finish({"error": self.failure_code})
-
-
 class OpenNotesHandler(LimitedBodyHandler):
     """
     Shows notes the user already has in Anki's Browse window, where they can read and edit them.
@@ -131,10 +109,3 @@ def open_in_browser(col, note_ids):
 
 def notes_search(note_ids):
     return "nid:" + ",".join(map(str, note_ids))
-
-
-def fill_and_announce(col, request):
-    result, changes = existing_notes.fill_note_by_id(col, **request)
-    if changes is not None:
-        announce_changes(changes)
-    return result

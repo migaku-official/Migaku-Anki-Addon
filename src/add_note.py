@@ -250,22 +250,21 @@ def _with_field_rules(col: Collection, note_type_id, fields, media) -> dict:
     }
 
 
-def fill_note(col: Collection, note: Note, fields, media, tags=(), overwrite=False):
+def fill_note(col: Collection, note: Note, fields, media, tags):
     """
     Writes the given fields into a note the user already has, with the media files they use, and adds the given tags
     it lacks.
     Returns the names of the fields written and Anki's record of what changed, which is None when nothing did.
 
     Only fields the note's type has are written, and only those that are empty there (see `is_empty_field`), so
-    nothing the user wrote in Anki is overwritten. With `overwrite`, every given field is written. A given field that
-    is empty by the same rule is never written, so it never clears one either.
+    nothing the user wrote in Anki is overwritten.
 
     Media is checked and written as for a new note, and saving the note is one step in Anki's Undo.
     """
     written_fields = [
         name
         for name, html in fields.items()
-        if name in note and not is_empty_field(html) and (overwrite or is_empty_field(note[name]))
+        if name in note and not is_empty_field(html) and is_empty_field(note[name])
     ]
     if not written_fields and all(note.has_tag(tag) for tag in tags):
         return written_fields, None

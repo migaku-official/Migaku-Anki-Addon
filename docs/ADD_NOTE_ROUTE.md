@@ -65,7 +65,6 @@ The add-on's Field Settings page has two kinds of rules: replacing line breaks, 
 - A rule that cannot run, such as one with a broken pattern, is left out and logged, and the card is written without it.
 - A rule is also left out for a field where it would name a file that neither the request nor the media folder has, such as one that removes digits from a file name. Removing a whole image or sound works.
 - When the rules leave every field of a new note empty, the note is written without them.
-- `/anki-fill-note` does not apply them.
 
 ## A new card's schedule
 

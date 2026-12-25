@@ -1,12 +1,11 @@
 """
-Runs /anki-card-notes, /anki-find-notes, /anki-fill-note and /anki-open-notes on a real server and collection, with the
-collection work on a stand-in for Anki's main thread.
+Runs /anki-card-notes, /anki-find-notes and /anki-open-notes on a real server and collection, with the collection work
+on a stand-in for Anki's main thread.
 Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for example
 `pip install "aqt[qt]==26.9.5"`, then `python tests/anki/existing_notes_test.py`.
 """
 
 import asyncio
-import base64
 import importlib
 import json
 import logging
@@ -50,9 +49,8 @@ class MainThread:
         threading.Thread(target=task, name="main").start()
 
 
-undo_labels = []
 aqt.mw = types.SimpleNamespace(
-    col=None, taskman=MainThread(), update_undo_actions=lambda: undo_labels.append(aqt.mw.col.undo_status().undo)
+    col=None, taskman=MainThread()
 )
 notices = []
 aqt.gui_hooks.operation_did_execute.append(lambda changes, handler: notices.append(changes))
@@ -91,7 +89,6 @@ def open_dialog(name, mw, **kwargs):
 aqt.dialogs = types.SimpleNamespace(open=open_dialog)
 
 col = Collection(os.path.join(tempfile.mkdtemp(), "collection.anki2"))
-media_dir = Path(col.media.dir())
 
 japanese = col.models.new("Migaku Japanese")
 for name in ("Sentence", "Target Word", "Sentence Audio", "Notes"):
@@ -109,8 +106,6 @@ japanese = col.models.by_name("Migaku Japanese")
 basic = col.models.by_name("Basic")
 mined = col.decks.id("Japanese::Mined")
 core = col.decks.id("Japanese::Core")
-
-AUDIO = b"ID3 audio bytes"
 
 
 def add(note_type, deck, mod, **fields):
@@ -206,18 +201,6 @@ async def post(path, body, headers=None):
         return response.code, json.loads(response.body)
     except ValueError:
         return response.code, response.body.decode()
-
-
-def fill(note_id, fields, media=(), **extra):
-    return post(
-        "/anki-fill-note",
-        {
-            "noteId": note_id,
-            "fields": [{"name": name, "html": html, "mediaIds": []} for name, html in fields.items()],
-            "media": [{"fileName": name, "data": base64.b64encode(data).decode()} for name, data in media],
-            **extra,
-        },
-    )
 
 
 async def check_find():
@@ -438,119 +421,6 @@ async def check_card_notes():
         assert code == 400 and body == {"error": "invalid_request", "part": part}, (payload, code, body)
 
 
-async def check_fill():
-    # Only the fields that are empty in the note are written, a field holding only markup counting as empty, and only
-    # the files those fields use are saved. The note keeps its tags, deck and type, and the write is one Undo step.
-    notices.clear()
-    files_before = sorted(os.listdir(media_dir))
-    code, body = await fill(
-        furigana.id,
-        {
-            "Sentence": "<b>学ぶ</b>のが好き",
-            "Target Word": "学ぶ",
-            "Sentence Audio": "[sound:aud_1.m4a]",
-            "Notes": "A note from Migaku",
-            "Reading": "まなぶ",
-        },
-        media=[("aud_1.m4a", AUDIO), ("unused_1.webp", b"image")],
-    )
-    assert code == 200, (code, body)
-    assert body == {"noteId": furigana.id, "changed": True, "filledFields": ["Sentence Audio", "Notes"]}, body
-    note = col.get_note(furigana.id)
-    assert note["Sentence"] == "毎日学ぶ" and note["Target Word"] == " 学[まな]ぶ", note.fields
-    assert note["Sentence Audio"] == "[sound:aud_1.m4a]" and note["Notes"] == "A note from Migaku", note.fields
-    assert note.tags == [] and [card.did for card in note.cards()] == [core, mined], (note.tags, note.cards())
-    assert sorted(os.listdir(media_dir)) == sorted(files_before + ["aud_1.m4a"]), os.listdir(media_dir)
-    assert (media_dir / "aud_1.m4a").read_bytes() == AUDIO
-    assert len(notices) == 1 and notices[0].note_text, notices
-    assert undo_labels[-1] == "Update Note", undo_labels
-
-    # Nothing left to fill leaves the note alone and sends no change notice.
-    notices.clear()
-    modified = col.get_note(furigana.id).mod
-    code, body = await fill(furigana.id, {"Sentence": "other", "Notes": "other"})
-    assert code == 200 and body == {"noteId": furigana.id, "changed": False, "filledFields": []}, (code, body)
-    assert col.get_note(furigana.id).mod == modified and notices == []
-
-    # A given field that is empty by the same rule is not written, so it fills nothing with markup alone.
-    code, body = await fill(plain.id, {"Notes": "<div><br></div>", "Sentence Audio": " "})
-    assert code == 200 and body == {"noteId": plain.id, "changed": False, "filledFields": []}, (code, body)
-
-    # Overwriting writes every given field the note has, and a given field with no value clears nothing.
-    code, body = await fill(
-        plain.id, {"Sentence": "新しい文", "Target Word": "<br>", "Sentence Audio": "", "Notes": "Migaku"}, overwrite=True
-    )
-    assert code == 200 and body["filledFields"] == ["Sentence", "Notes"], (code, body)
-    note = col.get_note(plain.id)
-    assert note["Sentence"] == "新しい文" and note["Target Word"] == "<b>学ぶ</b>" and note["Notes"] == "Migaku", note.fields
-
-    # A note deleted since it was found is answered as gone, not as a route an older add-on lacks.
-    for note_id in (1, 2**63 - 1):
-        code, body = await fill(note_id, {"Notes": "x"})
-        assert code == 410 and body == {"error": "note_missing"}, (note_id, code, body)
-
-    # A field the note already has is skipped, and so is its media: while another field is written, a file only the
-    # skipped field names is not written.
-    code, body = await fill(
-        other_word.id, {"Sentence": '<img src="skipped_9.png">', "Notes": "probe"}, media=[("skipped_9.png", b"image")]
-    )
-    assert code == 200 and body["filledFields"] == ["Notes"], (code, body)
-    assert not (media_dir / "skipped_9.png").exists()
-    reset = col.get_note(other_word.id)
-    reset["Notes"] = ""
-    col.update_note(reset)
-
-    # Media is checked as for a new note, before anything is written.
-    (media_dir / "Mine.m4a").write_bytes(b"the user's own recording")
-    code, body = await fill(other_word.id, {"Sentence Audio": "[sound:mine.m4a]"}, media=[("mine.m4a", AUDIO)])
-    assert code == 409 and body == {"error": "media_name_taken", "fileName": "Mine.m4a"}, (code, body)
-    code, body = await fill(other_word.id, {"Sentence Audio": "[sound:gone_2.m4a]"})
-    assert code == 400 and body == {"error": "media_missing", "files": ["gone_2.m4a"]}, (code, body)
-    assert col.get_note(other_word.id)["Sentence Audio"] == ""
-
-    # When saving fails, the files written for the note are removed, and the client gets a code.
-    update = col.update_note
-    col.update_note = lambda note: (_ for _ in ()).throw(RuntimeError("disk full"))
-    try:
-        code, body = await fill(other_word.id, {"Sentence Audio": "[sound:new_3.m4a]"}, media=[("new_3.m4a", AUDIO)])
-    finally:
-        col.update_note = update
-    assert code == 500 and body == {"error": "write_failed"}, (code, body)
-    assert not (media_dir / "new_3.m4a").exists() and col.get_note(other_word.id)["Sentence Audio"] == ""
-
-    for payload, part in (
-        (b"not json", "body"),
-        ({"noteId": "1", "fields": [{"name": "Notes", "html": "x"}]}, "noteId"),
-        ({"noteId": 0, "fields": [{"name": "Notes", "html": "x"}]}, "noteId"),
-        # Anki stores ids as 64-bit numbers.
-        ({"noteId": 2**63, "fields": [{"name": "Notes", "html": "x"}]}, "noteId"),
-        (b"[" * 10_000, "body"),
-        ({"noteId": plain.id, "fields": []}, "fields"),
-        ({"noteId": plain.id, "fields": [{"name": "Notes"}]}, "fields"),
-        ({"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}], "overwrite": "yes"}, "overwrite"),
-        ({"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}], "media": [{"fileName": "../x.png", "data": ""}]}, "media.fileName"),
-        ({"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}], "media": [{"fileName": "x.png", "data": "é"}]}, "media.data"),
-    ):
-        code, body = await post("/anki-fill-note", payload)
-        assert code == 400 and body["error"] == "invalid_request" and body["part"] == part, (payload, code, body)
-
-    limited_body.MAX_REQUEST_BYTES = 64
-    # A body over the limit is refused from its declared size, before any of it is read.
-    chunks_read = []
-    data_received = limited_body.LimitedBodyHandler.data_received
-    limited_body.LimitedBodyHandler.data_received = lambda self, chunk: chunks_read.append(len(chunk))
-    try:
-        code, body = await fill(other_word.id, {"Notes": "x" * 100})
-    finally:
-        limited_body.LimitedBodyHandler.data_received = data_received
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 64}, (code, body)
-    assert chunks_read == [], chunks_read
-    code, body = await post_chunked("/anki-fill-note", {"noteId": other_word.id, "fields": [{"name": "Notes", "html": "x" * 100}]})
-    assert code == 413 and body == {"error": "too_large", "maxBytes": 64}, (code, body)
-    assert col.get_note(other_word.id)["Notes"] == ""
-    limited_body.MAX_REQUEST_BYTES = 50 * 1024 * 1024
-
-
 class ServerErrors(logging.Handler):
     """
     Collects the errors Tornado logs while it answers a request, such as a handler finishing a request twice.
@@ -572,7 +442,6 @@ async def check_guard():
         for path, payload in (
             ("/anki-card-notes", {"notes": [{"guid": "guid-a"}]}),
             ("/anki-find-notes", {"search": SEARCH}),
-            ("/anki-fill-note", {"noteId": other_word.id, "fields": [{"name": "Notes", "html": "from a website"}]}),
         ):
             for headers in ({"Origin": "https://evil.example"}, {"Host": "evil.example"}):
                 code, body = await post(path, payload, headers)
@@ -582,21 +451,9 @@ async def check_guard():
             code, body = await post(path, {**payload, "padding": "x" * (64 * 1024)}, {"Origin": "https://evil.example"})
             limited_body.MAX_REQUEST_BYTES = 50 * 1024 * 1024
             assert code == 403, (path, code, body)
-        assert col.get_note(other_word.id)["Notes"] == ""
         assert server_errors.records == [], [record.getMessage() for record in server_errors.records]
     finally:
         logging.getLogger("tornado.application").removeHandler(server_errors)
-
-
-async def check_write_failure():
-    # A failure only Tornado catches answers the fill route's own code.
-    within_limit = handlers.FillNoteHandler.body_within_limit
-    handlers.FillNoteHandler.body_within_limit = lambda self: (_ for _ in ()).throw(RuntimeError("unforeseen"))
-    try:
-        code, body = await fill(other_word.id, {"Notes": "x"})
-    finally:
-        handlers.FillNoteHandler.body_within_limit = within_limit
-    assert code == 500 and body == {"error": "write_failed"}, (code, body)
 
 
 async def check_read_failure():
@@ -661,7 +518,7 @@ async def check_open():
     assert code == 200 and body == {"missing": [deleted.id]}, (code, body)
     assert kwargs == {"search": (f"nid:{kept.id},{other.id}",)}, kwargs
 
-    # When none is left, nothing opens, as filling a deleted note answers.
+    # When none is left, nothing opens.
     code, body, windows = await open_notes([deleted.id, 999])
     assert code == 410 and body == {"error": "note_missing"}, (code, body)
     assert windows == [], windows
@@ -691,7 +548,6 @@ async def check_busy():
         for path, payload in (
             ("/anki-card-notes", {"notes": [{"guid": "guid-a"}]}),
             ("/anki-find-notes", {"search": SEARCH}),
-            ("/anki-fill-note", {"noteId": plain.id, "fields": [{"name": "Notes", "html": "x"}]}),
             ("/anki-open-notes", {"noteIds": [plain.id]}),
         ):
             code, body = await post(path, payload)
@@ -706,7 +562,6 @@ async def main():
         [
             ("/anki-card-notes", handlers.CardNotesHandler),
             ("/anki-find-notes", handlers.FindNotesHandler),
-            ("/anki-fill-note", handlers.FillNoteHandler),
             ("/anki-open-notes", handlers.OpenNotesHandler),
         ],
         connection=None,
@@ -717,10 +572,8 @@ async def main():
     try:
         await check_find()
         await check_card_notes()
-        await check_fill()
         await check_guard()
         await check_read_failure()
-        await check_write_failure()
         await check_open()
         await check_busy()
     finally:
