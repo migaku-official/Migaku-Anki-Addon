@@ -68,6 +68,10 @@ assert request_guard.refusal("127.0.0.1:44432", f"chrome-extension://{UNPACKED}"
 assert request_guard.refusal("attacker.example:44432", EXTENSION) == "Refused: the Host header does not name this computer."
 assert request_guard.refusal("attacker.example:44432", None) == "Refused: the Host header does not name this computer."
 assert request_guard.refusal("127.0.0.1:44432", "https://attacker.example") == "Refused: https://attacker.example is not a Migaku app."
+assert request_guard.refusal("127.0.0.1:44432", "http://127.0.0.1:5173", anki_port=40001) is None
+for card_page in ("http://127.0.0.1:40001", "http://localhost:40001"):
+    assert request_guard.refusal("127.0.0.1:44432", card_page, anki_port=40001) == f"Refused: {card_page} is Anki's own page."
+assert request_guard.refusal("127.0.0.1:44432", None, anki_port=40001) is None
 unknown_extension = request_guard.refusal("127.0.0.1:44432", f"chrome-extension://{UNPACKED}")
 assert unknown_extension.startswith(f"Refused: chrome-extension://{UNPACKED} is not a Migaku extension."), unknown_extension
 assert "extra_browser_extension_ids" in unknown_extension
@@ -190,6 +194,13 @@ async def check_server():
     assert await open_socket({"Origin": f"chrome-extension://{UNPACKED}"}) == 101
     application.settings["extra_browser_extension_ids"] = frozenset()
     handled.clear()
+
+    application.settings["anki_port"] = 40001
+    response = await fetch("POST", {"Origin": "http://127.0.0.1:40001"}, body="x=1")
+    assert response.code == 403, response.code
+    assert "Access-Control-Allow-Origin" not in response.headers
+    assert await open_socket({"Origin": "http://127.0.0.1:40001"}) == 403
+    assert handled == [], handled
 
     assert await open_socket({"Origin": "https://attacker.example"}) == 403
     assert await open_socket({"Origin": EXTENSION, "Host": "attacker.example"}) == 403

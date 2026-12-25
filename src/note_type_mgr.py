@@ -22,15 +22,20 @@ from .note_fields import (
 
 TEMPLATE_NAME = "Standard"
 
-FIELD_RE = re.compile(
-    r"<div class=\"field\" (.*?)>{{(?!#|/|\^|FrontSide|Tags)(.*?)}}</div>|{{(?!#|/|\^|FrontSide|Tags)(.*?)}}"
+# The element whose options the card scripts read for the field in it. It can have other classes and attributes too.
+FIELD_TAG = r'<div\b(?=[^>]*\sclass="(?:[^"]*\s)?field(?:\s[^"]*)?")[^>]*>'
+FIELD_NAME = r"{{(?!#|/|\^|FrontSide|Tags)([^{}\n]*)}}"
+FIELD_RE = re.compile(rf"({FIELD_TAG})(\s*){FIELD_NAME}(?=\s*</div>)|{FIELD_NAME}")
+SETTINGS_RE = re.compile(r'\sdata-([\w-]+)="([^"]*)"')
+# Add-ons 0.6.0 to 0.7.2 put an element with the user's choice into an element like that
+WRAPPED_TWICE_RE = re.compile(
+    rf'({FIELD_TAG})<div class="field"((?: data-[\w-]+="[^"]*")+)>({FIELD_NAME})</div></div>'
 )
-SETTINGS_RE = re.compile(r"data-(.*?)=\"(.*?)\"")
 FORMAT_RE = re.compile(
-    r"<!--###MIGAKU (.*?) SUPPORT JS STARTS###.*?SUPPORT JS ENDS###.*-->", re.DOTALL
+    r"<!--###MIGAKU (.*?) SUPPORT JS STARTS###.*?SUPPORT JS ENDS###.*?-->", re.DOTALL
 )
 STYLE_RE = re.compile(
-    r"/\*###MIGAKU (.*?) SUPPORT CSS STARTS###.*?SUPPORT CSS ENDS###.*\*/", re.DOTALL
+    r"/\*###MIGAKU (.*?) SUPPORT CSS STARTS###.*?SUPPORT CSS ENDS###.*?\*/", re.DOTALL
 )
 
 
@@ -235,7 +240,7 @@ def nt_set_tmpl_lang(
     fmt_data = nt["tmpls"][tmpl_idx][fmt]
 
     # Remove Formatting
-    fmt_data = FORMAT_RE.sub("", fmt_data).rstrip()
+    fmt_data = unwrap_fields(FORMAT_RE.sub("", fmt_data).rstrip())
 
     field_count = len(FIELD_RE.findall(fmt_data))
 
@@ -261,13 +266,8 @@ def nt_set_tmpl_lang(
             if not match:
                 break
 
-            d2 = match.group(2)
-            d3 = match.group(3)
-
-            if not d3:
-                field_name = d2
-            else:
-                field_name = d3
+            tag, space, tagged_name, bare_name = match.groups()
+            field_name = tagged_name or bare_name
 
             if settings_by_name:
                 if field_name not in fields_settings:
@@ -277,16 +277,11 @@ def nt_set_tmpl_lang(
             else:
                 field_settings = fields_settings[field_i]
 
-            field_active = len(field_settings) > 0
-
-
-            if field_active:
-                field_replace = '<div class="field"'
-                for k, v in field_settings.items():
-                    field_replace += " data-" + k + '="' + v + '"'
-                field_replace += ">{{" + field_name + "}}</div>"
-            else:
-                field_replace = "{{" + field_name + "}}"
+            field_replace = "{{" + field_name + "}}"
+            if tag:
+                field_replace = with_options(tag, field_settings) + space + field_replace
+            elif field_settings:
+                field_replace = with_options('<div class="field">', field_settings) + field_replace + "</div>"
 
             fmt_data = (
                 fmt_data[: match.start()] + field_replace + fmt_data[match.end() :]
@@ -312,21 +307,45 @@ def nt_set_tmpl_lang(
         nt_mgr.update_dict(nt)
 
 
+def unwrap_fields(html: str) -> str:
+    """
+    Gives a field that add-ons 0.6.0 to 0.7.2 wrapped twice one element, with the options the user chose.
+
+    Those versions showed the options of such a field as off until the first choice, and saved them all with it. So the
+    user may never have chosen one that is off in the inner element, and the option the card shows today stays.
+    """
+
+    def merged(match):
+        chosen = {name: value for name, value in SETTINGS_RE.findall(match[2]) if value != "no"}
+        return with_options(match[1], {**dict(SETTINGS_RE.findall(match[1])), **chosen}) + match[3] + "</div>"
+
+    return WRAPPED_TWICE_RE.sub(merged, html)
+
+
+def with_options(tag: str, options: Dict[str, str]) -> str:
+    """
+    The opening `tag` of a field with exactly these `data-` attributes. Everything else in the tag stays.
+    """
+    present = {name for name, _ in SETTINGS_RE.findall(tag)}
+    kept = SETTINGS_RE.sub(lambda match: attribute(match[1], options[match[1]]) if match[1] in options else "", tag)
+    added = "".join(attribute(name, value) for name, value in options.items() if name not in present)
+    return kept[:-1] + added + ">"
+
+
+def attribute(name: str, value: str) -> str:
+    return f' data-{name}="{value}"'
+
+
 def tmpl_get_fields_settings(fmt_data: str, field_names: bool = False):
-    fmt_data = FORMAT_RE.sub("", fmt_data)
+    fmt_data = unwrap_fields(FORMAT_RE.sub("", fmt_data))
 
     matches = FIELD_RE.findall(fmt_data)
 
     ret = []
 
-    for d1, d2, d3 in matches:
-        field_settings = {}
-        if not d3:
-            field_name = d2
-            for key, value in SETTINGS_RE.findall(d1):
-                field_settings[key] = value
-        else:
-            field_name = d3
+    for tag, _, tagged_name, bare_name in matches:
+        field_name = tagged_name or bare_name
+        field_settings = dict(SETTINGS_RE.findall(tag))
 
         if field_names:
             ret.append((field_name, field_settings))

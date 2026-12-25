@@ -305,8 +305,10 @@ After QA approval:
 3. Go to our addon's page: https://ankiweb.net/shared/info/1846879528
 4. Scroll down until you see the **Update** button (it's above Reviews. If you are logged in with an account with access you should see it)
 5. Click **Update** 
-6. Under Upload file, click **Choose file** to select the new `.addon` file (note: "branches" are way to distinguish which Anki versions an addon applies to. It can remain `Branch 2` unless this change is not compatible with the same Anki versions as our last addon version) (note: if **Choose file** button does not work, try a different browser like Safari)
-7. Optionally, bump the max Anki version that this branch is compatible with
+6. Under Upload file, click **Choose file** to select the new `.ankiaddon` file (note: if **Choose file** button does not work, try a different browser like Safari)
+7. Set the Anki versions of the branch you upload to. A branch is the file AnkiWeb gives to a range of Anki versions:
+   - The minimum is `TESTED_FROM` in `src/supported_versions.py`. Leave the maximum empty, so users on a newer Anki get the add-on too.
+   - When `TESTED_FROM` is higher than the minimum of the current branch, upload to a new branch. Keep the old branch with its file, and set its maximum to the last Anki version before `TESTED_FROM`. Users on an older Anki then keep the add-on release that was tested there.
 8. Optionally, update the description by copying the contents of `ankiweb.html`
 
 `ankiweb.html` is the canonical source for the AnkiWeb description. Make description changes in this file first, then publish them to AnkiWeb.

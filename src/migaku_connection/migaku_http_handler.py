@@ -74,4 +74,5 @@ def refusal_for(handler: tornado.web.RequestHandler):
         request.host,
         request.headers.get("Origin"),
         handler.application.settings.get("extra_browser_extension_ids", frozenset()),
+        handler.application.settings.get("anki_port"),
     )

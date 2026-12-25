@@ -192,6 +192,7 @@ class MigakuConnection(QObject):
                 extra_browser_extension_ids=request_guard.extension_ids_from_config(
                     config.get(request_guard.CONFIG_KEY)
                 ),
+                anki_port=aqt.mw.mediaServer.getPort(),
             )
             self.thread = MigakuServerThread(self.server)
             self.thread.start()

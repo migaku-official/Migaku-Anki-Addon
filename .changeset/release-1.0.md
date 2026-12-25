@@ -23,6 +23,8 @@
 - Settings: fixed some changes in Settings/Help not being saved
 - Reset Card Ease: now asks first, and no longer removes reviews from your other devices
 - Note types: the add-on now asks before it adds back a field you deleted
+- Note types: CSS and HTML you added to a copy of a Migaku note type now stay when the add-on updates
+- Migaku Options: your choices for the front of a card now take effect, including choices you made in an older version
 - Import to Migaku: fixed due dates that were a day off if your day in Anki doesn't start at 4am
 - Import to Migaku: suspended cards no longer count towards the free trial limit
 - Import to Migaku: fixed cards being left out when their picture or audio could no longer be downloaded

@@ -1,11 +1,11 @@
-from typing import Optional
+from typing import Dict, Optional
 
 import anki
 import aqt
 from aqt.qt import *
 
 from . import util
-from .languages import Languages
+from .languages import FieldSetting, Languages
 from . import note_type_mgr
 from . import user_text
 
@@ -149,12 +149,7 @@ class ManageNoteDialog(QDialog):
                         setting_box = QComboBox()
                         setting_box.addItems([f.label for f in f.options])
                         list_widget.setCellWidget(i, j + 1, setting_box)
-                        if f.name in field_settings:
-                            value = field_settings[f.name]
-                            for k, o in enumerate(f.options):
-                                if o.value == value:
-                                    setting_box.setCurrentIndex(k)
-                                    break
+                        setting_box.setCurrentIndex(shown_option(f, field_settings))
 
     def save_tmpl(self):
         tmpl_idx = self.current_tmpl_idx
@@ -162,28 +157,12 @@ class ManageNoteDialog(QDialog):
             return
 
         for fmt, list_widget in [("qfmt", self.qlist), ("afmt", self.alist)]:
-            fields_settings = []
-
-            for rid in range(list_widget.rowCount()):
-                field_settings = {}
-
-                if self.current_lang:
-                    field_active = False
-
-                    for i in range(len(self.current_lang.field_settings)):
-                        setting_box = list_widget.cellWidget(rid, i + 1)
-                        if setting_box.currentIndex() > 0:
-                            field_active = True
-                            break
-
-                    if field_active:
-                        for i, s in enumerate(self.current_lang.field_settings):
-                            setting_box = list_widget.cellWidget(rid, i + 1)
-                            field_settings[s.name] = s.options[
-                                setting_box.currentIndex()
-                            ].value
-
-                fields_settings.append(field_settings)
+            fields_settings = [
+                self.chosen_settings(list_widget, row, saved)
+                for row, saved in enumerate(
+                    note_type_mgr.nt_get_tmpl_fields_settings(self.model, tmpl_idx, fmt)
+                )
+            ]
 
             note_type_mgr.nt_set_tmpl_lang(
                 self.model,
@@ -195,6 +174,23 @@ class ManageNoteDialog(QDialog):
             )
 
         note_type_mgr.nt_set_css_lang(self.model, self.current_lang, commit=True)
+
+    def chosen_settings(
+        self, list_widget: QTableWidget, row: int, saved: Dict[str, str]
+    ) -> Dict[str, str]:
+        """
+        The options of the field in `row`, with those of the `saved` ones the list doesn't show. A row the user left
+        alone keeps what was saved, since an option that is missing there can mean something else on the card than the
+        first one in the list.
+        """
+        settings = self.current_lang.field_settings if self.current_lang else []
+        chosen = [
+            list_widget.cellWidget(row, column).currentIndex()
+            for column in range(1, len(settings) + 1)
+        ]
+        if chosen == [shown_option(setting, saved) for setting in settings]:
+            return saved
+        return {**saved, **{s.name: s.options[index].value for s, index in zip(settings, chosen)}}
 
     def clean_field_name(self, field_name):
         idx = field_name.rfind(":")
@@ -228,6 +224,15 @@ class ManageNoteDialog(QDialog):
             return True
 
         return False
+
+
+def shown_option(setting: FieldSetting, saved: Dict[str, str]) -> int:
+    """
+    The position of the option to show for `setting`, which is the first one when none or an unknown one is `saved`.
+    """
+    values = [option.value for option in setting.options]
+    value = saved.get(setting.name)
+    return values.index(value) if value in values else 0
 
 
 class AddNoteDialog(QDialog):
