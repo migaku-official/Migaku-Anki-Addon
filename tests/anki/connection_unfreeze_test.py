@@ -32,6 +32,7 @@ app = QCoreApplication([])
 # The connection module builds its server for Anki's main window when it is imported, so the window is a stand-in.
 aqt.mw = QObject()
 aqt.mw.taskman = types.SimpleNamespace(run_on_main=lambda task: task())
+aqt.mw.mediaServer = types.SimpleNamespace(getPort=lambda: 40000)
 addon = types.ModuleType("addon")
 addon.__path__ = [str(root / "src")]
 config = types.ModuleType("addon.config")

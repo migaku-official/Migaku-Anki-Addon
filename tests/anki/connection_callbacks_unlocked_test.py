@@ -39,6 +39,7 @@ class MainWindow(QObject):
 # The task manager is Anki's own: on the main thread it runs a task at once.
 aqt.mw = MainWindow()
 aqt.mw.taskman = TaskManager(aqt.mw)
+aqt.mw.mediaServer = types.SimpleNamespace(getPort=lambda: 40000)
 addon = types.ModuleType("addon")
 addon.__path__ = [str(root / "src")]
 config = types.ModuleType("addon.config")
