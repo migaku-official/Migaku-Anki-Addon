@@ -92,4 +92,21 @@ def assert_migration(current_back):
 assert_migration(published_back)
 assert_migration(skewed_back)
 
+# The add-on replaces only its own blocks. What the user wrote around them stays, also when it ends in a comment.
+own_css = ".mine { color: red } /* mine */"
+own_html = "<p>mine</p><!-- mine -->"
+note_type = {
+    "css": f".card {{}}\n/*###MIGAKU JAPANESE SUPPORT CSS STARTS###*/.old {{}}/*###MIGAKU JAPANESE SUPPORT CSS ENDS###*/\n{own_css}",
+    "tmpls": [
+        {
+            "qfmt": "{{Sentence}}\n<!--###MIGAKU JAPANESE SUPPORT JS STARTS###--><script>old()</script>"
+            f"<!--###MIGAKU JAPANESE SUPPORT JS ENDS###-->\n{own_html}"
+        }
+    ],
+}
+note_type_mgr.nt_set_css_lang(note_type, None, commit=False)
+note_type_mgr.nt_set_tmpl_lang(note_type, None, 0, "qfmt", {}, commit=False)
+assert note_type["css"].split() == f".card {{}} {own_css}".split(), note_type["css"]
+assert note_type["tmpls"][0]["qfmt"].split() == f"{{{{Sentence}}}} {own_html}".split(), note_type["tmpls"][0]["qfmt"]
+
 print("✓ managed note-type migration preserves and repairs field settings by name")
