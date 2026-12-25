@@ -18,7 +18,8 @@ addon = types.ModuleType("addon")
 addon.__path__ = [str(Path(__file__).parents[2] / "src")]
 sys.modules["addon"] = addon
 review_data = importlib.import_module("addon.review_data")
-review_picks = importlib.import_module("addon.review_picks")
+review_request = importlib.import_module("addon.review_request")
+RequestError = importlib.import_module("addon.request_error").RequestError
 
 
 col = Collection(os.path.join(tempfile.mkdtemp(), "collection.anki2"))
@@ -402,10 +403,10 @@ while True:
 assert paged == together["cards"], paged
 
 # The largest request SQLite has to take.
-full = [pick_of(col.decks.id(f"Many::{index}"), basic) for index in range(review_picks.MAX_PICKS - 1)]
+full = [pick_of(col.decks.id(f"Many::{index}"), basic) for index in range(review_request.MAX_PICKS - 1)]
 together = read_tagged([*full, anywhere])
 assert card_ids(together) == [japanese, elsewhere, spanish, crammed] and not together["missingPicks"], together
-assert {tuple(card["picks"]) for card in together["cards"]} == {(review_picks.MAX_PICKS - 1,)}, together
+assert {tuple(card["picks"]) for card in together["cards"]} == {(review_request.MAX_PICKS - 1,)}, together
 
 
 # Request parsing
@@ -435,24 +436,24 @@ def refused(**changes):
     body = {**valid, **changes}
     try:
         review_data.parse_reviewed_cards_request(json.dumps(body))
-    except ValueError:
-        return True
-    return False
+    except RequestError as error:
+        return error.answer()["part"]
+    return None
 
 
 assert refused(since="0")
 assert refused(since=-1)
 assert refused(since=True)
-assert refused(since=11)
+assert refused(since=11) == "until"
 assert refused(until=None)
 assert refused(afterUsn=None)
-assert refused(afterUsn=4, untilUsn=3)
+assert refused(afterUsn=4, untilUsn=3) == "untilUsn"
 assert refused(afterCardId="1")
 assert refused(afterCardId=2**63)
-assert refused(limit=0)
+assert refused(limit=0) == "limit"
 assert refused(limit=review_data.MAX_PAGE_SIZE + 1)
 assert refused(picks=[])
-assert refused(picks=[{"deckId": 1, "noteTypeId": 2}])
+assert refused(picks=[{"deckId": 1, "noteTypeId": 2}]) == "picks[0].fieldNames"
 assert refused(picks=[{"deckId": 1, "noteTypeId": 2, "fieldNames": [3]}])
 assert refused(picks=[{"deckId": "1", "noteTypeId": 2, "fieldNames": []}])
 assert refused(picks=[{"deckId": 2**63, "noteTypeId": 2, "fieldNames": []}])
@@ -484,13 +485,13 @@ review_steps = [step for step in plan if " r " in step]
 assert review_steps and all("ix_revlog_cid" in step for step in review_steps), plan
 assert refused(picks=[{"fieldNames": []}])
 assert refused(picks=[1])
-assert refused(picks=[valid["picks"][0]] * (review_picks.MAX_PICKS + 1))
+assert refused(picks=[valid["picks"][0]] * (review_request.MAX_PICKS + 1))
 for body in ("not json", "[]", "[" * 100_000):
     try:
         review_data.parse_reviewed_cards_request(body)
         raise AssertionError(body)
-    except ValueError:
-        pass
+    except RequestError as error:
+        assert error.answer() == {"error": "invalid_request", "part": "body"}, error.answer()
 
 col.close()
 print("review_data_test passed")

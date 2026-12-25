@@ -128,7 +128,7 @@ async def check():
 
     code, body = await fetch("/anki-reviewed-cards", "POST", json.dumps({**request, "since": "0"}))
     assert code == 400, (code, body)
-    assert body == {"error": "since must be a whole number."}, body
+    assert body == {"error": "invalid_request", "part": "since"}, body
 
     # Days studied: answered from the collection, and a request it cannot read is refused with why.
     days_request = {"since": 0, "until": 2**53, "picks": [{"deckId": col.decks.id("Words"), "noteTypeId": basic["id"]}]}

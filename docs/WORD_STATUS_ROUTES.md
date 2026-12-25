@@ -55,7 +55,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 }
 ```
 
-`untilUsn`, `afterCardId` and `limit` are optional. `limit` defaults to 2000 and goes up to 5000; a request takes 1 to 500 picks.
+`afterUsn`, `untilUsn`, `afterCardId` and `limit` are optional. `afterUsn` defaults to 0. `limit` defaults to 2000 and goes up to 5000; a request takes 1 to 500 picks.
 
 ```json
 {
@@ -91,7 +91,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 - `fields` holds the raw field HTML for the picked field names; Migaku does the parsing.
 - A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks` with the `deckId`, `noteTypeId` and `tags` from the request. A picked field the note type no longer has is listed in `missingFields`. Each is listed once.
 - Pages are ordered by card id. `nextAfterCardId` is the last card id when the page is full, otherwise null; send it as `afterCardId` for the next page.
-- Bad input gets a 400 with a one-line `error`.
+- A request that cannot be read answers 400 with `{"error": "invalid_request", "part": "<the part>"}`, such as `limit` or `picks[0].fieldNames`.
 - None of these routes waits on Anki. While Anki syncs with AnkiWeb, each answers at once with 503, `{"error": "anki_busy"}` and `Retry-After: 10`, because a read during a sync would freeze Anki until the sync ends. With no collection open, or its database closed during a full sync, they answer 503 with `{"error": "collection_closed"}` and the same header. The client words the code for the user if it lasts, and tries again after the given seconds.
 
 ## How the window works

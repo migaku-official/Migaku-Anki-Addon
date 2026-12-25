@@ -78,9 +78,9 @@ class ReviewedCardsHandler(CollectionHandler):
     async def post(self):
         try:
             request = review_data.parse_reviewed_cards_request(self.request.body)
-        except ValueError as error:
-            self.set_status(400)
-            self.finish({"error": str(error)})
+        except RequestError as error:
+            self.set_status(error.status)
+            self.finish(error.answer())
             return
         await self.use_collection(lambda col: review_data.reviewed_cards(col, **request))
 

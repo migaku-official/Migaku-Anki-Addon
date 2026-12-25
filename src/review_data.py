@@ -5,18 +5,13 @@ Migaku lists the decks, note types and fields so the user can pick where their w
 then asks for the cards reviewed in those picks since its last run.
 """
 
-import json
 from collections import Counter
 
 from anki.collection import Collection
 
-from .review_picks import (
-    HOME_DECK_SQL,
-    MAX_PICKS,
-    PickLookup,
-    find_picks,
-    tagged_sql,
-)
+from .request_error import invalid, json_object
+from .review_picks import HOME_DECK_SQL, PickLookup, find_picks, tagged_sql
+from .review_request import list_of_text, optional_number, parse_window_and_picks
 
 FIELD_SEPARATOR = "\x1f"
 
@@ -42,7 +37,6 @@ STUDIED_IN_WINDOW_SQL = f"""
 
 MAX_PAGE_SIZE = 5000
 DEFAULT_PAGE_SIZE = 2000
-MAX_SQLITE_INTEGER = 2**63 - 1
 
 
 def list_decks(col: Collection, include_empty=False, tag=None):
@@ -220,72 +214,18 @@ def stability_sql(col: Collection):
     return "extract_fsrs_variable(c.data, 's')"
 
 
-def parse_reviewed_cards_request(body):
+def parse_reviewed_cards_request(body: bytes) -> dict:
     """
-    Reads and checks the JSON body of a reviewed-cards request, raising ValueError with a message for the caller.
+    Reads a reviewed-cards request, or raises RequestError naming the part that is wrong.
     """
-    try:
-        data = json.loads(body)
-    except (ValueError, RecursionError):
-        raise ValueError("The body must be JSON.")
-    if not isinstance(data, dict):
-        raise ValueError("The body must be a JSON object.")
+    data = json_object(body)
+    request = parse_window_and_picks(data)
+    for index, (pick, sent) in enumerate(zip(request["picks"], data["picks"])):
+        pick["fieldNames"] = list_of_text(sent.get("fieldNames"), f"picks[{index}].fieldNames")
 
-    since = whole_number(data.get("since"), "since")
-    until = whole_number(data.get("until"), "until")
-    if since > until:
-        raise ValueError("since must not be after until.")
-
-    after_usn = whole_number(data.get("afterUsn"), "afterUsn")
-    until_usn = optional(data, "untilUsn")
-    if until_usn is not None and after_usn > until_usn:
-        raise ValueError("afterUsn must not be after untilUsn.")
-
-    limit = optional(data, "limit")
+    limit = optional_number(data.get("limit"), "limit")
     if limit is None:
         limit = DEFAULT_PAGE_SIZE
     if not 1 <= limit <= MAX_PAGE_SIZE:
-        raise ValueError(f"limit must be between 1 and {MAX_PAGE_SIZE}.")
-
-    picks = data.get("picks")
-    if not isinstance(picks, list) or not 1 <= len(picks) <= MAX_PICKS:
-        raise ValueError(f"picks must be a list of 1 to {MAX_PICKS} picks.")
-
-    return {
-        "since": since,
-        "until": until,
-        "after_usn": after_usn,
-        "until_usn": until_usn,
-        "picks": [parse_pick(pick) for pick in picks],
-        "after_card_id": optional(data, "afterCardId"),
-        "limit": limit,
-    }
-
-
-def parse_pick(pick):
-    if not isinstance(pick, dict):
-        raise ValueError("Each pick must be an object.")
-    field_names = pick.get("fieldNames")
-    if not isinstance(field_names, list) or not all(isinstance(name, str) for name in field_names):
-        raise ValueError("fieldNames must be a list of field names.")
-    tags = pick.get("tags", [])
-    if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
-        raise ValueError("tags must be a list of tags.")
-    return {
-        "deckId": optional(pick, "deckId"),
-        "noteTypeId": whole_number(pick.get("noteTypeId"), "noteTypeId"),
-        "tags": tags,
-        "fieldNames": field_names,
-    }
-
-
-def optional(data, name):
-    value = data.get(name)
-    return None if value is None else whole_number(value, name)
-
-
-def whole_number(value, name):
-    # bool is a subclass of int, and true is not an id.
-    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= MAX_SQLITE_INTEGER:
-        raise ValueError(f"{name} must be a whole number.")
-    return value
+        raise invalid("limit")
+    return {**request, "after_card_id": optional_number(data.get("afterCardId"), "afterCardId"), "limit": limit}

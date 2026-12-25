@@ -12,8 +12,6 @@ from anki.collection import Collection
 
 from .card_tag import CARD_TAG_PATTERN
 
-MAX_PICKS = 500
-
 # A card sitting in a filtered deck belongs to its home deck, because that is the deck the user picked.
 HOME_DECK_SQL = "CASE WHEN c.odid != 0 THEN c.odid ELSE c.did END"
 

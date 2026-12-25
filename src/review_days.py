@@ -9,9 +9,10 @@ The answer is the quarter hours with a review, not dates, so Migaku turns them i
 
 from anki.collection import Collection
 
-from .request_error import invalid, json_object
-from .review_data import MAX_SQLITE_INTEGER, STUDIED_IN_WINDOW_SQL
-from .review_picks import MAX_PICKS, PickLookup, find_picks
+from .request_error import json_object
+from .review_data import STUDIED_IN_WINDOW_SQL
+from .review_picks import PickLookup, find_picks
+from .review_request import parse_window_and_picks
 
 # UTC offsets are whole quarter hours, so a quarter hour of real time falls on one local date in any time zone. Since
 # 2000 the only exceptions in the time zone database are a few past clock changes at one minute after midnight.
@@ -68,52 +69,8 @@ def review_days(col: Collection, since, until, after_usn, until_usn, picks):
     return result
 
 
-def parse_review_days_request(body):
+def parse_review_days_request(body: bytes) -> dict:
     """
-    Reads and checks the JSON body of a review-days request, raising RequestError naming the part that is wrong.
+    Reads a review-days request, or raises RequestError naming the part that is wrong.
     """
-    data = json_object(body)
-    since = whole_number(data.get("since"), "since")
-    until = whole_number(data.get("until"), "until")
-    if since > until:
-        raise invalid("until")
-    after_usn = whole_number(data.get("afterUsn", 0), "afterUsn")
-    until_usn = data.get("untilUsn")
-    if until_usn is not None:
-        until_usn = whole_number(until_usn, "untilUsn")
-        if after_usn > until_usn:
-            raise invalid("untilUsn")
-
-    picks = data.get("picks")
-    if not isinstance(picks, list) or not 1 <= len(picks) <= MAX_PICKS:
-        raise invalid("picks")
-    for index, pick in enumerate(picks):
-        if not isinstance(pick, dict):
-            raise invalid(f"picks[{index}]")
-        tags = pick.get("tags", [])
-        if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
-            raise invalid(f"picks[{index}].tags")
-
-    picks = [
-        {
-            "deckId": None if pick.get("deckId") is None else whole_number(pick["deckId"], f"picks[{index}].deckId"),
-            "noteTypeId": whole_number(pick.get("noteTypeId"), f"picks[{index}].noteTypeId"),
-            "tags": pick.get("tags", []),
-        }
-        for index, pick in enumerate(picks)
-    ]
-
-    return {
-        "since": since,
-        "until": until,
-        "after_usn": after_usn,
-        "until_usn": until_usn,
-        "picks": picks,
-    }
-
-
-def whole_number(value, part):
-    # bool is a subclass of int, and true is not an id.
-    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= MAX_SQLITE_INTEGER:
-        raise invalid(part)
-    return value
+    return parse_window_and_picks(json_object(body))
