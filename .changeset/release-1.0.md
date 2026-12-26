@@ -36,6 +36,7 @@
 - Hotkeys: fixed the next key becoming the hotkey when you close Settings while setting one
 - Editing: fixed Ctrl+V not working when you edit a card during a review
 - Editing: fixed word popups breaking after you paste text into a word's brackets
+- Editing: fixed the pin next to a field always turning off in Anki 23.12.1
 - Settings: fixed some changes in Settings/Help not being saved
 - Note types: CSS and HTML you added to a copy of a Migaku note type now stay when the add-on updates
 - Note types: fixed an error at every start after you renamed a card template

@@ -170,7 +170,8 @@ def on_migaku_bridge_cmds(self: Editor, cmd: str, _old):
 
         set("migakuFields", new_migaku_fields, do_write=True)
     else:
-        _old(self, cmd)
+        # Anki's editor page waits for the answer to some commands, such as the new state of a field's pin
+        return _old(self, cmd)
 
 
 def editor_did_init(editor: Editor):
