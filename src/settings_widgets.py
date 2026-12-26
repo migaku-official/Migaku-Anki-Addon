@@ -17,7 +17,7 @@ from .tutorial_widgets import (
 )
 
 from .version import VERSION_STRING
-from . import config, util
+from . import config
 
 
 class AboutWidget(SettingsWidget):
@@ -56,21 +56,19 @@ class CardTypeWidget(SettingsWidget):
 
     def init_ui(self):
         self.add_label(
-            "While reviewing a Migaku card you can change it's type by using these multiple choice buttons at the bottom of it's back side."
+            'You can change the type of a Migaku card while you review it. Click "Change card type" at the bottom of the '
+            "back. You can then switch between Sentence and Vocab, or turn on Audio card."
         )
 
-        img_lbl = QLabel()
-        img_lbl.setPixmap(util.make_pixmap("card_types_example.png"))
-        self.lyt.addWidget(img_lbl)
-
         self.add_label(
-            '"Card Type" refers to what content you are questioned about on the front of your card.'
+            "The card type decides what you see on the front: the sentence or only the word, as text or as audio."
         )
 
         self.add_label("<br>")
 
         self.add_label(
-            'If you wish to add a specific tag when changing the card type, you can enter it in the following field. This can be useful in combination with the "Card Promotion" feature.'
+            "To add a tag each time you change a card's type, enter it below. "
+            'You can use this tag for "Card Promotion".'
         )
 
         tag = QLineEdit()
