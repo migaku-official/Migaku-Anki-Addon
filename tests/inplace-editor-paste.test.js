@@ -1,5 +1,6 @@
 /**
- * Pastes into a field that is being edited on the card, in Chrome, with the editor's own script.
+ * Pastes into a field that is being edited on the card, in Chrome, with the editor's own script, and checks which note
+ * an edit is sent for.
  */
 
 const assert = require('assert')
@@ -92,6 +93,32 @@ const run = async () => {
     assert.strictEqual(
       await paste(client, { field: '查了', selected: '了', how: byShortcut('<b>x</b>', 'x', false) }), '查x', 'without formatting, when Anki asks for it',
     )
+
+    // When the review shows the next card during an edit, the edit is still sent for the note it was made on.
+    const sent = await evaluate(client, `(() => {
+      const messages = []
+      window.pycmd = (message) => messages.push(message)
+      const show = (noteId) => {
+        document.body.innerHTML = '<div class="editable-field" data-note-id="' + noteId + '" data-field-name="Front" data-content=""></div>'
+        init_editable_fields()
+        return document.querySelector('.editable-field')
+      }
+      const edit = (field) => {
+        field.dispatchEvent(new MouseEvent('dblclick'))
+        field.textContent = 'new'
+      }
+      const field = show(11)
+      // Taking the last field above off the page has sent its edit too
+      messages.length = 0
+      edit(field)
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'F4' }))
+      edit(show(11))
+      show(22)
+      return messages
+    })()`)
+    const content = Buffer.from('new').toString('base64')
+    const submit = `inplace-edit-submit|11|Front|${content}|false`
+    assert.deepStrictEqual(sent, [submit, `inplace-edit-syntax-remove|11|Front|${content}`, submit])
   })
   console.log('✓ in-place editor paste')
 }

@@ -13,6 +13,7 @@ import json
 
 import anki
 from anki.collection import Config
+from anki.errors import NotFoundError
 from anki.utils import namedtmp, checksum
 from anki.httpclient import HttpClient
 import aqt
@@ -44,7 +45,7 @@ def apply_edit_filter(
     field_content_b64_b = base64.b64encode(field_content.encode("utf-8"))
     field_content_b64 = str(field_content_b64_b, "utf-8")
 
-    return f'<div class="editable-field" data-field-name="{field_name}" data-content="{field_content_b64}">{field_content}</div>'
+    return f'<div class="editable-field" data-note-id="{ctx.note().id}" data-field-name="{field_name}" data-content="{field_content_b64}">{field_content}</div>'
 
 
 anki.hooks.field_filter.append(apply_edit_filter)
@@ -88,26 +89,22 @@ aqt.gui_hooks.reviewer_did_show_answer.append(init_reviewer_fields)
 
 
 def handle_inplace_edit(reviewer: Reviewer, message: str):
-    card = reviewer.card
-
-    if not card:
-        return
-
-    note = card.note()
-
-    if not note:
-        return
-
     message_parts = message.split("|")
 
     command = message_parts[0]
-    field_name = message_parts[1]
-    field_content_b64 = message_parts[2]
+    # The review can move on during an edit, so the note is the one the field belongs to, not the one of the card shown
+    try:
+        note = aqt.mw.col.get_note(int(message_parts[1]))
+    except NotFoundError:
+        # Deleted during the edit
+        return
+    field_name = message_parts[2]
+    field_content_b64 = message_parts[3]
     field_content = base64.b64decode(field_content_b64).decode("utf-8")
     should_reload = True
 
     def maybe_reshow_card():
-        if reviewer.mw.state == "review" and reviewer.card:
+        if reviewer.mw.state == "review" and reviewer.card and reviewer.card.nid == note.id:
             reviewer.card.load()
 
             if should_reload or config.get("inplace_editor_always_reload", False):
@@ -147,10 +144,10 @@ def handle_inplace_edit(reviewer: Reviewer, message: str):
         maybe_reshow_card()
 
     if command == "inplace-edit-submit":
-        should_reload = message_parts[3] == "true"
+        should_reload = message_parts[4] == "true"
         set_content(field_content, "Edit Field")
     elif command == "inplace-edit-syntax-add":
-        lang = nt_get_lang(card.note_type())
+        lang = nt_get_lang(note.note_type())
         if lang is None:
             return
         if not aqt.mw.migaku_connection.is_connected():
@@ -167,7 +164,7 @@ def handle_inplace_edit(reviewer: Reviewer, message: str):
             timeout=20,
         )
     elif command == "inplace-edit-syntax-remove":
-        lang = nt_get_lang(card.note_type())
+        lang = nt_get_lang(note.note_type())
         if lang is None:
             return
         field_content = lang.remove_syntax(field_content)
