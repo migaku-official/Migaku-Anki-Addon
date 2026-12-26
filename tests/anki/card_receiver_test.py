@@ -114,7 +114,7 @@ async def check():
         ("Japanese without a word", "", "この 店[みせ;o] は 広[ひろ,ひろい;k2]い です[;a]{。}", "", "この店は広いです。"),
         ("Mandarin without a word", "", "这[zhe4;r]是[shi4;v] tea {hot}", "", "这是 tea {hot}"),
         ("Korean without a word", "", "나는 한국어[$:nnp] 책", "", "나는 한국어 책"),
-        ("French that quotes Japanese", "mot", "le mot 店 [note] {là}", "mot", "le mot 店  {là}"),
+        ("French that quotes Japanese", "mot", "le mot 店 [note] {là}", "mot", "le mot 店 [note] {là}"),
         (
             "English without a word that quotes Japanese", "", "He[he,PRON,hi] runs[run,VERB,ɹʌnz] (走る) 「ok」",
             "", "He runs (走る) 「ok」",

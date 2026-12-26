@@ -28,6 +28,8 @@
 - Cards: your own note in brackets after a Chinese character no longer stops readings and colors on the rest of the card
 - Cards: fixed the part of speech breaking into single letters in the popup of short words
 - Syntax: removing Japanese syntax now keeps spaces, images and your own notes in brackets
+- Syntax: removing Italian and Vietnamese syntax no longer leaves parentheses around the words
+- Syntax: removing syntax now keeps your own text in square brackets, such as [verb], unless it comes right after a word. This includes Import to Migaku
 - Hotkeys: no longer replace the text you selected
 - Hotkeys: the settings now show the right key, such as Shift+2 instead of Shift+@
 - Editing: fixed Ctrl+V not working when you edit a card during a review

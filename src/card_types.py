@@ -71,8 +71,6 @@ def process_audio_asset(audio: AudioAsset):
 
     return f"[sound:{name}]"
 
-REMOVE_RE_BRACKETS = re.compile(r"(?:\(([^)]*)\))?(\[(?!sound:).*?\])(?![^{]*})")
-REMOVE_RE_K = re.compile(r"(\[(?!sound:).*?\])(?![^{]*})")
 CJK_RE = re.compile(r"[\u2e80-\u9fff\uac00-\ud7ff]")
 KOREAN_RE = re.compile(r"[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]")
 BRACKET_PIECE_RE = re.compile(r"(?P<closing_tag></[a-zA-Z]+>)|\[(?!sound:)(?P<bracket>[^\[\]]*)\]|[^\[\]<]+|[\[\]<]")
@@ -110,10 +108,10 @@ def syntax_remover(target_word: str, sentence: str):
         if removers:
             return removers.most_common(1)[0][0]
     if KOREAN_RE.search(target_word):
-        return remove_syntax_k
+        return Languages.Korean.remove_syntax
     if CJK_RE.search(target_word):
         return Languages.Japanese.remove_syntax
-    return remove_syntax_euro
+    return Languages.English.remove_syntax
 
 def find_brackets(text: str):
     """
@@ -138,17 +136,12 @@ def remover_for_bracket(text_before: str, content: str):
         return Languages.Japanese.remove_syntax
     # "가[가다:v::$:]", also behind a word in Chinese characters
     if "$:" in content:
-        return remove_syntax_k
+        return Languages.Korean.remove_syntax
     # "runs[run,VERB,ɹʌnz]" or, in Vietnamese and Italian, "(xin chào)[xin chào,excl]"
     if "," in content and re.search(r"\S\Z", text_before) and not CJK_RE.match(text_before[-1]):
-        return remove_syntax_euro
+        # Every language with such brackets has the same rule.
+        return Languages.English.remove_syntax
     return None
-
-def remove_syntax_k(text: str):
-    return REMOVE_RE_K.sub("", text)
-
-def remove_syntax_euro(text: str):
-    return REMOVE_RE_BRACKETS.sub(r"\1", text)
 
 def card_fields_from_dict(data: dict[str, any]):
     br = "\n<br>\n"

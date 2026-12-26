@@ -25,6 +25,7 @@ config = types.ModuleType("addon.config")
 config.get = lambda key, default=None: default
 sys.modules.update({"addon": addon, "addon.migaku_connection": connection, "addon.config": config})
 card_fields_from_dict = importlib.import_module("addon.card_types").card_fields_from_dict
+Languages = importlib.import_module("addon.languages").Languages
 
 # What Migaku writes in each language: a word with syntax and without, and the same for a sentence
 LANGUAGES = {
@@ -53,13 +54,13 @@ OTHER_TEXT = [
     "<br>한국어 책",
     "<br>le mot, tôi",
 ]
-# The user's own notes. Only the Japanese rule can tell them from syntax and keeps them.
+# The user's own notes. Right after a word, only the Japanese rule can tell them from syntax and keeps them.
 NOTES = ["", "<br>店[note]", "<br>x [ep3;12:04]", "<br>한국어 [note]", "<br>店 [a, b]"]
 
 count = 0
 for (language, fields), other, note, first in itertools.product(LANGUAGES.items(), OTHER_TEXT, NOTES, (True, False)):
     word, plain_word, syntax, plain = fields
-    kept_note = note if language.startswith("Japanese") else note.split("[")[0]
+    kept_note = note if language.startswith("Japanese") else note.replace("店[note]", "店")
     if first:
         sentence, expected = f"{other}{note}<br>{syntax}", f"{other}{kept_note}<br>{plain}"
     else:
@@ -103,8 +104,32 @@ for word, sentence, plain_word, plain in [
     found = (card.targetWordNoSyntax, card.sentenceNoSyntax)
     assert found == (plain_word, plain), (word, sentence, found)
 
+# A language's own rule, which the editor, the Browse window and the import to Migaku use
+for text, expected in [
+    # What Migaku writes
+    ("(xin chào)[xin chào,intj|chào,verb] (được)[được,verb]!", "xin chào được!"),
+    ("(Ho)[avere,verb,m] (salutato)[salutare,verb,m] (d')[di,adp]acqua", "Ho salutato d'acqua"),
+    ("l'[le,art,m]eau cafe\u0301[café,noun,m]", "l'eau cafe\u0301"),
+    ("He[he,PRON,hi] runs[run,VERB,ɹʌnz].", "He runs."),
+    ("你[ni3;r]好[;a]吗[ma5;y]？", "你好吗？"),
+    ("나는[$:np,jx] 먹다[먹다:v:먹따:$:]", "나는 먹다"),
+    # Formatting around the word
+    ("<b>runs</b>[run,VERB,ɹʌnz] (<i>xin chào</i>)[xin chào,intj]", "<b>runs</b> <i>xin chào</i>"),
+    # The user's own brackets and parentheses
+    ("[rʌn] to move fast [verb]", "[rʌn] to move fast [verb]"),
+    ("to run&nbsp;[verb]<br>[note] (see below) [1]", "to run&nbsp;[verb]<br>[note] (see below) [1]"),
+    ("<div>to run</div>[verb]", "<div>to run</div>[verb]"),
+    # Anki's codes for formulas
+    ("[$]x[/$] [latex]x^2[/latex]", "[$]x[/$] [latex]x^2[/latex]"),
+    # Sounds, also right after a word
+    ("run[sound:x.mp3] (run)[sound:x.mp3] runs[run,VERB,ɹʌnz][sound:x.mp3]", "run[sound:x.mp3] (run)[sound:x.mp3] runs[sound:x.mp3]"),
+]:
+    for lang in Languages:
+        if lang.code != "ja":
+            assert lang.remove_syntax(text) == expected, (lang.code, text, lang.remove_syntax(text))
+
 # Long text without a bracket, as pasting from a web page can leave it
-for text in ("日本語 " * 5000, '<span style="color: red">日本</span></span></b> ' * 600, "</b>" * 3000):
+for text in ("(" * 20000, "(one " * 5000, "日本語 " * 5000, '<span style="color: red">日本</span></span></b> ' * 600, "</b>" * 3000):
     start = time.perf_counter()
     card_fields_from_dict({"targetWord": "", "sentence": text})
     assert time.perf_counter() - start < 1, text[:50]
