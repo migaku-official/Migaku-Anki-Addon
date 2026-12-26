@@ -170,6 +170,19 @@ button.click()
 assert button.text() == "Disabled", button.text()
 assert settings == {"hotkey_open_dict": [None, 0], "hotkey_open_dict_name": None}, settings
 
+# Closing the settings ends a recording. The next key is not saved, and hotkeys run again.
+settings.clear()
+page, button, handler = settings_page()
+handler.add_action("open_dict", KeySequence("d", KeySequence.Ctrl))
+page.show()
+button.click()
+page.hide()
+actions = []
+handler.action_fired.connect(actions.append)
+press(handler, "US", 40, CTRL)
+wait_for(actions)
+assert (settings, actions, button.text()) == ({}, ["open_dict"], "Disabled"), (settings, actions, button.text())
+
 # A hotkey runs for what its key types with the modifiers held, whatever its name is.
 handler = KeyboardHandler()
 actions = []

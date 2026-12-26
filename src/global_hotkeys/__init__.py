@@ -58,8 +58,15 @@ class HotkeyConfigWidget(QWidget):
 
         self.hotkey_handler.keyboard_handler.key_pressed.connect(self.on_key_pressed)
 
-    def __del__(self):
-        self.hotkey_handler.keyboard_handler.block_actions = False
+    def hideEvent(self, event):
+        """
+        Ends a recording when its page or window is closed, so that a key pressed later doesn't become the hotkey.
+        """
+        if self.current_idx is not None:
+            self.hotkey_handler.keyboard_handler.block_actions = False
+            self.buttons[self.current_idx].setText(self.sequence_for_idx(self.current_idx).to_user_string())
+            self.current_idx = None
+        super().hideEvent(event)
 
     def sequence_for_idx(self, idx):
         hotkey = self.hotkey_handler.hotkeys[idx]

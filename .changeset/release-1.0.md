@@ -32,6 +32,7 @@
 - Syntax: removing syntax now keeps your own text in square brackets, such as [verb], unless it comes right after a word. This includes Import to Migaku
 - Hotkeys: no longer replace the text you selected
 - Hotkeys: the settings now show the right key, such as Shift+2 instead of Shift+@
+- Hotkeys: fixed the next key becoming the hotkey when you close Settings while setting one
 - Editing: fixed Ctrl+V not working when you edit a card during a review
 - Editing: fixed word popups breaking after you paste text into a word's brackets
 - Settings: fixed some changes in Settings/Help not being saved
