@@ -21,6 +21,7 @@ CARD_TYPES = {0: "NEW", 1: "LEARNING", 2: "REVIEW", 3: "RELEARNING"}
 # included. Manual (4) is Set Due Date and Forget, and rescheduled (5) is FSRS changing intervals, which Anki versions
 # before 5 existed log as 4. Nobody studied then.
 STUDY_KINDS = (0, 1, 2, 3)
+STUDIED_SQL = f"r.type IN ({', '.join(str(kind) for kind in STUDY_KINDS)})"
 
 # A review log row `r` that is an answer inside a run's window. Its parameters are since, until, after_usn and until_usn.
 #
@@ -31,7 +32,7 @@ STUDY_KINDS = (0, 1, 2, 3)
 # A full sync breaks both: an upload turns -1 rows into 0, and a download replaces the collection.
 # It also changes scm, which the client watches to start again.
 STUDIED_IN_WINDOW_SQL = f"""
-    r.type IN ({", ".join(str(kind) for kind in STUDY_KINDS)})
+    {STUDIED_SQL}
     AND ((r.usn = -1 AND r.id > ? AND r.id <= ?) OR (r.usn >= ? AND r.usn < ?))
 """
 
@@ -108,7 +109,8 @@ def list_decks(col: Collection, include_empty=False, tag=None):
 
 def reviewed_cards(col: Collection, since, until, after_usn, until_usn, picks, after_card_id, limit):
     """
-    Returns one page of the cards in the given picks that the user answered within a run's window, each as it is now.
+    Returns one page of the cards in the given picks that the user answered within a run's window, each as it is now
+    and with the time of its newest answer, which can be after the window.
     A card whose schedule only changed, by Set Due Date, Forget or rescheduling, is left out: its interval can be long
     without the user knowing the word.
 
@@ -158,7 +160,9 @@ def reviewed_cards(col: Collection, since, until, after_usn, until_usn, picks, a
     rows = col.db.all(
         f"""
         {lookup.with_sql}
-        SELECT c.id, c.nid, {HOME_DECK_SQL}, n.mid, c.type, c.ivl, {stability_sql(col)}, n.flds, group_concat(tag_lists.id)
+        SELECT c.id, c.nid, {HOME_DECK_SQL}, n.mid, c.type, c.ivl, {stability_sql(col)},
+            (SELECT max(r.id) FROM revlog AS r INDEXED BY ix_revlog_cid WHERE r.cid = c.id AND {STUDIED_SQL}),
+            n.flds, group_concat(tag_lists.id)
         FROM cards AS c
         CROSS JOIN notes AS n ON n.id = c.nid
         CROSS JOIN tag_lists ON {lookup.JOIN_SQL}
@@ -180,7 +184,7 @@ def reviewed_cards(col: Collection, since, until, after_usn, until_usn, picks, a
         limit,
     )
 
-    for card_id, note_id, deck_id, note_type_id, card_type, interval, stability, fields, list_ids in rows:
+    for card_id, note_id, deck_id, note_type_id, card_type, interval, stability, last_answer, fields, list_ids in rows:
         values = fields.split(FIELD_SEPARATOR)
         card_picks = lookup.places(deck_id, note_type_id, [int(list_id) for list_id in list_ids.split(",")])
         ords = {name: ord for index in card_picks for name, ord in field_ords[index].items()}
@@ -194,6 +198,7 @@ def reviewed_cards(col: Collection, since, until, after_usn, until_usn, picks, a
                 "type": CARD_TYPES.get(card_type, "NEW"),
                 "intervalDays": interval,
                 "stability": stability,
+                "lastReviewedAt": last_answer,
                 # A note saved before its note type gained fields stores fewer values.
                 "fields": {name: values[ord] for name, ord in ords.items() if ord < len(values)},
             }
