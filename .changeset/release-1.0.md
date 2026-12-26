@@ -25,6 +25,7 @@
 - Cards: text no longer moves when a reading appears on hover
 - Cards: English text on Japanese cards now keeps its spaces
 - Cards: Vietnamese words with spaces or tone marks, such as xin chào, no longer show their syntax as text
+- Cards: your own note in brackets after a Chinese character no longer stops readings and colors on the rest of the card
 - Cards: fixed the part of speech breaking into single letters in the popup of short words
 - Syntax: removing Japanese syntax now keeps spaces, images and your own notes in brackets
 - Hotkeys: no longer replace the text you selected

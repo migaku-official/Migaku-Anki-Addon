@@ -84,6 +84,13 @@ const japaneseCases = [
   ['街[まち;n2]{Is it far?\nYes. [note]}', '街(街: まち)Is it far?\nYes. [note]'],
 ]
 
+// The user's own bracket after a word stays as it is, and the words after it still get their readings
+const ownBracketCases = [
+  ['zh_CN', '他[note] 你[ni3;r] 好[;a]', '他[note] 你(你: nǐ) 好'],
+  ['zh_TW', '他[note] 你[ni3;r] 好[;a]', '他[note] 你(你: nǐ) 好'],
+  ['yue', '佢[note] 你[nei5;r] 好[;a]', '佢[note] 你(你: nei5) 好'],
+]
+
 // The field and the card have to agree on which spaces only separate words, so both are tested with these.
 const fieldCases = Object.values(JSON.parse(readFileSync(join(__dirname, 'fixtures', 'japanese-syntax.json'), 'utf8'))).flat()
 
@@ -150,6 +157,11 @@ const run = async () => {
       await showField(client, 'ja', text, { furigana: 'yes', popup: 'yes' })
       const actual = await shownText(client)
       await check(() => assert.strictEqual(actual, expected, `${text}\n  expected ${expected}\n  shown    ${actual}`))
+    }
+    for (const [language, text, expected] of ownBracketCases) {
+      await showField(client, language, text, { reading: 'yes', 'reading-type': 'pinyin', 'tone-coloring': 'yes' })
+      const actual = await shownText(client)
+      await check(() => assert.strictEqual(actual, expected, `${language}: ${text}\n  expected ${expected}\n  shown    ${actual}`))
     }
     for (const [text, expected] of [...fieldCases, ...spaceCases]) {
       await showField(client, 'ja', text, { furigana: 'yes', popup: 'yes' })
