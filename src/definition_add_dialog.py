@@ -1,3 +1,4 @@
+import copy
 import re
 
 from anki.notes import NotetypeDict
@@ -146,6 +147,7 @@ class DefinitionAddDialog(QDialog):
             min=0, max=self.note_count, label=self.progress_string, parent=self
         )
 
+        previous_config = copy.deepcopy(self.config)
         self.config["search_field"] = self.search_field_box.currentText()
         self.config["mode"] = self.insert_mode_box.currentIndex()
         self.config["mapping"]["text"] = self.out_box_text.currentText()
@@ -156,7 +158,9 @@ class DefinitionAddDialog(QDialog):
         self.config["mapping"]["images"] = self.out_box_images.currentText()
 
         self.undo_entry = SingleUndoEntry(f"Added {self.lang.name_en} Definitions")
-        self.current_idx = 0
+        # After an error, the same settings go on where they stopped. Notes that are done would get everything twice.
+        if self.config != previous_config:
+            self.current_idx = 0
         self.request_next_batch()
 
     def request_next_batch(self):
@@ -223,10 +227,10 @@ class DefinitionAddDialog(QDialog):
                             if not note[field].strip():
                                 note[field] = batch[note_id_str][key]
 
-        self.current_idx += current_batch_size
         return self.undo_entry.update_notes(col, self.current_batch_notes)
 
     def on_batch_notes_flushed(self, _result):
+        self.current_idx += len(self.current_batch_notes)
         if self.current_idx < self.note_count:
             self.on_progress(self.current_idx)
             self.request_next_batch()
