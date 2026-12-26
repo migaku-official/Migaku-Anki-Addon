@@ -16,6 +16,9 @@ def ctx_get_lang(ctx):
     elif isinstance(ctx, Previewer):
         card = ctx.card()
 
+    else:
+        return None
+
     if not card:
         return None
 

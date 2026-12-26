@@ -131,6 +131,12 @@ addition to its visual changes:
   a mark such as `?` from the Japanese words around it, as older syntax does.
   `remove_syntax` in `src/languages/ja/__init__.py` has the same rule for the text
   of a field, and `tests/fixtures/japanese-syntax.json` tests both.
+- In German, English, Spanish, French, Italian, Portuguese and Vietnamese, a word
+  written as `(word)[...]` can hold anything but parentheses and square brackets,
+  such as the space in `(xin chào)[...]`. `tests/syntax-parser.test.js` runs the
+  parsers out of the shipped files.
+- On Chinese and Cantonese cards, a bracket without a reading or a `;`, such as
+  `他[note]`, is the user's own and stays as text.
 - The box of a word opens above or below it, or beside it when neither fits.
   Above or below, it moves sideways to stay inside the card, 8 px from its edges
   where that fits, with its arrow at the word. When a word continues on the next

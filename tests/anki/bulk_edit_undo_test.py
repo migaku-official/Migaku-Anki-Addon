@@ -206,6 +206,21 @@ assert errors == [], errors
 assert all("a definition" in front for front in fronts(col, ids))
 assert_one_undo_restores(col, ids, before)
 
+# Started again after an error, it goes on with the notes that are left. With other settings it starts from the beginning.
+for output_field, twice in (("Front", 0), ("Back", 15)):
+    col, ids = open_collection(40, lambda number: f"街{number}")
+    dialog = definition_add_dialog.DefinitionAddDialog(lang, col.models.by_name("Basic"), ids)
+    for box in (dialog.search_field_box, dialog.out_box_text):
+        box.setCurrentText("Front")
+    aqt.mw.migaku_connection.answers = 1
+    dialog.start()
+    assert errors == ["Request timed out."], errors
+    aqt.mw.migaku_connection.answers = 1000
+    dialog.out_box_text.setCurrentText(output_field)
+    dialog.start()
+    added = ["".join(col.get_note(note_id).fields).count("a definition") for note_id in ids]
+    assert added == [2] * twice + [1] * (40 - twice), (output_field, added)
+
 # A card made in Anki between two batches is not taken back with them.
 def add_card_before_third_answer():
     if aqt.mw.migaku_connection.answers == 997:

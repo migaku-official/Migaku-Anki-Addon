@@ -17,7 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import aqt
 from anki.collection import Collection
-from aqt.qt import QApplication, QWidget
+from aqt.qt import QApplication, QEvent, QKeyEvent, Qt, QWidget
 
 root = Path(__file__).parents[2]
 
@@ -44,7 +44,11 @@ def note_type(name):
     return col.models.by_name(name)
 
 
-def choose(name, choices, language="unchanged"):
+def press_esc(dialog):
+    app.sendEvent(dialog, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
+
+
+def choose(name, choices, language="unchanged", leave=QWidget.close):
     """
     Opens Migaku Options for the note type, chooses `choices` and closes it, which saves.
     Each choice is the side, the field, the option's label and the label to choose.
@@ -57,7 +61,9 @@ def choose(name, choices, language="unchanged"):
         row = next(i for i in range(table.rowCount()) if table.item(i, 0).text() == field)
         column = next(i for i in range(1, table.columnCount()) if table.horizontalHeaderItem(i).text() == option)
         table.cellWidget(row, column).setCurrentText(value)
-    dialog.close()
+    dialog.show()
+    leave(dialog)
+    assert not dialog.isVisible()
 
 
 def front(name):
@@ -168,7 +174,7 @@ choose("Own", [], language=None)
 assert f"{OWN_OFF}\n{NOTES}" in front("Own") and "MIGAKU" not in front("Own"), front("Own")
 
 # Italian cards color genders, which the list doesn't show. A choice there keeps it.
-choose("Migaku Italian", [("back", "Sentence", "Popup", "Disabled")])
+choose("Migaku Italian", [("back", "Sentence", "Popup", "Disabled")], leave=press_esc)
 back = note_type("Migaku Italian")["tmpls"][0]["afmt"]
 assert '<div class="field" data-popup="no" data-gender-coloring="yes">{{editable:Sentence}}</div>' in back, back
 

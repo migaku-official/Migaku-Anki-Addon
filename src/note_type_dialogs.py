@@ -93,8 +93,10 @@ class ManageNoteDialog(QDialog):
 
         self.load_tmpl()
 
-    def closeEvent(self, evt):
+    def done(self, result):
+        # Every way to close the window ends here, Esc included
         self.save_tmpl()
+        super().done(result)
 
     def on_tmpl_changed(self, idx):
         self.save_tmpl()

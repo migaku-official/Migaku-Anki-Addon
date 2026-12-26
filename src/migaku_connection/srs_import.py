@@ -211,19 +211,15 @@ class SrsSampleCardHandler(OpenCollectionHandler):
     async def post(self):
         data = json.loads(self.request.body)
 
-        deckId = int(data["deckId"])
-        deck = aqt.mw.col.decks.get(deckId, default=False)
-        deckName = deck["name"]
-
-        parts = data["cardTypeId"].split("\u001f")
-        noteTypeId = int(parts[0])
-        cardTypeIdx = int(parts[1])
-
-        noteType = aqt.mw.col.models.get(noteTypeId)
-        noteTypeName = noteType["name"]
-
-        cardIds = aqt.mw.col.find_cards(
-            f'"note:{noteTypeName}" card:{cardTypeIdx+1} "deck:{deckName}"'
+        note_type_id, card_ord = data["cardTypeId"].split("\u001f")
+        cardIds = aqt.mw.col.db.list(
+            f"""
+            SELECT c.id FROM cards AS c JOIN notes AS n ON n.id = c.nid
+            WHERE {HOME_DECK_SQL} = ? AND n.mid = ? AND c.ord = ?
+            """,
+            int(data["deckId"]),
+            int(note_type_id),
+            int(card_ord),
         )
 
         cardId = None
@@ -346,7 +342,8 @@ class SrsImportHandler(OpenCollectionHandler):
                 for ctype, count in cards_to_import.items():
                     new_card_ids += cards_by_type[ctype][:count]
 
-                card_ids = new_card_ids
+                # The first batch has the whole selection, so a later one adds nothing
+                card_ids = new_card_ids[offset:]
 
         else:
             card_ids = card_ids[offset : offset + limit]

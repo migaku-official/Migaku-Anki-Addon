@@ -20,7 +20,13 @@ class FieldSetting:
 
 
 class Language:
-    BRACKET_REMOVE_RE = re.compile(r"\[(?!sound:).*?\]")
+    # A word with Migaku's syntax, such as "runs[run,VERB,ɹʌnz]", "他[ta1;r]" or "(xin chào)[xin chào,excl]".
+    # Formatting that ends after a word does not separate it from its bracket. Anki's own codes, such as a sound or the
+    # end of a formula, are not syntax.
+    SYNTAX_RE = re.compile(
+        r"(?:\((?P<in_parentheses>[^()\[\]]+)\)|(?P<word_end>[\w\u0300-\u036f'’](?:</(?!(?:div|p|li)>)[a-z]+>)*))"
+        r"\[(?!sound:|/)[^\[\]]*\]"
+    )
     CARD_FONT_RE = re.compile(r"url\('/([^']+\.woff2)'\)")
 
     def __init__(
@@ -51,7 +57,7 @@ class Language:
         if hasattr(self.util, "remove_syntax"):
             self.remove_syntax_func = self.util.remove_syntax
         else:
-            self.remove_syntax_func = self._remove_syntax_brackets
+            self.remove_syntax_func = self._remove_syntax_after_words
 
     def __repr__(self):
         return f"<Language {self.code}>"
@@ -78,8 +84,12 @@ class Language:
         return self.remove_syntax_func(text)
 
     @classmethod
-    def _remove_syntax_brackets(cls, text):
-        return cls.BRACKET_REMOVE_RE.sub("", text)
+    def _remove_syntax_after_words(cls, text):
+        """
+        Takes Migaku's syntax out of a field: the bracket right after a word, and the parentheses around the word.
+        Any other bracket is the user's own, such as "[verb]" at the start of a definition.
+        """
+        return cls.SYNTAX_RE.sub(lambda word: word["in_parentheses"] or word["word_end"], text)
 
 
 class LanguagesMeta(type):

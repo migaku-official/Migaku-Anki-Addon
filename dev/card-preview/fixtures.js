@@ -101,8 +101,8 @@ const syntaxProfiles = {
   },
   vi: {
     sentence:
-      "Học một (ngôn)[ngôn,noun,ŋoːn˧] ngữ mở (ra)[ra,part,zaː˧] một cửa sổ khác nhìn (ra)[ra,part,zaː˧] thế giới.",
-    targetWord: "(ngôn)[ngôn,noun,ŋoːn˧]",
+      "(Học)[học,verb,hawk˧˨ʔ] (một)[một,num,mot˧˨ʔ] (ngôn ngữ)[ngôn ngữ,noun,ŋon˧ ŋɨ˦ˀ˥] (mở ra)[mở ra,verb,məː˧˩ zaː˧] (một)[một,num,mot˧˨ʔ] (cửa sổ)[cửa sổ,noun,kɨə˧˩ so˧˩] (khác)[khác,adj,xak˧˥] (nhìn)[nhìn,verb,ɲin˨˩] (ra)[ra,part,zaː˧] (thế giới)[thế giới,noun,tʰe˧˥ zəːj˧˥].",
+    targetWord: "(ngôn ngữ)[ngôn ngữ,noun,ŋon˧ ŋɨ˦ˀ˥]",
     translation: syntaxTranslation,
   },
   yue: {

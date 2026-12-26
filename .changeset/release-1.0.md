@@ -24,19 +24,31 @@
 - Cards: word popups are no longer cut off at the edge
 - Cards: text no longer moves when a reading appears on hover
 - Cards: English text on Japanese cards now keeps its spaces
+- Cards: Vietnamese words with spaces or tone marks, such as xin chào, no longer show their syntax as text
+- Cards: your own note in brackets after a Chinese character no longer stops readings and colors on the rest of the card
 - Cards: fixed the part of speech breaking into single letters in the popup of short words
 - Syntax: removing Japanese syntax now keeps spaces, images and your own notes in brackets
+- Syntax: removing Italian and Vietnamese syntax no longer leaves parentheses around the words
+- Syntax: removing syntax now keeps your own text in square brackets, such as [verb], unless it comes right after a word. This includes Import to Migaku
+- Generate Definitions: if you click OK again after an error, it now goes on where it stopped instead of adding the same definitions twice
 - Hotkeys: no longer replace the text you selected
 - Hotkeys: the settings now show the right key, such as Shift+2 instead of Shift+@
+- Hotkeys: fixed the next key becoming the hotkey when you close Settings while setting one
 - Editing: fixed Ctrl+V not working when you edit a card during a review
+- Editing: an edit no longer ends up on the next card when the review moves on before you finish it
 - Editing: fixed word popups breaking after you paste text into a word's brackets
+- Editing: fixed the pin next to a field always turning off in Anki 23.12.1
 - Settings: fixed some changes in Settings/Help not being saved
 - Note types: CSS and HTML you added to a copy of a Migaku note type now stay when the add-on updates
 - Note types: fixed an error at every start after you renamed a card template
 - Migaku Options: your choices for the front of a card now take effect, including choices you made in an older version
+- Migaku Options: your changes are now saved when you close the window with Esc
 - Import to Migaku: fixed due dates that were a day off if your day in Anki doesn't start at 4am
 - Import to Migaku: suspended cards no longer count towards the free trial limit
 - Import to Migaku: fixed cards being left out when their picture or audio could no longer be downloaded
+- Import to Migaku: fixed pictures and audio being left out when their file name has an &
+- Import to Migaku: the preview now shows cards of the chosen deck when its name has a _ or *, and pictures from websites
+- Import to Migaku: a missing picture or audio file no longer leaves its code on the card
 - First start: fixed "Downloading ffprobe failed" showing on new computers
 - Dark mode: empty checkboxes are visible now
 

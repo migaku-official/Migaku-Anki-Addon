@@ -96,7 +96,11 @@ def ask_import(path, request=None):
 
     async def ask():
         application = tornado.web.Application(
-            [("/srs-import-info", srs_import.SrsImportInfoHandler), ("/srs-import", srs_import.SrsImportHandler)],
+            [
+                ("/srs-import-info", srs_import.SrsImportInfoHandler),
+                ("/srs-sample-card", srs_import.SrsSampleCardHandler),
+                ("/srs-import", srs_import.SrsImportHandler),
+            ],
             connection=None,
         )
         server = application.listen(0, address="127.0.0.1")
@@ -359,6 +363,10 @@ for name, active, remaining, expected in (
     only_suspended = import_deck({"id": trial_deck}, 0, 20)
     assert (only_suspended["count"], only_suspended["cards"], only_suspended["deckName"]) == (20, [], None), name
 
+# Migaku counts only new cards against the trial. When it had all 20 of a batch already, it has the same 20 left.
+assert import_in_trial(col.decks.id("More than 50 active"), 20, offset=20) == 0
+
+
 async def note_picked(cid, **_):
     picked_cards.append(cid)
 
@@ -387,6 +395,33 @@ for remaining, picked in ((0, 0), (4, 4), (6, 6), (50, 50)):
     assert batch["count"] == picked, (remaining, batch["count"])
     if remaining == 4:
         assert {col.get_card(card_id).ord for card_id in picked_cards} == {2, 3, 4, 5}, picked_cards
+
+# The sample card comes from the card type and deck of the ids, whatever their names. Anki's search reads "_", "*" and
+# ":" in a name as something else, and finds the cards of subdecks too.
+plain_type = col.models.by_name("Many Types")
+odd_type = col.models.copy(plain_type)
+odd_type["name"] = 'Many "Types": * _'
+col.models.update_dict(odd_type)
+for deck_name, sample_type, front in (
+    ("Sample_Deck", plain_type, "wanted"),
+    ("Sample_Deck", odd_type, "odd type"),
+    ("SampleXDeck", plain_type, "other deck"),
+    ("Sample_Deck::Subdeck", plain_type, "subdeck"),
+):
+    note = col.new_note(sample_type)
+    note["Front"] = front
+    col.add_note(note, col.decks.id(deck_name))
+
+
+def sample_front(note_type, card_ord):
+    card_type_id = f"{note_type['id']}\u001f{card_ord}"
+    sample = {"deckId": col.decks.id("Sample_Deck"), "cardTypeId": card_type_id}
+    return ask_import("/srs-sample-card", sample)["frontHtml"]
+
+
+for _ in range(10):
+    assert "2 wanted" in sample_front(plain_type, 2)
+    assert "1 odd type" in sample_front(odd_type, 1)
 
 # Anything else after the language's fields is not a Migaku note type, as before.
 note_type = col.models.by_name("Migaku Japanese")

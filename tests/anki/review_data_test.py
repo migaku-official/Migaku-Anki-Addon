@@ -312,6 +312,14 @@ assert card_ids(read(before_change, after_change, [pick], until_usn=SYNCED_USN))
 [both_changes] = read(39999, 40000, [pick], until_usn=SYNCED_USN)["cards"]
 assert (both_changes["cardId"], both_changes["intervalDays"]) == (studied, 30)
 
+# The review time is the card's newest answer from any device, also when the run's window ends before it, and never the
+# time its schedule was changed.
+assert both_changes["lastReviewedAt"] == 40000
+log(studied, 50000, STUDYING["review"], usn=SYNCED_USN + 30)
+log(studied, 60000, NOT_STUDYING["manual"])
+[answered_again] = read(39999, 40000, [pick], until_usn=SYNCED_USN)["cards"]
+assert answered_again["lastReviewedAt"] == 50000
+
 # Forgetting a card is no answer either: only the run that finds its earlier answers returns it.
 assert card_ids(read(1003, 1004, [pick], until_usn=SYNCED_USN)) == []
 

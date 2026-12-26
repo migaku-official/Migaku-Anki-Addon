@@ -381,6 +381,13 @@
                 match = syntax_re.exec(text)
 
                 if (match) {
+                    const bracket_parts = match[3].split(';')
+                    const readings = bracket_parts[0].match(readings_re) || []
+                    // Migaku always writes a ";", so without it and a reading the bracket is the user's own, as in 他[note]
+                    if (readings.length === 0 && bracket_parts.length === 1) {
+                        continue
+                    }
+
                     if (match.index > last_idx) {
                         ret.push({
                             type: 'plain',
@@ -388,12 +395,10 @@
                         })
                     }
 
-                    bracket_parts = match[3].split(';')
-
                     ret.push({
                         type: 'syntax',
                         text: match[2],
-                        readings: (bracket_parts[0] || '').match(readings_re),
+                        readings: readings,
                         word_type: bracket_parts[1] || ''
                     })
 

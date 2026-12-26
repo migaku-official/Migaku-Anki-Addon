@@ -69,6 +69,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
       "type": "REVIEW",
       "intervalDays": 21,
       "stability": 18.4,
+      "lastReviewedAt": 1765936923000,
       "fields": { "Target Word": "<b>食べる</b>" }
     }
   ],
@@ -88,6 +89,7 @@ Migaku marks words as learning or known from the user's Anki reviews. The add-on
 - `type` is the card's own type: `NEW`, `LEARNING`, `REVIEW` or `RELEARNING`. A card reset to new comes back as `NEW`.
 - `intervalDays` is the interval as Anki stores it: 0 while learning, days in review and relearning.
 - `stability` is FSRS stability in days while FSRS is on in the collection. It is null when FSRS is off, even if the card still holds old FSRS data, and on Anki versions without FSRS.
+- `lastReviewedAt` is when the user last answered the card on any device, in milliseconds. It can be later than the run's window, since the card is returned as it is now. Set Due Date, Forget and FSRS rescheduling don't change it.
 - `fields` holds the raw field HTML for the picked field names; Migaku does the parsing.
 - A pick whose deck is gone or filtered, or whose note type is gone, is listed in `missingPicks` with the `deckId`, `noteTypeId` and `tags` from the request. A picked field the note type no longer has is listed in `missingFields`. Each is listed once.
 - Pages are ordered by card id. `nextAfterCardId` is the last card id when the page is full, otherwise null; send it as `afterCardId` for the next page.
@@ -109,7 +111,7 @@ A run uses them like this:
 2. `untilUsn` defaults to the collection's current sync number, and every response returns the value it used. Send it back unchanged on the run's later pages.
 3. When the run finishes, store `until` as the next run's `since` and `untilUsn` as the next run's `afterUsn`.
 4. A pick the user adds is read once on its own from the beginning, with `since` 0 and `afterUsn` 0, before it joins the stored cursors. Otherwise every review made before it was picked is never read.
-5. `schemaModified` is the collection's schema time. A full sync changes it: an upload renumbers unsynced reviews to 0, and a download replaces the collection. When it changes, start again from `since` 0 and `afterUsn` 0. The rule that sets word status lives in migaku-core and only ever raises it, so reading cards a second time does no harm.
+5. `schemaModified` is the collection's schema time. A full sync changes it: an upload renumbers unsynced reviews to 0, and a download replaces the collection. When it changes, start again from `since` 0 and `afterUsn` 0. Cards are then read a second time, with the same `lastReviewedAt` unless they were answered since, so the client can tell a new answer from one it knows.
 
 The restart relies on a full upload setting a new schema time, which current Anki does. For Anki 2.1.49 and older this was not confirmed.
 

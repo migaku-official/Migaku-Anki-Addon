@@ -54,7 +54,7 @@ function editable_field_deactivated() {
 
     const should_reload_str = should_reload ? 'true' : 'false';
 
-    pycmd(`inplace-edit-submit|${field_name}|${new_content_b64}|${should_reload_str}`);
+    pycmd(`inplace-edit-submit|${this.getAttribute('data-note-id')}|${field_name}|${new_content_b64}|${should_reload_str}`);
 }
 
 function editable_field_on_keydown(e) {
@@ -74,7 +74,7 @@ function editable_field_on_keydown(e) {
 
         const field_name = this.getAttribute('data-field-name');
 
-        pycmd(`${command}|${field_name}|${new_content_b64}`);
+        pycmd(`${command}|${this.getAttribute('data-note-id')}|${field_name}|${new_content_b64}`);
     }
     else if (e.ctrlKey && e.key.toLowerCase() === 'v') {
         e.preventDefault();
