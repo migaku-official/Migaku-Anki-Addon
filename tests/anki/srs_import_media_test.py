@@ -263,7 +263,7 @@ deck_id = col.decks.id("Pictures")
 gone = Site(answer=lambda method, path: (404, b""))
 
 
-def add_card(sentence, picture="", audio=""):
+def add_card(sentence, picture="", audio="", deck_id=deck_id):
     note = col.new_note(note_type)
     note["Sentence"], note["Picture"], note["Audio"] = sentence, picture, audio
     col.add_note(note, deck_id)
@@ -284,6 +284,8 @@ add_card("no quotes", "<img alt=cat src=local.webp class=wide>")
 add_card("other attributes", """<img alt="a > b" data-src="missing.webp" src="cat's.webp"><IMG SRC='local.webp'>""")
 add_card("missing twice", '<img src="missing.webp"><br><img src=missing.webp>', "[sound:missing.m4a]")
 
+web_deck_id = col.decks.id("Web")
+add_card("web", f'<img src="{gone.url}/a.webp"><img src="local.webp">', f"[sound:{gone.url}/a.m4a]", deck_id=web_deck_id)
 CAT_AND_DOG = "r2://user/SRSMEDIA/cat%20%26%20dog.webp"
 IMPORT = {
     "deckId": deck_id,
@@ -318,6 +320,12 @@ assert [card["first"]["fields"] for card in batch["cards"]] == [
 ], batch["cards"]
 # Each is asked for once, though more than one card has it
 assert sorted(path for _, path, _ in gone.requests) == ["/a.m4a", "/a.webp"], gone.requests
+
+# The preview shows a file in Anki through Anki's server, and one on another website from there
+preview = json.loads(asyncio.run(ask("/srs-sample-card", {**IMPORT, "cardTypeId": IMPORT["mappings"][0]["srcId"], "deckId": web_deck_id})).body)
+assert preview["cardInfo"]["fields"] == [
+    "web", f"{gone.url}/a.webp|http://127.0.0.1:1/local.webp", f"{gone.url}/a.m4a"
+], preview["cardInfo"]
 
 # An upload that fails still fails the batch, and does not read as Anki being away
 srs_util.upload_host = NOBODY

@@ -42,6 +42,7 @@
 - Import to Migaku: suspended cards no longer count towards the free trial limit
 - Import to Migaku: fixed cards being left out when their picture or audio could no longer be downloaded
 - Import to Migaku: fixed pictures and audio being left out when their file name has an &
+- Import to Migaku: the preview now shows cards of the chosen deck when its name has a _ or *, and pictures from websites
 - Import to Migaku: a missing picture or audio file no longer leaves its code on the card
 - First start: fixed "Downloading ffprobe failed" showing on new computers
 - Dark mode: empty checkboxes are visible now

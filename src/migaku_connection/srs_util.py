@@ -529,7 +529,7 @@ async def handle_card(
             recovered_images_src = []
             for src in srcs:
                 if preview:
-                    hashes.append(aqt.mw.serverURL() + src)
+                    hashes.append(src if is_remote(src) else aqt.mw.serverURL() + src)
                 else:
                     if gather_media is None:
                         if src in media_cache:
@@ -551,7 +551,7 @@ async def handle_card(
             recovered_audio_src = []
             for src in srcs:
                 if preview:
-                    hashes.append(aqt.mw.serverURL() + src)
+                    hashes.append(src if is_remote(src) else aqt.mw.serverURL() + src)
                 else:
                     if gather_media is None:
                         if src in media_cache:
