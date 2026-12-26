@@ -140,7 +140,7 @@ class ProgramManager(aqt.qt.QObject):
 
         download_path = util.tmp_path(f"{self.program_name}-download")
         with open(download_path, "wb") as f:
-            with requests.get(uri, stream=True) as r:
+            with requests.get(uri, stream=True, timeout=(10, 30)) as r:
                 if r.status_code == 404:
                     raise NotOnServer(uri)
                 r.raise_for_status()
