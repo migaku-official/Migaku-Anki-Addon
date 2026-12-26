@@ -34,6 +34,7 @@
 - Hotkeys: no longer replace the text you selected
 - Hotkeys: the settings now show the right key, such as Shift+2 instead of Shift+@
 - Hotkeys: fixed the next key becoming the hotkey when you close Settings while setting one
+- Editing: fixed fields not opening on a double-click on the first card of a review and on cards with pictures
 - Editing: fixed Ctrl+V not working when you edit a card during a review
 - Editing: an edit no longer ends up on the next card when the review moves on before you finish it
 - Editing: fixed word popups breaking after you paste text into a word's brackets
