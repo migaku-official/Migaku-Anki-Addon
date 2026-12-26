@@ -3,6 +3,9 @@
  * Run with: node tests/syntax-parser.test.js
  */
 
+const { readFileSync } = require("fs");
+const { join } = require("path");
+
 // Test utilities
 function assertEquals(actual, expected, message) {
   const actualStr = JSON.stringify(actual);
@@ -26,107 +29,18 @@ function runTest(name, fn) {
   }
 }
 
-// Parser implementations for European languages (Italian, French, Spanish, Portuguese, German)
-function parseSyntaxEuropeanWithGender(text) {
-  let ret = [];
-  const syntax_re =
-    /(?:\(([a-zA-Z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F']+?)\)|([a-zA-Z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F']+?))\[(.*?)\]/gm;
-  let last_idx = 0;
-  let match;
-
-  do {
-    match = syntax_re.exec(text);
-
-    if (match) {
-      if (match.index > last_idx) {
-        ret.push({
-          type: "plain",
-          text: text.substring(last_idx, match.index),
-        });
-      }
-
-      // Handle pipe-separated alternatives - use only the first one
-      const metadata = match[3].split("|")[0];
-      const args = metadata.split(",");
-      const dict_form = args[0] || "";
-      const word_pos = args[1] || "";
-      const gender = args[2] || "x";
-
-      ret.push({
-        type: "syntax",
-        text: match[1] || match[2], // match[1] for (word), match[2] for word
-        dict_form: dict_form,
-        word_pos: word_pos,
-        gender: gender,
-      });
-
-      last_idx = match.index + match[0].length;
-    }
-  } while (match);
-
-  if (last_idx < text.length) {
-    ret.push({
-      type: "plain",
-      text: text.substr(last_idx),
-    });
-  }
-
-  return ret;
+// The parser as a card runs it, out of the language's own card script
+function shippedParser(language) {
+  const path = join(__dirname, "..", "src", "languages", language, "card", "support.html");
+  const parser = readFileSync(path, "utf8").match(/^( *)function parseSyntax\(text\) \{\n.*?^\1\}$/ms);
+  if (!parser) throw new Error(`No parseSyntax in ${path}`);
+  return new Function(`${parser[0]}\nreturn parseSyntax`)();
 }
 
-// Parser for English and Vietnamese (with IPA instead of gender)
-function parseSyntaxWithIPA(text) {
-  let ret = [];
-  const syntax_re =
-    /(?:\(([a-zA-Z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F']+?)\)|([a-zA-Z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F']+?))\[(.*?)\]/gm;
-  let last_idx = 0;
-  let match;
+const parsers = Object.fromEntries(
+  ["de", "en", "es", "fr", "it", "pt", "vi"].map((language) => [language, shippedParser(language)]),
+);
 
-  do {
-    match = syntax_re.exec(text);
-
-    if (match) {
-      if (match.index > last_idx) {
-        ret.push({
-          type: "plain",
-          text: text.substring(last_idx, match.index),
-        });
-      }
-
-      // Handle pipe-separated alternatives - use only the first one
-      const metadata = match[3].split("|")[0];
-      const args = metadata.split(",");
-      const dict_form = args[0] || "";
-      const word_pos = args[1] || "";
-      const ipa = (args[2] || "").split(";");
-      if (ipa.length == 1 && ipa[0] == "") {
-        ipa.pop();
-      }
-
-      ret.push({
-        type: "syntax",
-        text: match[1] || match[2], // match[1] for (word), match[2] for word
-        dict_form: dict_form,
-        word_pos: word_pos,
-        ipa: ipa,
-      });
-
-      last_idx = match.index + match[0].length;
-    }
-  } while (match);
-
-  if (last_idx < text.length) {
-    ret.push({
-      type: "plain",
-      text: text.substr(last_idx),
-    });
-  }
-
-  return ret;
-}
-
-// Test suite
-console.log("Running syntax parser tests...\n");
 let passed = 0;
 let failed = 0;
 
@@ -137,7 +51,7 @@ if (
   runTest("Italian: New format with parentheses and pipe alternatives", () => {
     const input =
       "(Ho)[avere,verb,m|havere,verb,m] (salutato)[salutare,verb,m]";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result.length, 3, "Should parse into 3 elements");
     assertEquals(result[0].type, "syntax", "First element should be syntax");
@@ -158,7 +72,7 @@ else failed++;
 if (
   runTest("Italian: Old format without parentheses", () => {
     const input = "Ho[avere,verb,m] salutato[salutare,verb,m]";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result.length, 3, "Should parse into 3 elements");
     assertEquals(
@@ -175,7 +89,7 @@ else failed++;
 if (
   runTest("Italian: Contractions with apostrophes", () => {
     const input = "(d')[di,adp]acqua";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result.length, 2, "Should parse into 2 elements");
     assertEquals(
@@ -195,7 +109,7 @@ if (
   runTest("Italian: Complex sentence with multiple forms", () => {
     const input =
       "(il)[il,art,m] (mio)[mio,det,m|mio,pron,m] (amico)[amico,noun,m|amico,adj,m|amicare,verb]";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result[0].text, "il", "Should parse article");
     assertEquals(result[2].text, "mio", "Should parse determiner");
@@ -220,7 +134,7 @@ if (
   runTest("Italian: Mixed old and new format", () => {
     const input =
       "(Ho)[avere,verb] mangiato[mangiare,verb] (la)[il,art,f] pasta";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result[0].text, "Ho", "Should parse new format");
     assertEquals(result[2].text, "mangiato", "Should parse old format");
@@ -234,7 +148,7 @@ else failed++;
 if (
   runTest("Italian: Plain text without syntax", () => {
     const input = "Ciao mondo";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result.length, 1, "Should have single plain element");
     assertEquals(result[0].type, "plain", "Should be plain text");
@@ -250,7 +164,7 @@ console.log("\n=== French Tests ===");
 if (
   runTest("French: Contractions with apostrophes", () => {
     const input = "(l')[le,art,m]eau";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.fr(input);
 
     assertEquals(result[0].text, "l'", "Should handle French elision");
     assertEquals(result[0].dict_form, "le", "Should extract article");
@@ -263,7 +177,7 @@ if (
   runTest("French: Gender markers", () => {
     const input =
       "(le)[le,art,m] (chat)[chat,noun,m] (et)[et,conj] (la)[le,art,f] (maison)[maison,noun,f]";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.fr(input);
 
     assertEquals(result[0].gender, "m", "Should mark masculine article");
     assertEquals(result[6].gender, "f", "Should mark feminine article");
@@ -278,7 +192,7 @@ console.log("\n=== English Tests ===");
 if (
   runTest("English: With IPA pronunciation", () => {
     const input = "(hello)[hello,intj,həˈloʊ] (world)[world,noun,wɜːld]";
-    const result = parseSyntaxWithIPA(input);
+    const result = parsers.en(input);
 
     assertEquals(result[0].text, "hello", "Should extract word");
     assertEquals(result[0].ipa, ["həˈloʊ"], "Should extract IPA");
@@ -291,7 +205,7 @@ else failed++;
 if (
   runTest("English: Multiple IPA alternatives", () => {
     const input = "(either)[either,det,ˈiːðə;ˈaɪðə]";
-    const result = parseSyntaxWithIPA(input);
+    const result = parsers.en(input);
 
     assertEquals(result[0].ipa.length, 2, "Should have two IPA variants");
     assertEquals(result[0].ipa[0], "ˈiːðə", "First pronunciation");
@@ -304,7 +218,7 @@ else failed++;
 if (
   runTest("English: Old format backward compatibility", () => {
     const input = "I[I,pron] am[be,verb]";
-    const result = parseSyntaxWithIPA(input);
+    const result = parsers.en(input);
 
     assertEquals(result[0].text, "I", "Should parse old format");
     assertEquals(result[0].dict_form, "I", "Should extract pronoun");
@@ -315,13 +229,42 @@ if (
   passed++;
 else failed++;
 
+// Every language that writes (word)[metadata]
+console.log("\n=== Words In Every Language ===");
+
+// [syntax, the words it marks, the text the card shows]
+const wordCases = [
+  ["(xin chào)[xin chào,intj] (tôi)[tôi,pron]", ["xin chào", "tôi"], "xin chào tôi"],
+  ["(cảm ơn)[cảm ơn,verb], (được)[được,verb|được,aux]!", ["cảm ơn", "được"], "cảm ơn, được!"],
+  ["(d'água)[água,noun,f] (aujourd’hui)[aujourd’hui,adv]", ["d'água", "aujourd’hui"], "d'água aujourd’hui"],
+  ["(well-known)[well-known,adj]", ["well-known"], "well-known"],
+  ["được[được,verb] cafe\u0301[café,noun]", ["được", "cafe\u0301"], "được cafe\u0301"],
+  ["(one (two)[two,num] three)", ["two"], "(one two three)"],
+  ["(see below) and 漢字[かんじ] stay", [], "(see below) and 漢字[かんじ] stay"],
+];
+
+for (const [language, parse] of Object.entries(parsers)) {
+  for (const [input, words, shown] of wordCases) {
+    if (
+      runTest(`${language}: ${input}`, () => {
+        const result = parse(input);
+        const marked = result.filter(({ type }) => type === "syntax");
+        assertEquals(marked.map(({ text }) => text), words, "Should mark these words");
+        assertEquals(result.map(({ text }) => text).join(""), shown, "Should show this text");
+      })
+    )
+      passed++;
+    else failed++;
+  }
+}
+
 // Edge cases
 console.log("\n=== Edge Cases ===");
 
 if (
   runTest("Empty metadata", () => {
     const input = "(word)[]";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result[0].text, "word", "Should extract word");
     assertEquals(result[0].dict_form, "", "Should handle empty metadata");
@@ -335,7 +278,7 @@ else failed++;
 if (
   runTest("Partial metadata", () => {
     const input = "(word)[lemma]";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result[0].dict_form, "lemma", "Should extract lemma");
     assertEquals(result[0].word_pos, "", "Should handle missing POS");
@@ -348,7 +291,7 @@ else failed++;
 if (
   runTest("Only pipes (malformed alternatives)", () => {
     const input = "(word)[|||]";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result[0].dict_form, "", "Should handle multiple pipes");
   })
@@ -359,7 +302,7 @@ else failed++;
 if (
   runTest("Special characters in plain text", () => {
     const input = "Hello, world! How are you?";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(result.length, 1, "Should treat as plain text");
     assertEquals(
@@ -375,7 +318,7 @@ else failed++;
 if (
   runTest("Accented characters", () => {
     const input = "(café)[café,noun,m] (naïve)[naïve,adj]";
-    const result = parseSyntaxEuropeanWithGender(input);
+    const result = parsers.it(input);
 
     assertEquals(
       result[0].text,

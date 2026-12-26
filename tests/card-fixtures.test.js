@@ -28,7 +28,7 @@ const expectedTargetWords = {
   ja: "言語[げんご;h]",
   ko: "언어[언어$:nng]",
   pt: "(língua)[língua,noun,f]",
-  vi: "(ngôn)[ngôn,noun,ŋoːn˧]",
+  vi: "(ngôn ngữ)[ngôn ngữ,noun,ŋon˧ ŋɨ˦ˀ˥]",
   yue: "語言[jyu5 jin4;n]",
   zh_CN: "语言[yu3 yan2;n]",
   zh_TW: "語言[yu3 yan2;n]",
@@ -76,7 +76,7 @@ assert.ok(stress.fields.Translation.includes("intentionally long translation"));
   const sentence = buildLocalizedFixture(language, "syntax").fields.Sentence;
   const annotations = [...sentence.matchAll(/\(([^)]+)\)\[([^\]]+)\]/g)];
   assert.ok(annotations.length > 0);
-  assert.ok(annotations.every(([, word]) => /^[a-zA-Z\u00C0-\u024F]+$/u.test(word)));
+  assert.ok(annotations.every(([, word]) => /^[\p{Script=Latin} ]+$/u.test(word)));
   assert.ok(annotations.every(([, , metadata]) => [2, 3].includes(metadata.split(",").length)));
 });
 

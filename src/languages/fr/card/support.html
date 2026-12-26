@@ -26,9 +26,9 @@
       let ret = [];
 
       // Match both old format word[metadata] and new format (word)[metadata|alternatives]
-      // Includes apostrophes for contractions like (d')[de,adp]
+      // In parentheses a word can hold spaces and marks, such as (xin chào), (d'água) or (well-known)
       const syntax_re = new RegExp(
-        /(?:\(([a-zA-Z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F']+?)\)|([a-zA-Z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F']+?))\[(.*?)\]/gm,
+        /(?:\(([^()[\]]+)\)|([\p{Script=Latin}\p{M}']+))\[(.*?)\]/gmu,
       );
       let last_idx = 0;
       let match;
