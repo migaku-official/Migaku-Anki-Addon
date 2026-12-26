@@ -1,4 +1,5 @@
 import hashlib
+import html
 import os
 import re
 import requests
@@ -17,8 +18,11 @@ from ..migaku_day import migaku_days_until
 from ..review_data import CARD_TYPES
 from ..util import temporary_workspace
 
-# supports both src="" and src=''
-IMG_RE = re.compile(r"<img (.*?)src=(?:\"|')(.*?)(?:\"|')(.*?)>", re.IGNORECASE)
+# An address in either kind of quotes or without them. A ">" in the quotes of another attribute doesn't end the image.
+ATTRIBUTES = r"""(?:[^>"']|"[^"]*"|'[^']*')*"""
+IMG_RE = re.compile(
+    rf"""<img\s(?:{ATTRIBUTES}?\s)?src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)){ATTRIBUTES}>""", re.IGNORECASE
+)
 SOUND_RE = re.compile(r"\[sound:(.*?)\]")
 
 
@@ -188,12 +192,19 @@ MAX_NAME_LENGTH = 200
 SAFE_ENDING_RE = re.compile(r"\.[a-zA-Z0-9]{1,10}$")
 
 
-def without_remote_media(pattern, src_group, text):
+def media_sources(pattern, text):
     """
-    A field without the pictures or sounds it links to on other websites, for when none of them could be fetched.
+    The files or web addresses of a field's pictures or sounds. A field is HTML, where "&" in a name is "&amp;".
+    """
+    return [html.unescape(code[code.lastindex]) for code in pattern.finditer(text)]
+
+
+def without_media(pattern, text):
+    """
+    A field without the codes of its pictures or sounds, for when none of the files could be found.
     It is empty when only markup is left, such as the line break between two pictures.
     """
-    left = pattern.sub(lambda tag: "" if is_remote(tag[src_group]) else tag[0], text)
+    left = pattern.sub("", text)
     if left == text or re.sub(r"<[^>]*>", "", left).strip():
         return left.strip()
     return ""
@@ -504,19 +515,17 @@ async def handle_card(
 
     for i, field in enumerate(card_type["fields"]):
         if not field["type"].startswith("IMAGE"):
-            for _, src, _ in IMG_RE.findall(data[i]):
-                recovered_images_src.append(src)
+            recovered_images_src += media_sources(IMG_RE, data[i])
             data[i] = IMG_RE.sub("", data[i])
         if not field["type"].startswith("AUDIO"):
-            for src in SOUND_RE.findall(data[i]):
-                recovered_audio_src.append(src)
+            recovered_audio_src += media_sources(SOUND_RE, data[i])
             data[i] = SOUND_RE.sub("", data[i])
 
     # upload media, including recovered, format as required by field type
     for i, field in enumerate(card_type["fields"]):
         if field["type"].startswith("IMAGE"):
             hashes = []
-            srcs = [src for _, src, _ in IMG_RE.findall(data[i])] + recovered_images_src
+            srcs = media_sources(IMG_RE, data[i]) + recovered_images_src
             recovered_images_src = []
             for src in srcs:
                 if preview:
@@ -534,11 +543,11 @@ async def handle_card(
             if hashes:
                 data[i] = "|".join(hashes)
             else:
-                data[i] = without_remote_media(IMG_RE, 2, data[i])
+                data[i] = without_media(IMG_RE, data[i])
 
         elif field["type"].startswith("AUDIO"):
             hashes = []
-            srcs = SOUND_RE.findall(data[i]) + recovered_audio_src
+            srcs = media_sources(SOUND_RE, data[i]) + recovered_audio_src
             recovered_audio_src = []
             for src in srcs:
                 if preview:
@@ -556,7 +565,7 @@ async def handle_card(
             if hashes:
                 data[i] = "|".join(hashes)
             else:
-                data[i] = without_remote_media(SOUND_RE, 1, data[i])
+                data[i] = without_media(SOUND_RE, data[i])
 
         elif field["type"] == "SYNTAX":
             if data[i].strip() and not "[" in data[i]:
