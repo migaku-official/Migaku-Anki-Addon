@@ -40,6 +40,7 @@
 - Note types: CSS and HTML you added to a copy of a Migaku note type now stay when the add-on updates
 - Note types: fixed an error at every start after you renamed a card template
 - Migaku Options: your choices for the front of a card now take effect, including choices you made in an older version
+- Migaku Options: your changes are now saved when you close the window with Esc
 - Import to Migaku: fixed due dates that were a day off if your day in Anki doesn't start at 4am
 - Import to Migaku: suspended cards no longer count towards the free trial limit
 - Import to Migaku: fixed cards being left out when their picture or audio could no longer be downloaded
