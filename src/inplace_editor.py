@@ -76,8 +76,12 @@ def init_reviewer_web(reviewer: Reviewer) -> None:
 
 
 def init_reviewer_fields(*args, **kwargs) -> None:
+    """
+    Anki puts the card on the page after this hook, for example once its pictures are loaded, so the fields wait in the
+    queue that shows the card.
+    """
     reviewer = aqt.mw.reviewer
-    reviewer.web.eval("init_editable_fields();\n" + show_empty_fields_js())
+    reviewer.web.eval("_queueAction(init_editable_fields);\n" + show_empty_fields_js())
 
 
 Reviewer._initWeb = anki.hooks.wrap(Reviewer._initWeb, init_reviewer_web)

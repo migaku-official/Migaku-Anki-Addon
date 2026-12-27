@@ -82,19 +82,21 @@ function editable_field_on_keydown(e) {
     }
 }
 
+// Runs in the queue that shows Anki's cards, where an error would stop every card after it. So this does not use $, which
+// a card's script can replace, and leaves out an element of a template that has the class but no field name.
 function init_editable_fields() {
-    $('.editable-field').each(function() {
-        const field_name = this.getAttribute('data-field-name');
+    document.querySelectorAll('.editable-field[data-field-name]').forEach((field) => {
+        const field_name = field.getAttribute('data-field-name');
         const field_name_css_string_safe = field_name.replace(/"/g, '\\"');
-        this.style.setProperty('--field-name', `"${field_name_css_string_safe}"`);
+        field.style.setProperty('--field-name', `"${field_name_css_string_safe}"`);
 
-        const is_empty = this.innerHTML.trim() === '';
-        this.classList.toggle('editable-field-empty', is_empty);
+        const is_empty = field.innerHTML.trim() === '';
+        field.classList.toggle('editable-field-empty', is_empty);
 
-        this.addEventListener('dblclick', editable_field_activated);
-        this.addEventListener('blur', editable_field_deactivated);
-        this.addEventListener('keydown', editable_field_on_keydown);
-        this.addEventListener('paste', editable_field_on_paste);
+        field.addEventListener('dblclick', editable_field_activated);
+        field.addEventListener('blur', editable_field_deactivated);
+        field.addEventListener('keydown', editable_field_on_keydown);
+        field.addEventListener('paste', editable_field_on_paste);
     });
 }
 
