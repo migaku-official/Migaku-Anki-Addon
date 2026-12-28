@@ -25,6 +25,7 @@ migaku_connector = importlib.import_module("addon.migaku_connection.migaku_conne
 
 EXTENSION = "chrome-extension://lkhiljgmbeecmljiogckofcalncmfnfo"
 WEB_APP = "https://study.migaku.com"
+PREVIEW = "https://deploy-preview-1430--migaku-study-develop.netlify.app"
 UNPACKED = "abcdefghijklmnopabcdefghijklmnop"
 
 
@@ -49,6 +50,10 @@ assert not request_guard.is_allowed_origin("chrome-extension://kcfempoliefkhjhfg
 assert request_guard.is_allowed_origin(f"chrome-extension://{UNPACKED}", [UNPACKED])
 assert request_guard.is_allowed_origin(WEB_APP)
 assert request_guard.is_allowed_origin("https://study.dev.migaku.com")
+assert request_guard.is_allowed_origin("https://migaku-study-develop.netlify.app")
+assert request_guard.is_allowed_origin(PREVIEW)
+assert request_guard.is_allowed_origin("https://feat-example--migaku-study-develop.netlify.app")
+assert request_guard.is_allowed_origin("https://6757b1e2f3a4c50008d9e0f1--migaku-study-develop.netlify.app")
 assert request_guard.is_allowed_origin("http://localhost:3000")
 assert request_guard.is_allowed_origin("http://127.0.0.1:5173")
 assert not request_guard.is_allowed_origin("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
@@ -58,6 +63,22 @@ assert not request_guard.is_allowed_origin("https://study.migaku.com.attacker.ex
 assert not request_guard.is_allowed_origin("http://study.migaku.com")
 assert not request_guard.is_allowed_origin("https://localhost")
 assert not request_guard.is_allowed_origin("null")
+for look_alike in (
+    "https://evil-migaku-study-develop.netlify.app",
+    "https://a.b--migaku-study-develop.netlify.app",
+    "https://--migaku-study-develop.netlify.app",
+    "https://migaku-study-develop.netlify.app.example.com",
+    "https://deploy-preview-1--migaku-study-develop.netlify.app.example.com",
+    "https://deploy-preview-1--migaku-study-developXnetlify.app",
+    "https://attacker.example/deploy-preview-1--migaku-study-develop.netlify.app",
+    "https://deploy-preview-1--other-site.netlify.app",
+    "http://migaku-study-develop.netlify.app",
+    "http://deploy-preview-1--migaku-study-develop.netlify.app",
+    "https://migaku-study-develop.netlify.app:8443",
+    "https://deploy-preview-1--migaku-study-develop.netlify.app:8443",
+    "https://deploy-preview-1--migaku-study-develop.netlify.app\n",
+):
+    assert not request_guard.is_allowed_origin(look_alike), look_alike
 
 
 # Why a request is refused
@@ -140,11 +161,16 @@ async def check_server():
         "X-Migaku-Anki-Tested-From, X-Migaku-Anki-Tested-Until"
     )
 
-    response = await fetch("OPTIONS", {"Origin": WEB_APP})
-    assert response.code == 204, response.code
-    assert response.headers["Access-Control-Allow-Origin"] == WEB_APP
+    for origin in (WEB_APP, PREVIEW):
+        response = await fetch("OPTIONS", {"Origin": origin})
+        assert response.code == 204, response.code
+        assert response.headers["Access-Control-Allow-Origin"] == origin
 
-    assert handled == ["GET", "POST"], handled
+    response = await fetch("POST", {"Origin": PREVIEW}, body="x=1")
+    assert response.code == 200, response.code
+    assert response.headers["Access-Control-Allow-Origin"] == PREVIEW
+
+    assert handled == ["GET", "POST", "POST"], handled
     handled.clear()
 
     response = await fetch("POST", {"Origin": "https://attacker.example"}, body="x=1")
