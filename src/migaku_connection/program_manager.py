@@ -12,7 +12,7 @@ from anki.utils import is_lin, is_mac, is_win
 from .. import util
 from .. import config
 from . import program_download
-from .program_download import CANNOT_RUN, NETWORK_FAILED, NotOnServer
+from .program_download import CANNOT_RUN, NETWORK_FAILED, NOTHING_TO_TRY, WORKS, NotOnServer
 
 
 # Migaku addition to prevent window flashing
@@ -38,8 +38,10 @@ class ProgramManager(aqt.qt.QObject):
     lock = Lock()
     total_progress_dict = {}
     progress_dict = {}
-    # ffmpeg and ffprobe fail together, so a computer that cannot run them is told once
-    cannot_run_shown = False
+    # Set once the user was told that the download failed, until one works
+    DOWNLOAD_FAILED_SHOWN_KEY = "program_download_failed_shown"
+    # Why ffmpeg or ffprobe is missing since this start of Anki, or None. They fail together, so one message stands for both.
+    problem = None
 
     def __init__(self, program_name: str, parent=None):
         super().__init__(parent)
@@ -109,17 +111,32 @@ class ProgramManager(aqt.qt.QObject):
                 program_download.with_newly_unusable(config.get(self.UNUSABLE_DOWNLOADS_KEY), self.newly_unusable),
                 do_write=True,
             )
-        if self.download_outcome == CANNOT_RUN:
-            if not ProgramManager.cannot_run_shown:
-                ProgramManager.cannot_run_shown = True
-                util.show_critical(program_download.cannot_run_message(is_mac))
+        if self.download_outcome == WORKS:
+            # Not when the other program has just failed
+            if ProgramManager.problem is None:
+                self.set_download_failed_shown(False)
+        elif self.download_outcome == CANNOT_RUN:
+            self.report(program_download.cannot_run_message(is_mac))
+        elif self.download_outcome == NOTHING_TO_TRY and config.get(self.UNUSABLE_DOWNLOADS_KEY):
+            # The user was already told, at an earlier start, that the builds don't run here
+            self.report(program_download.cannot_run_message(is_mac), silent=True)
         elif self.download_outcome == NETWORK_FAILED:
-            util.show_critical(
-                f"Downloading {self.program_name} failed.\n\n"
-                "It is required for converting media files during card creation.\n\n"
-                "Please make sure that you are connected to the internet and restart Anki.\n\n"
-                f"{self.program_name} only has to be downloaded once."
-            )
+            already_shown = config.get(self.DOWNLOAD_FAILED_SHOWN_KEY)
+            self.set_download_failed_shown(True)
+            self.report(program_download.network_failed_message(self.program_name), silent=already_shown)
+
+    def report(self, problem, silent=False):
+        """
+        Keeps the first problem of this start for the settings, and shows it unless it is `silent`.
+        """
+        if ProgramManager.problem is None:
+            ProgramManager.problem = problem
+            if not silent:
+                util.show_critical(problem)
+
+    def set_download_failed_shown(self, shown):
+        if config.get(self.DOWNLOAD_FAILED_SHOWN_KEY, False) != shown:
+            config.set(self.DOWNLOAD_FAILED_SHOWN_KEY, shown, do_write=True)
 
     def _download(self):
         self.download_outcome, self.newly_unusable = program_download.download_first_that_runs(

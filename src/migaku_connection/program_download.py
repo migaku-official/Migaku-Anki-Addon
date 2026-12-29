@@ -131,6 +131,18 @@ def cannot_run_message(on_mac: bool) -> str:
     return "Migaku couldn't set up audio conversion on this computer."
 
 
+def network_failed_message(program_name: str) -> str:
+    """
+    What the user is told when the download of `program_name` fails.
+    """
+    return (
+        f"Downloading {program_name} failed.\n\n"
+        "It is required for converting media files during card creation.\n\n"
+        "Please make sure that you are connected to the internet and restart Anki.\n\n"
+        f"{program_name} only has to be downloaded once."
+    )
+
+
 def unusable_entry(uri: str, system: str) -> str:
     """
     The entry that remembers a download from `uri` as not running on `system`.

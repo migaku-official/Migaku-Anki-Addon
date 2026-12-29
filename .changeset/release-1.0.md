@@ -52,6 +52,7 @@
 - Import to Migaku: the preview now shows cards of the chosen deck when its name has a _ or *, and pictures from websites
 - Import to Migaku: a missing picture or audio file no longer leaves its code on the card
 - First start: fixed "Downloading ffprobe failed" showing on new computers
+- Start without internet: the message that ffmpeg could not be downloaded now shows once instead of twice at every start. You can read it again in Settings/Help > Media Files
 - Dark mode: empty checkboxes are visible now
 
 ### Removed

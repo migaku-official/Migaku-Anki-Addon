@@ -12,6 +12,7 @@ from pathlib import Path
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 root = Path(__file__).parents[2]
+sys.path.insert(0, str(root / "src" / "lib" / "shared"))
 
 import aqt
 from aqt.qt import QApplication, QLabel, Qt, QTextDocument, QWidget
