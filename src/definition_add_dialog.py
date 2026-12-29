@@ -35,6 +35,13 @@ def field_words(text):
 
 class DefinitionAddDialog(QDialog):
     BATCH_SIZE = 15
+    # Each kind of definition by its name in the config, with its label and the field it goes into by default
+    OUTPUTS = [
+        ("text", "Text Definitions:", "Definitions"),
+        ("example_sentences", "Example Sentences:", "Example Sentences"),
+        ("word_audio", "Word Audio:", "Word Audio"),
+        ("images", "Images:", "Images"),
+    ]
 
     def __init__(self, lang: Language, note_type: NotetypeDict, note_ids, parent=None):
         super().__init__(parent)
@@ -42,6 +49,7 @@ class DefinitionAddDialog(QDialog):
         self.note_ids = note_ids
 
         note_type_fields = [fld["name"] for fld in note_type["flds"]]
+        self.note_type_fields = note_type_fields
 
         self.current_idx = 0
         self.delivered_batch = []
@@ -55,8 +63,12 @@ class DefinitionAddDialog(QDialog):
         self.setWindowIcon(util.default_icon())
 
         self.config = config.get("definition_adding", {})
-        if not "mapping" in self.config:
-            self.config["mapping"] = {}
+        self.saved_fields = self.config.get("output_fields")
+        if self.saved_fields is None:
+            # Up to 0.7.2 the fields were in "mapping", where the first field was also saved for an output the note type
+            # had no field for. Nobody may have chosen it, so only another field of this note type counts.
+            old_fields = self.config.get("mapping", {})
+            self.saved_fields = {output: field for output, field in old_fields.items() if field in note_type_fields[1:]}
 
         lyt = QVBoxLayout()
         self.setLayout(lyt)
@@ -89,41 +101,19 @@ class DefinitionAddDialog(QDialog):
         mapping_lyt.addWidget(QLabel("Definition Type:"), i, 0)
         mapping_lyt.addWidget(QLabel("Output Field:"), i, 1)
 
-        i += 1
-        mapping_lyt.addWidget(QLabel("Text Definitions:"), i, 0)
-        self.out_box_text = QComboBox()
-        self.out_box_text.addItems(note_type_fields)
-        field = self.config["mapping"].get("text", "Definitions")
-        if field in note_type_fields:
-            self.out_box_text.setCurrentText(field)
-        mapping_lyt.addWidget(self.out_box_text, i, 1)
-
-        i += 1
-        mapping_lyt.addWidget(QLabel("Example Sentences:"), i, 0)
-        self.out_box_example_sentences = QComboBox()
-        self.out_box_example_sentences.addItems(note_type_fields)
-        field = self.config["mapping"].get("example_sentences", "Example Sentences")
-        if field in note_type_fields:
-            self.out_box_example_sentences.setCurrentText(field)
-        mapping_lyt.addWidget(self.out_box_example_sentences, i, 1)
-
-        i += 1
-        mapping_lyt.addWidget(QLabel("Word Audio:"), i, 0)
-        self.out_box_word_audio = QComboBox()
-        self.out_box_word_audio.addItems(note_type_fields)
-        field = self.config["mapping"].get("word_audio", "Word Audio")
-        if field in note_type_fields:
-            self.out_box_word_audio.setCurrentText(field)
-        mapping_lyt.addWidget(self.out_box_word_audio, i, 1)
-
-        i += 1
-        mapping_lyt.addWidget(QLabel("Images:"), i, 0)
-        self.out_box_images = QComboBox()
-        self.out_box_images.addItems(note_type_fields)
-        field = self.config["mapping"].get("images", "Images")
-        if field in note_type_fields:
-            self.out_box_images.setCurrentText(field)
-        mapping_lyt.addWidget(self.out_box_images, i, 1)
+        self.output_boxes = {}
+        for output, label, default_field in self.OUTPUTS:
+            i += 1
+            mapping_lyt.addWidget(QLabel(label), i, 0)
+            box = QComboBox()
+            box.addItem("None", None)
+            for name in note_type_fields:
+                box.addItem(name, name)
+            field = self.saved_fields.get(output, default_field)
+            if field in note_type_fields:
+                box.setCurrentIndex(note_type_fields.index(field) + 1)
+            mapping_lyt.addWidget(box, i, 1)
+            self.output_boxes[output] = box
 
         lyt.addWidget(QLabel("<hr>"))
 
@@ -142,6 +132,14 @@ class DefinitionAddDialog(QDialog):
         button_box.rejected.connect(self.reject)
         lyt.addWidget(button_box)
 
+        self.ok_button = button_box.button(QDialogButtonBox.StandardButton.Ok)
+        for box in self.output_boxes.values():
+            box.currentIndexChanged.connect(self.update_ok_button)
+        self.update_ok_button()
+
+    def update_ok_button(self, _index=None):
+        self.ok_button.setEnabled(any(box.currentData() for box in self.output_boxes.values()))
+
     def start(self):
         aqt.mw.progress.start(
             min=0, max=self.note_count, label=self.progress_string, parent=self
@@ -150,12 +148,13 @@ class DefinitionAddDialog(QDialog):
         previous_config = copy.deepcopy(self.config)
         self.config["search_field"] = self.search_field_box.currentText()
         self.config["mode"] = self.insert_mode_box.currentIndex()
-        self.config["mapping"]["text"] = self.out_box_text.currentText()
-        self.config["mapping"][
-            "example_sentences"
-        ] = self.out_box_example_sentences.currentText()
-        self.config["mapping"]["word_audio"] = self.out_box_word_audio.currentText()
-        self.config["mapping"]["images"] = self.out_box_images.currentText()
+        self.output_fields = {output: box.currentData() for output, box in self.output_boxes.items()}
+        for output, _, default_field in self.OUTPUTS:
+            field = self.output_fields[output]
+            # "None" for a field this note type doesn't have leaves the saved field for the note types that have it
+            if field or self.saved_fields.get(output, default_field) in self.note_type_fields:
+                self.saved_fields[output] = field
+        self.config["output_fields"] = self.saved_fields
 
         self.undo_entry = SingleUndoEntry(f"Added {self.lang.name_en} Definitions")
         # After an error, the same settings go on where they stopped. Notes that are done would get everything twice.
@@ -209,10 +208,10 @@ class DefinitionAddDialog(QDialog):
                     ("forvo", "word_audio"),
                     ("tatoeba", "example_sentences"),
                 ]:
-                    field = self.config["mapping"][mapping]
+                    field = self.output_fields[mapping]
                     def_text = batch[note_id_str][key]
 
-                    if def_text:
+                    if field and def_text:
                         # Append
                         if mode == 0:
                             if not note[field].strip():

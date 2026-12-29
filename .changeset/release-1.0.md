@@ -31,6 +31,7 @@
 - Syntax: removing Italian and Vietnamese syntax no longer leaves parentheses around the words
 - Syntax: removing syntax now keeps your own text in square brackets, such as [verb], unless it comes right after a word. This includes Import to Migaku
 - Generate Definitions: if you click OK again after an error, it now goes on where it stopped instead of adding the same definitions twice
+- Generate Definitions: definitions, audio and pictures no longer go into the wrong field when your note type has no field for them
 - Hotkeys: no longer replace the text you selected
 - Hotkeys: the settings now show the right key, such as Shift+2 instead of Shift+@
 - Hotkeys: fixed the next key becoming the hotkey when you close Settings while setting one

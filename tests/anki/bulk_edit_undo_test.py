@@ -198,7 +198,7 @@ assert_one_undo_restores(col, ids, before)
 # Definitions, over more batches than Anki keeps undo entries
 col, ids = open_collection(600, lambda number: f"街{number}")
 dialog = definition_add_dialog.DefinitionAddDialog(lang, col.models.by_name("Basic"), ids)
-for box in (dialog.search_field_box, dialog.out_box_text):
+for box in (dialog.search_field_box, dialog.output_boxes["text"]):
     box.setCurrentText("Front")
 before = fronts(col, ids)
 dialog.start()
@@ -210,13 +210,13 @@ assert_one_undo_restores(col, ids, before)
 for output_field, twice in (("Front", 0), ("Back", 15)):
     col, ids = open_collection(40, lambda number: f"街{number}")
     dialog = definition_add_dialog.DefinitionAddDialog(lang, col.models.by_name("Basic"), ids)
-    for box in (dialog.search_field_box, dialog.out_box_text):
+    for box in (dialog.search_field_box, dialog.output_boxes["text"]):
         box.setCurrentText("Front")
     aqt.mw.migaku_connection.answers = 1
     dialog.start()
     assert errors == ["Request timed out."], errors
     aqt.mw.migaku_connection.answers = 1000
-    dialog.out_box_text.setCurrentText(output_field)
+    dialog.output_boxes["text"].setCurrentText(output_field)
     dialog.start()
     added = ["".join(col.get_note(note_id).fields).count("a definition") for note_id in ids]
     assert added == [2] * twice + [1] * (40 - twice), (output_field, added)
@@ -248,6 +248,7 @@ def fail(*args):
 
 def run_definitions_dialog(ids):
     dialog = definition_add_dialog.DefinitionAddDialog(lang, aqt.mw.col.models.by_name("Basic"), ids)
+    dialog.output_boxes["text"].setCurrentText("Front")
     dialog.start()
 
 
