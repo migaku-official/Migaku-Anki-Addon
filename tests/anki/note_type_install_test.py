@@ -148,6 +148,20 @@ note_type_mgr.update_all_installed()
 assert note_type_mgr.missing_fields(col, True) == {}
 assert col.models.by_name("Migaku Japanese") == stored and not col.schema_changed()
 
+# It still gets the add-on's current templates, with the field under the user's name, and shows its content.
+renamed = col.models.by_name("Migaku Japanese")
+renamed_back = renamed["tmpls"][0]["afmt"]
+renamed["tmpls"][0]["afmt"] = "{{FrontSide}}"
+col.models.update_dict(renamed)
+note_type_mgr.update_all_installed()
+assert col.models.by_name("Migaku Japanese")["tmpls"][0]["afmt"] == renamed_back
+assert "{{#notes}}" in renamed_back and not re.search(r"{{[^{}]*Notes}}", renamed_back), renamed_back
+note = col.new_note(col.models.by_name("Migaku Japanese"))
+note["Sentence"], note["notes"] = "街", "my own words"
+col.add_note(note, 1)
+assert "my own words" in note.cards()[0].answer()
+assert not col.schema_changed()
+
 # A renamed card template is still the add-on's: it gets the current design under the user's name, and none is added.
 template_owner = col.models.by_name("Migaku Korean")
 current_front = template_owner["tmpls"][0]["qfmt"]

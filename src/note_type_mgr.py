@@ -26,6 +26,8 @@ TEMPLATE_NAME = "Standard"
 FIELD_TAG = r'<div\b(?=[^>]*\sclass="(?:[^"]*\s)?field(?:\s[^"]*)?")[^>]*>'
 FIELD_NAME = r"{{(?!#|/|\^|FrontSide|Tags)([^{}\n]*)}}"
 FIELD_RE = re.compile(rf"({FIELD_TAG})(\s*){FIELD_NAME}(?=\s*</div>)|{FIELD_NAME}")
+# A field in a card template with what stands before its name, such as "{{#" or "{{editable:"
+FIELD_REFERENCE_RE = re.compile(r"({{[#/^]?(?:[^{}:]*:)*)([^{}:]+)}}")
 SETTINGS_RE = re.compile(r'\sdata-([\w-]+)="([^"]*)"')
 # Add-ons 0.6.0 to 0.7.2 put an element with the user's choice into an element like that
 WRAPPED_TWICE_RE = re.compile(
@@ -107,16 +109,9 @@ def nt_update(nt: NotetypeDict, lang: Language) -> None:
     is_base_tmpl = nt["name"] == NOTE_TYPE_PREFIX + lang.name_en
     nt_mgr = aqt.mw.col.models
 
-    # Assure required fields exist
-    def field_exists(name):
-        return any([fld["name"] == name for fld in nt["flds"]])
-
     if is_base_tmpl:
         # Assure fields
-        for field_name in lang.fields:
-            if field_exists(field_name):
-                continue
-
+        for field_name in names_missing_from(nt, lang.fields):
             field = nt_mgr.new_field(field_name)
             nt_mgr.add_field(nt, field)
 
@@ -139,7 +134,7 @@ def nt_update(nt: NotetypeDict, lang: Language) -> None:
             if is_base_tmpl:
                 html_path = lang.file_path("card", html_name)
                 with open(html_path, "r", encoding="utf-8") as file:
-                    html = file.read()
+                    html = with_field_names_of(nt, file.read())
                 fields_settings = nt_migrate_tmpl_fields_settings(
                     nt["tmpls"][template_idx][fmt], html
                 )
@@ -168,6 +163,15 @@ def nt_update(nt: NotetypeDict, lang: Language) -> None:
         target = util.col_media_path(os.path.basename(source))
         if not os.path.exists(target) or not filecmp.cmp(source, target, shallow=False):
             shutil.copy(source, target)
+
+
+def with_field_names_of(nt: NotetypeDict, html: str) -> str:
+    """
+    Writes the fields in a card template as the note type names them. The user can have changed the upper and lower case
+    of a name, and Anki fills a field in only under its exact name.
+    """
+    names = {field["name"].casefold(): field["name"] for field in nt["flds"]}
+    return FIELD_REFERENCE_RE.sub(lambda match: match[1] + names.get(match[2].casefold(), match[2]) + "}}", html)
 
 
 def migaku_template_index(nt: NotetypeDict, is_base_tmpl: bool) -> Optional[int]:
@@ -440,7 +444,7 @@ def update_all_installed() -> None:
 
         if not lang or not is_installed(lang):
             continue
-        if is_managed(nt) and not set(lang.fields) <= {field["name"] for field in nt["flds"]}:
+        if missing_own_fields(nt):
             continue
 
         stored = copy.deepcopy(nt)

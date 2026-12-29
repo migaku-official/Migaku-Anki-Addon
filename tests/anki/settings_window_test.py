@@ -1,7 +1,8 @@
 """
 Changes every setting in the Settings/Help window, closes it with its close button, Esc or `accept`, and checks that
 all of them are still there after a restart of Anki. Also checks what happens when saving fails, that a window closed
-without a change leaves the collection alone, and that Enter presses no button by itself.
+without a change leaves the collection alone, that Enter presses no button by itself, and that the page for media files
+says why ffmpeg is missing.
 Needs Anki's Qt package: run it with a Python that has `aqt[qt]` installed, for example
 `pip install "aqt[qt]==26.9.5"`, then `python tests/anki/settings_window_test.py`.
 """
@@ -17,6 +18,7 @@ from pathlib import Path
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 root = Path(__file__).parents[2]
 folder = Path(tempfile.mkdtemp())
+sys.path.insert(0, str(root / "src" / "lib" / "shared"))
 
 import aqt
 from anki.collection import Collection
@@ -318,6 +320,22 @@ def press_enter_everywhere(window):
 
 
 assert with_window(press_enter_everywhere) == []
+
+
+def media_texts(window):
+    return [label.text() for label in page(window, "Media Files").findChildren(QLabel)]
+
+
+def media_texts_with_a_problem(window):
+    ProgramManager = sys.modules["addon.migaku_connection.program_manager"].ProgramManager
+    ProgramManager.problem = "Downloading ffmpeg failed.\n\nRestart Anki."
+    return media_texts(type(window)())
+
+
+texts = with_window(media_texts)
+assert with_window(media_texts_with_a_problem) == [
+    '<span style="color: red">Downloading ffmpeg failed.<br><br>Restart Anki.</span>', *texts
+]
 
 aqt.mw.col.close()
 print("settings_window_test passed")

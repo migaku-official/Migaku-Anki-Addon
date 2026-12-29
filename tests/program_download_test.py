@@ -122,6 +122,10 @@ assert program_download.cannot_run_message(True) == (
 )
 assert program_download.cannot_run_message(False) == "Migaku couldn't set up audio conversion on this computer."
 
+# The message for a failed download names the program.
+message = program_download.network_failed_message("ffprobe")
+assert message.startswith("Downloading ffprobe failed.") and message.endswith("ffprobe only has to be downloaded once.")
+
 # ffmpeg and ffprobe unpack into the same new folder, and one can create it right after the other found it missing.
 with tempfile.TemporaryDirectory() as base:
     archive, folder = os.path.join(base, "windows.zip"), os.path.join(base, "MigakuShared")

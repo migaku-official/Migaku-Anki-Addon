@@ -16,6 +16,7 @@ from .tutorial_widgets import (
     SyntaxWidget,
 )
 
+from .migaku_connection.program_manager import ProgramManager
 from .version import VERSION_STRING
 from . import config
 
@@ -483,6 +484,11 @@ class MediaFileWidget(SettingsWidget):
     TITLE = "Media Files"
 
     def init_ui(self):
+        if ProgramManager.problem:
+            problem = ProgramManager.problem.replace("\n", "<br>")
+            self.add_label(f'<span style="color: red">{problem}</span>')
+            self.lyt.addSpacing(10)
+
         self.add_label(
             "Audio files imported via the Browser Extension can be in many formats, some of which cannot be played by some versions of Anki or have a very large file size.<br>"
             "The option below will convert all media files exported from the Browser Extension to the MP3 format."

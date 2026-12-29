@@ -39,16 +39,23 @@ import time
 import urllib.request
 
 
-def check():
-    # The server starts on its own thread, so it may take a moment to listen.
+def ask():
+    # The server starts on its own thread, so it may take a moment to listen. It listens on the first port it gets, and
+    # another program's outgoing connection can hold one of them.
+    errors = {}
     for attempt in range(30):
-        try:
-            with urllib.request.urlopen("http://127.0.0.1:44432/srs-check", timeout=10) as response:
-                result = {"status": response.status, "body": json.loads(response.read()), "headers": dict(response.headers)}
-            break
-        except Exception as error:
-            result = {"error": repr(error)}
-            time.sleep(0.5)
+        for port in json.loads(os.environ["MIGAKU_LOAD_CHECK_PORTS"]):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/srs-check", timeout=10) as response:
+                    return {"status": response.status, "body": json.loads(response.read()), "headers": dict(response.headers)}
+            except Exception as error:
+                errors[port] = repr(error)
+        time.sleep(0.5)
+    return {"error": str(errors)}
+
+
+def check():
+    result = ask()
     # The file appears under its real name only once it is complete, because whoever waits for it reads it straight away.
     result_path = os.environ["MIGAKU_LOAD_CHECK_RESULT"]
     with open(result_path + ".part", "w") as file:
@@ -95,7 +102,12 @@ def main():
 
     result_path = base / "result.json"
     anki = Path(sys.executable).with_name("anki")
-    env = {**os.environ, "MIGAKU_LOAD_CHECK_RESULT": str(result_path), **own_instance(base.name)}
+    env = {
+        **os.environ,
+        "MIGAKU_LOAD_CHECK_RESULT": str(result_path),
+        "MIGAKU_LOAD_CHECK_PORTS": json.dumps(PORTS),
+        **own_instance(base.name),
+    }
     # Output goes to a file because Anki's child processes, such as Qt's web engine helpers, keep inherited pipes
     # open after Anki itself has exited.
     log_path = base / "anki-output.log"
@@ -135,7 +147,7 @@ def main():
 def taken_ports():
     """
     The add-on's ports that a program on this computer already listens on. With one taken, the check could read the
-    answer of an Anki that was open before, or the started add-on would listen on another port than the one asked.
+    answer of an Anki that was open before.
     """
     taken = []
     for port in PORTS:
