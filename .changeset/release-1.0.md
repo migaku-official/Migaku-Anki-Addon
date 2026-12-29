@@ -42,6 +42,7 @@
 - Editing: fixed the pin next to a field always turning off in Anki 23.12.1
 - Settings: fixed some changes in Settings/Help not being saved
 - Note types: CSS and HTML you added to a copy of a Migaku note type now stay when the add-on updates
+- Note types: a Migaku note type still gets the new card design when you changed a field name from upper to lower case or back
 - Note types: fixed an error at every start after you renamed a card template
 - Migaku Options: your choices for the front of a card now take effect, including choices you made in an older version
 - Migaku Options: your changes are now saved when you close the window with Esc
